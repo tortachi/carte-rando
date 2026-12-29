@@ -1,7 +1,11 @@
+import { ZOOMS } from './tiles';
+
 // Fonds de carte. L'IGN est le fond par défaut : il autorise la conservation hors ligne.
 export interface Fond {
   url: string;
   attribution: string;
+  /** Niveau le plus large disponible ; en dessous, la carte réduit ces images. */
+  zoomMin?: number;
   zoomMax: number;
   telechargeable: boolean;
 }
@@ -29,3 +33,9 @@ const perso: Fond | null = env.VITE_TUILES_URL
 
 export const FOND_EN_LIGNE: Fond = perso ?? IGN;
 export const FOND_HORS_LIGNE: Fond = perso?.telechargeable ? perso : IGN;
+/** En rando : seulement les niveaux téléchargés, agrandis ou réduits au-delà. Sinon, zoomer viderait la carte. */
+export const FOND_MARCHE: Fond = {
+  ...FOND_HORS_LIGNE,
+  zoomMin: ZOOMS[0]!,
+  zoomMax: Math.min(FOND_HORS_LIGNE.zoomMax, ZOOMS.at(-1)!),
+};

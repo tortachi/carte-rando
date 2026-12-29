@@ -1,6 +1,7 @@
 // Itinéraires de randonnée de la BD TOPO (IGN, Licence Ouverte), lus par le service WFS de la Géoplateforme.
 import type { Position, Trace } from '../../types';
 import { assembler } from '../geo';
+import { lireJson } from '../http';
 
 const WFS = 'https://data.geopf.fr/wfs/ows';
 const PEDESTRE = "nature='Itinéraire de randonnée pédestre'";
@@ -28,9 +29,7 @@ async function wfs(filtre: string, extra: Record<string, string>): Promise<Entit
     CQL_FILTER: filtre,
     ...extra,
   });
-  const reponse = await fetch(`${WFS}?${q}`);
-  if (!reponse.ok) throw new Error(`Recherche IGN : ${reponse.status}`);
-  return ((await reponse.json()) as { features: Entite[] }).features;
+  return (await lireJson<{ features: Entite[] }>(`${WFS}?${q}`, 'Recherche IGN')).features;
 }
 
 export async function chercherIgn(texte: string): Promise<Resultat[]> {

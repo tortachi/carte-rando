@@ -1,6 +1,7 @@
 // Quelles tuiles garder pour un parcours, et comment les télécharger par lots.
 import { getTileUrl } from 'leaflet.offline';
 import type { Position, Tuile } from '../types';
+import { demanderTuile } from './demander';
 import { echantillonner } from './geo';
 
 export const ZOOMS = [9, 10, 11, 12, 13, 14, 15, 16, 17];
@@ -90,27 +91,40 @@ export async function telecharger(tuiles: Tuile[], o: Options): Promise<Bilan> {
 
 /** Plusieurs Web Workers qui se partagent les requêtes. */
 export function creerPool(taille = 3): { obtenir: (url: string) => Promise<Reponse>; fermer: () => void } {
-  const attentes = new Map<number, (r: Reponse) => void>();
+  const attentes = new Map<number, { url: string; repondre: (r: Reponse) => void }>();
+  let ferme = false;
+  // Après une mise à jour de l'appli, le fichier du worker peut ne plus exister : la page prend le relais.
+  let enPanne = false;
   const workers = Array.from({ length: taille }, () => {
     const w = new Worker(new URL('./tiles.worker.ts', import.meta.url), { type: 'module' });
     w.onmessage = ({ data }: MessageEvent<Reponse & { id: number }>) => {
-      attentes.get(data.id)?.(data);
+      attentes.get(data.id)?.repondre(data);
       attentes.delete(data.id);
     };
     w.onerror = () => {
-      for (const repondre of attentes.values()) repondre({ statut: 'erreur' });
+      enPanne = true;
+      for (const { url, repondre } of attentes.values()) void demanderTuile(url).then(repondre);
       attentes.clear();
     };
     return w;
   });
   let suivant = 0;
   return {
-    obtenir: (url) =>
-      new Promise((repondre) => {
+    obtenir: (url) => {
+      if (ferme) return Promise.resolve({ statut: 'erreur' });
+      if (enPanne) return demanderTuile(url);
+      return new Promise((repondre) => {
         const id = suivant++;
-        attentes.set(id, repondre);
+        attentes.set(id, { url, repondre });
         workers[id % workers.length]!.postMessage({ id, url });
-      }),
-    fermer: () => workers.forEach((w) => w.terminate()),
+      });
+    },
+    // Les requêtes en cours sont rendues tout de suite : « Arrêter » ne doit pas attendre le réseau.
+    fermer: () => {
+      ferme = true;
+      workers.forEach((w) => w.terminate());
+      for (const { repondre } of attentes.values()) repondre({ statut: 'erreur' });
+      attentes.clear();
+    },
   };
 }

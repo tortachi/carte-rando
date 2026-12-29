@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import ModePoche, { APPUI_LONG_MS, DELAI_SORTIE_MS } from '../src/components/ModePoche';
 import type { Suivi } from '../src/hooks/useSuivi';
 
-const suivi: Suivi = { actif: true, releve: null, ecart: 0, hors: false, message: '', d: 0, demarrer: vi.fn(), arreter: vi.fn(), situerA: vi.fn() };
+const suivi: Suivi = { actif: true, releve: null, ecart: 0, hors: false, message: '', d: 0, demarrer: vi.fn(), arreter: vi.fn(), situerA: vi.fn(), recommencer: vi.fn() };
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -32,5 +32,5 @@ it('ne se ferme qu’au relâchement d’un appui long', () => {
 
 it('montre la sortie de tracé sur l’écran noir', () => {
   render(<ModePoche suivi={{ ...suivi, hors: true, ecart: 120 }} but={{ nom: 'Refuge', metres: 3000, heures: 1 }} surSortir={vi.fn()} />);
-  expect(screen.getByRole('status').textContent).toContain('HORS DU TRACÉ : 120 m');
+  expect(screen.getByRole('status').textContent).toContain('Hors du tracé : 120 m');
 });

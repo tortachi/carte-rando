@@ -1,3 +1,4 @@
+import 'fake-indexeddb/auto';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import Navigation from '../src/components/Navigation';
@@ -15,7 +16,7 @@ const rando: Randonnee = {
   nuits: ['2'],
   cartes: true,
 };
-const suivi: Suivi = { actif: false, releve: null, ecart: null, hors: false, message: '', d: 0, demarrer: vi.fn(), arreter: vi.fn(), situerA: vi.fn() };
+const suivi: Suivi = { actif: false, releve: null, ecart: null, hors: false, message: '', d: 0, demarrer: vi.fn(), arreter: vi.fn(), situerA: vi.fn(), recommencer: vi.fn() };
 const afficher = (s: Partial<Suivi> = {}) =>
   render(<Navigation rando={rando} suivi={{ ...suivi, ...s }} reglages={REGLAGES_PAR_DEFAUT} surReglages={vi.fn()} suivre surRecentrer={vi.fn()} />);
 

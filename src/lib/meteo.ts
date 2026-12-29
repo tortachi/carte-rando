@@ -1,6 +1,7 @@
 // Météo Open-Meteo (CC BY 4.0, usage non commercial), relevée avant le départ et lue sans réseau.
 import type { Meteo, MeteoJour, PointMeteo, PointProfil, Position } from '../types';
 import { positionA } from './geo';
+import { lireJson } from './http';
 
 const API = 'https://api.open-meteo.com/v1/forecast';
 const CHAMPS = 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_gusts_10m_max';
@@ -56,9 +57,7 @@ export async function releverMeteo(points: PointHaut[]): Promise<Meteo> {
     timezone: 'auto',
     forecast_days: '16',
   });
-  const reponse = await fetch(`${API}?${q}`);
-  if (!reponse.ok) throw new Error(`Open-Meteo : ${reponse.status}`);
-  const corps = (await reponse.json()) as Reponse | Reponse[];
+  const corps = await lireJson<Reponse | Reponse[]>(`${API}?${q}`, 'Open-Meteo');
   const liste = Array.isArray(corps) ? corps : [corps];
   return { releveLe: Date.now(), points: points.map((p, i) => ({ ...p, jours: versJours(liste[i]!) })) };
 }

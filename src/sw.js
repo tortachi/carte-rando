@@ -31,9 +31,12 @@ async function tuile(requete) {
   if (gardee) return gardee;
   const reponse = await fetch(requete);
   if (reponse.ok) {
-    await cache.put(requete, reponse.clone());
-    const cles = await cache.keys();
-    await Promise.all(cles.slice(0, Math.max(0, cles.length - MAX_TUILES_VUES)).map((k) => cache.delete(k)));
+    // Téléphone plein : l'image s'affiche quand même, elle n'est simplement pas gardée.
+    try {
+      await cache.put(requete, reponse.clone());
+      const cles = await cache.keys();
+      await Promise.all(cles.slice(0, Math.max(0, cles.length - MAX_TUILES_VUES)).map((k) => cache.delete(k)));
+    } catch { /* rien à faire */ }
   }
   return reponse;
 }
@@ -46,7 +49,8 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(tuile(e.request));
   } else if (url.origin === self.location.origin) {
     // L'appli : la copie gardée d'abord, pour démarrer vite et sans réseau.
+    // « ignoreVary » : sinon un serveur qui répond « Vary: Origin » empêche de retrouver le JS et le CSS.
     // Seulement dans le cache de cette version : d'autres caches de la même adresse peuvent contenir de vieilles pages.
-    e.respondWith(caches.open(APPLI).then((c) => c.match(e.request, { ignoreSearch: true })).then((r) => r ?? fetch(e.request)));
+    e.respondWith(caches.open(APPLI).then((c) => c.match(e.request, { ignoreSearch: true, ignoreVary: true })).then((r) => r ?? fetch(e.request)));
   }
 });

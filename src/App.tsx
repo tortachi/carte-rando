@@ -5,7 +5,7 @@ import Preparation from './components/Preparation';
 import { useMiseAJour } from './hooks/useMiseAJour';
 import { useSuivi } from './hooks/useSuivi';
 import * as db from './lib/db';
-import { FOND_EN_LIGNE, FOND_HORS_LIGNE } from './lib/fonds';
+import { FOND_EN_LIGNE, FOND_MARCHE } from './lib/fonds';
 import { REGLAGES_PAR_DEFAUT, type PoiSurTrace, type Position, type Randonnee, type Reglages, type Trace } from './types';
 
 type Mode = 'preparer' | 'marche';
@@ -19,6 +19,7 @@ export default function App() {
   const [randos, setRandos] = useState<Randonnee[]>([]);
   const [reglages, setReglages] = useState<Reglages>(REGLAGES_PAR_DEFAUT);
   const [suivre, setSuivre] = useState(true);
+  const [panne, setPanne] = useState(false);
   const suivi = useSuivi(rando, reglages);
   const miseAJour = useMiseAJour();
 
@@ -34,7 +35,7 @@ export default function App() {
       if (!active) return;
       setRando(active);
       if ((await db.lireValeur<Mode>('mode')) === 'marche') setMode('marche');
-    })();
+    })().catch(() => setPanne(true));
   }, [recharger]);
 
   const choisirMode = (m: Mode) => {
@@ -73,10 +74,11 @@ export default function App() {
           <button type="button" className="btn" onClick={() => location.reload()}>Recharger</button>
         </p>
       )}
+      {panne && <p className="maj" role="alert">Stockage du téléphone inaccessible (navigation privée ?) : rien ne sera enregistré.</p>}
       <main>
         <div className="zone">
           <Carte
-            fond={mode === 'marche' ? FOND_HORS_LIGNE : FOND_EN_LIGNE}
+            fond={mode === 'marche' ? FOND_MARCHE : FOND_EN_LIGNE}
             morceaux={morceaux}
             pois={rando?.pois ?? AUCUN_POI}
             releve={suivi.releve}

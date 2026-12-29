@@ -9,6 +9,8 @@ export interface PointJournal {
   date: number;
   position: Position;
   precision: number;
+  /** Avancement sur le tracé, absent loin de celui-ci. */
+  d?: number;
 }
 
 interface Schema extends DBSchema {
@@ -29,12 +31,29 @@ function ouvrir(): Promise<IDBPDatabase<Schema>> {
       db.createObjectStore('valeurs');
       db.createObjectStore('journal', { keyPath: ['rando', 'date'] });
     },
+    // L'iPhone coupe parfois la base d'une appli mise de côté : on la rouvrira au prochain accès.
+    terminated: () => {
+      base = undefined;
+    },
+  }).catch((e) => {
+    base = undefined;
+    throw e;
   });
   return base;
 }
 
 export async function enregistrerRandonnee(r: Randonnee): Promise<void> {
   await (await ouvrir()).put('randonnees', r);
+}
+
+/** Change une rando déjà enregistrée sans écraser une autre modification faite au même moment. */
+export async function modifierRandonnee(id: string, changer: (r: Randonnee) => Partial<Randonnee>): Promise<Randonnee | undefined> {
+  const tx = (await ouvrir()).transaction('randonnees', 'readwrite');
+  const avant = await tx.store.get(id);
+  const maj = avant && { ...avant, ...changer(avant) };
+  if (maj) await tx.store.put(maj);
+  await tx.done;
+  return maj;
 }
 
 export async function lireRandonnee(id: string): Promise<Randonnee | undefined> {
@@ -57,6 +76,7 @@ export async function supprimerRandonnee(id: string): Promise<void> {
   for (const cle of tout.find((t) => t.id === id)?.cles ?? []) if (!gardees.has(cle)) await removeTile(cle);
   await db.delete('tuiles', id);
   await db.delete('journal', IDBKeyRange.bound([id, 0], [id, Infinity]));
+  await db.delete('valeurs', `avancement:${id}`);
   await db.delete('randonnees', id);
 }
 
@@ -79,6 +99,13 @@ export async function lireReglages(): Promise<Reglages> {
 
 export async function ajouterAuJournal(p: PointJournal): Promise<void> {
   await (await ouvrir()).put('journal', p);
+}
+
+/** Repart de zéro sur le même parcours : avancement et trace réelle. */
+export async function effacerSuivi(id: string): Promise<void> {
+  const db = await ouvrir();
+  await db.delete('journal', IDBKeyRange.bound([id, 0], [id, Infinity]));
+  await db.delete('valeurs', `avancement:${id}`);
 }
 
 export async function lireJournal(id: string): Promise<PointJournal[]> {

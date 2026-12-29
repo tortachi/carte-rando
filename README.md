@@ -12,6 +12,8 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Choisir ses nuits parmi les refuges à moins de 500 m, ou les faire proposer selon ses heures de marche par jour.
 - Lire la fiche de chaque refuge (téléphone, équipements, accès) et la météo prévue de chaque étape.
 - Ouvrir la page du GR sur gr-infos.com.
+- Voir, pour chaque étape, l'heure limite de départ pour arriver de jour, pauses comprises.
+- Partager une rando préparée par fichier (sans les cartes, à retélécharger sur l'autre téléphone).
 - Télécharger les cartes du parcours, avec le nombre d'images et la taille estimée.
 
 **En rando (sans réseau)**
@@ -19,7 +21,10 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Carte, position GPS et recentrage automatique.
 - Alerte hors tracé (30 m par défaut) : bandeau, son, vibration.
 - Temps restant jusqu'au prochain refuge, à l'étape du soir et à l'arrivée.
-- Trace réellement marchée, exportable en GPX.
+- Secours : coordonnées à dicter, appel au 112, SMS prérempli (114 ou un proche), et l'abri le plus rapide à rejoindre,
+  en continuant ou en faisant demi-tour.
+- Allure du jour comparée aux temps prévus, hors pauses, pour corriger les réglages en un appui.
+- Trace réellement marchée, exportable en GPX avec les heures, coupée là où le suivi s'est interrompu.
 - Profil avec « vous êtes ici », fiches refuges et dernière météo enregistrée.
 - Mode poche : écran noir et appuis bloqués, GPS actif ; maintenir puis relâcher pour sortir.
 
@@ -75,6 +80,9 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Temps** : sans les pauses ; vitesse à plat plus temps de montée. La descente n'est pas comptée.
 - **Itinéraires** : la base IGN est incomplète pour les GR ; la source OpenStreetMap ou un GPX prennent le relais.
   Un tracé assemblé automatiquement se vérifie sur la carte.
+- **Repli** : calculé le long du tracé seulement, sans les autres sentiers ni les échappatoires.
+- **Secours** : appels et SMS demandent du réseau mobile. Sans GPS actif, la position est estimée d'après l'avancement.
+- **Aller-retour** : un refuge longé deux fois n'est compté qu'à un seul passage.
 - **Refuges et eau** : refuges.info seulement, ouverture et débit non garantis.
 - **Cartes** : France (IGN), niveaux 9 à 17, 12 000 images au plus.
 - Le navigateur peut effacer les données d'un site peu utilisé ou si le téléphone manque de place.
@@ -94,14 +102,18 @@ index.html            public/manifest.json, public/icons/
 src/
   App.tsx, main.tsx, styles.css, types.ts
   sw.js               service worker (liste des fichiers injectée à la construction)
-  components/         Map, Preparation, Navigation, Profil, Etapes, FicheRefuge, LigneMeteo, LienGr, ModePoche
+  components/         Map, Preparation, Navigation, Profil, Etapes, FicheRefuge, LigneMeteo, LienGr, ModePoche, Secours, Barriere
   hooks/useSuivi.ts   GPS, alerte, avancement, écran allumé
   lib/
     db.ts             IndexedDB (idb) et tuiles de leaflet.offline
     tiles.ts, tiles.worker.ts   couloir de tuiles et téléchargement par lots
     gps.ts            watchPosition et sortie de tracé (@turf/turf)
     geo.ts            longueurs, assemblage des tracés, position sur le parcours
-    temps.ts          temps restant, coucher du soleil
+    temps.ts          temps restant, soleil, heure limite de départ
+    secours.ts        repli et message aux secours
+    allure.ts         allure réelle
+    partage.ts        rando partagée par fichier
+    etat.ts, http.ts, demander.ts
     etapes.ts         nuits proposées selon les heures de marche
     meteo.ts          points hauts et prévision Open-Meteo
     actualiser.ts     refuges et météo relus avant le départ

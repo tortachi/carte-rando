@@ -7,6 +7,8 @@ export interface Releve {
   /** Rayon d'incertitude annoncé par le téléphone, en mètres. */
   precision: number;
   date: number;
+  /** Heure de réception, à l'horloge du téléphone : sert à voir qu'une position vieillit. */
+  recu: number;
 }
 
 export type ErreurGps = 'refus' | 'signal' | 'absent';
@@ -19,7 +21,7 @@ export function suivrePosition(surReleve: (r: Releve) => void, surErreur: (e: Er
   }
   const veille = navigator.geolocation.watchPosition(
     ({ coords, timestamp }) =>
-      surReleve({ position: [coords.longitude, coords.latitude], precision: coords.accuracy, date: timestamp }),
+      surReleve({ position: [coords.longitude, coords.latitude], precision: coords.accuracy, date: timestamp, recu: Date.now() }),
     // Un signal faible est passager : seul un refus est définitif.
     (e) => surErreur(e.code === 1 ? 'refus' : 'signal'),
     { enableHighAccuracy: true, maximumAge: 2000, timeout: 30_000 },

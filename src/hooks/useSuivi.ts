@@ -2,11 +2,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Position, Randonnee, Reglages } from '../types';
 import { alerter, preparerSon } from '../lib/alertes';
-import { ajouterAuJournal, ecrireValeur, lireValeur } from '../lib/db';
+import { ajouterAuJournal, ecrireValeur, effacerSuivi, lireValeur } from '../lib/db';
 import { cumul, distance, situer } from '../lib/geo';
 import { creerDetecteur, distanceAuTrace, suivrePosition, type Releve } from '../lib/gps';
 
 const RAPPEL_MS = 60_000;
+/** Inutile d'écrire l'avancement chaque seconde : cela use la batterie. */
+const PAS_ENREGISTRE_M = 20;
 
 export interface Suivi {
   actif: boolean;
@@ -20,6 +22,8 @@ export interface Suivi {
   arreter: () => void;
   /** Sans GPS : se situer en touchant la carte. */
   situerA: (p: Position) => void;
+  /** Refaire le même parcours : efface l'avancement et la trace réelle. */
+  recommencer: () => Promise<void>;
 }
 
 export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
@@ -30,7 +34,7 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
   const [message, setMessage] = useState('');
   const [d, setD] = useState(0);
 
-  const dernier = useRef({ d: null as number | null, journal: null as Position | null, alerte: 0 });
+  const dernier = useRef({ d: null as number | null, enregistre: -Infinity, journal: null as Position | null, alerte: 0 });
   const options = useRef(reglages);
   options.current = reglages;
   const stop = useRef<(() => void) | null>(null);
@@ -49,7 +53,7 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
   useEffect(() => {
     arreter();
     setD(0);
-    dernier.current = { d: null, journal: null, alerte: 0 };
+    dernier.current = { d: null, enregistre: -Infinity, journal: null, alerte: 0 };
     if (!rando) return;
     let abandonne = false;
     void lireValeur<number>(`avancement:${rando.id}`).then((x) => {
@@ -68,7 +72,11 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
     (x: number) => {
       dernier.current.d = x;
       setD(x);
-      if (rando) void ecrireValeur(`avancement:${rando.id}`, x);
+      if (!rando || Math.abs(x - dernier.current.enregistre) < PAS_ENREGISTRE_M) return;
+      dernier.current.enregistre = x;
+      void ecrireValeur(`avancement:${rando.id}`, x).catch(() => {
+        dernier.current.enregistre = -Infinity; // réessayé au prochain relevé
+      });
     },
     [rando],
   );
@@ -93,11 +101,15 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
           alerter(options.current);
         }
         // Loin du tracé ou relevé imprécis : on garde le dernier avancement connu.
-        if (e < 300 && r.precision <= 100) avancer(situer(rando.ligne, distances, r.position, dernier.current.d).d);
+        const situe = e < 300 && r.precision <= 100;
+        if (situe) avancer(situer(rando.ligne, distances, r.position, dernier.current.d).d);
         const avant = dernier.current.journal;
         if (r.precision <= 50 && (!avant || distance(avant, r.position) > 10)) {
           dernier.current.journal = r.position;
-          void ajouterAuJournal({ rando: rando.id, date: r.date, position: r.position, precision: r.precision });
+          void ajouterAuJournal({
+            rando: rando.id, date: r.date, position: r.position, precision: r.precision,
+            ...(situe ? { d: dernier.current.d! } : {}),
+          }).catch(() => {});
         }
       },
       (erreur) => {
@@ -112,12 +124,19 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
   useEffect(() => {
     if (!actif) return;
     let verrou: WakeLockSentinel | undefined;
+    let fini = false;
     const prendre = () => {
-      if (!document.hidden) void navigator.wakeLock?.request('screen').then((v) => (verrou = v)).catch(() => {});
+      if (document.hidden) return;
+      void navigator.wakeLock?.request('screen').then((v) => {
+        // Accordé après l'arrêt du suivi : le rendre, sinon l'écran resterait allumé.
+        if (fini) return v.release();
+        verrou = v;
+      }).catch(() => {});
     };
     prendre();
     document.addEventListener('visibilitychange', prendre);
     return () => {
+      fini = true;
       document.removeEventListener('visibilitychange', prendre);
       void verrou?.release();
     };
@@ -130,5 +149,13 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
     [rando, avancer],
   );
 
-  return { actif, releve, ecart, hors, message, d, demarrer, arreter, situerA };
+  const recommencer = useCallback(async () => {
+    if (!rando) return;
+    arreter();
+    await effacerSuivi(rando.id);
+    dernier.current = { d: null, enregistre: -Infinity, journal: null, alerte: 0 };
+    setD(0);
+  }, [rando, arreter]);
+
+  return { actif, releve, ecart, hors, message, d, demarrer, arreter, situerA, recommencer };
 }

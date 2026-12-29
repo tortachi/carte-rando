@@ -1,6 +1,6 @@
 // Lecture et écriture des fichiers GPX.
 import type { Position, Trace } from '../types';
-import { chainerDansLOrdre } from './geo';
+import { chainerDansLOrdre, distance } from './geo';
 
 const cle = (p: Position): string => `${p[0]},${p[1]}`;
 
@@ -8,7 +8,9 @@ export function lireGpx(texte: string, nomParDefaut: string): Trace {
   const doc = new DOMParser().parseFromString(texte, 'application/xml');
   if (doc.getElementsByTagName('parsererror').length) throw new Error('Fichier GPX illisible.');
   const altitudes = new Map<string, number>();
-  const troncons = [...doc.querySelectorAll('trkseg, rte')].map((segment) =>
+  // Certains logiciels écrivent le même parcours deux fois, en trace et en route : la trace suffit.
+  const segments = doc.querySelector('trkseg trkpt') ? 'trkseg' : 'rte';
+  const troncons = [...doc.querySelectorAll(segments)].map((segment) =>
     [...segment.querySelectorAll('trkpt, rtept')].flatMap((pt): Position[] => {
       const lon = Number.parseFloat(pt.getAttribute('lon') ?? '');
       const lat = Number.parseFloat(pt.getAttribute('lat') ?? '');
@@ -29,16 +31,33 @@ export function lireGpx(texte: string, nomParDefaut: string): Trace {
 const echapper = (s: string): string =>
   s.replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' })[c]!);
 
-export function ecrireGpx(nom: string, morceaux: Position[][]): string {
+/** Coupe la trace réelle là où le suivi a été interrompu : on n'invente pas de ligne droite. */
+export function couperTrace<T extends { position: Position }>(points: T[], trouM = 200): T[][] {
+  const morceaux: T[][] = [];
+  points.forEach((p, i) => {
+    if (i === 0 || distance(points[i - 1]!.position, p.position) > trouM) morceaux.push([]);
+    morceaux.at(-1)!.push(p);
+  });
+  return morceaux;
+}
+
+/** `dates` : l'heure de chaque point (ms), dans la même forme que `morceaux`. */
+export function ecrireGpx(nom: string, morceaux: Position[][], dates?: number[][]): string {
+  const point = ([lon, lat]: Position, t?: number) =>
+    `<trkpt lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}"${t === undefined ? '/>' : `><time>${new Date(t).toISOString()}</time></trkpt>`}`;
   const segments = morceaux
-    .map((m) => `<trkseg>${m.map(([lon, lat]) => `<trkpt lat="${lat.toFixed(6)}" lon="${lon.toFixed(6)}"/>`).join('')}</trkseg>`)
+    .map((m, i) => `<trkseg>${m.map((p, j) => point(p, dates?.[i]?.[j])).join('')}</trkseg>`)
     .join('');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="carte-rando" xmlns="http://www.topografix.com/GPX/1/1"><trk><name>${echapper(nom)}</name>${segments}</trk></gpx>\n`;
 }
 
-export function telechargerFichier(nom: string, contenu: string): void {
+/** Nom de fichier lisible : « Tour de l'Ours (12 km) » → « tour-de-l-ours-12-km ». */
+export const nomFichier = (nom: string): string =>
+  nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'rando';
+
+export function telechargerFichier(nom: string, contenu: string, type = 'application/gpx+xml'): void {
   const lien = document.createElement('a');
-  lien.href = URL.createObjectURL(new Blob([contenu], { type: 'application/gpx+xml' }));
+  lien.href = URL.createObjectURL(new Blob([contenu], { type }));
   lien.download = nom;
   lien.click();
   setTimeout(() => URL.revokeObjectURL(lien.href), 5000);

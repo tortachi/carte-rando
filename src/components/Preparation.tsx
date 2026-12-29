@@ -1,15 +1,16 @@
 // Préparation, avec réseau : chercher ou importer un tracé, choisir la portion et les nuits.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import type { PointProfil, PoiSurTrace, Randonnee, Trace } from '../types';
+import type { Randonnee, Trace } from '../types';
 import { actualiser } from '../lib/actualiser';
 import { aujourdHui } from '../lib/dates';
-import { associerTuiles, enregistrerRandonnee, enregistrerTuile, lireRandonnee, tuilePresente } from '../lib/db';
-import { profilDepuisAltitudes, profilIgn } from '../lib/elevation';
+import { associerTuiles, enregistrerRandonnee, enregistrerTuile, modifierRandonnee, tuilePresente } from '../lib/db';
+import { extraireProfil, profilDepuisAltitudes, profilIgn } from '../lib/elevation';
 import { FOND_HORS_LIGNE } from '../lib/fonds';
 import { proposerNuits } from '../lib/etapes';
 import { extraire, longueur } from '../lib/geo';
-import { ecrireGpx, lireGpx, telechargerFichier } from '../lib/gpx';
+import { ecrireGpx, lireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
 import { numeroGr } from '../lib/gr';
+import { ecrirePartage, lirePartage } from '../lib/partage';
 import { chercherIgn, traceIgn, type Resultat } from '../lib/sources/ign';
 import { poisLeLong } from '../lib/sources/refuges';
 import { chercherWaymarked, traceWaymarked } from '../lib/sources/waymarked';
@@ -40,12 +41,12 @@ export default function Preparation(p: Props) {
   const [resultats, setResultats] = useState<Resultat[]>([]);
   const [etat, setEtat] = useState('');
 
-  async function essayer(attente: string, echec: string, action: () => Promise<void>) {
+  async function essayer(attente: string, echec: string, action: () => Promise<void>, reseau = true) {
     setEtat(attente);
     try {
       await action();
     } catch {
-      setEtat(navigator.onLine ? echec : 'Pas de réseau : la préparation a besoin d’une connexion.');
+      setEtat(navigator.onLine || !reseau ? echec : 'Pas de réseau : la préparation a besoin d’une connexion.');
     }
   }
 
@@ -55,7 +56,7 @@ export default function Preparation(p: Props) {
     void essayer('Recherche…', 'La recherche n’a pas répondu. Réessayez.', async () => {
       const liste = await (source === 'ign' ? chercherIgn : chercherWaymarked)(texte.trim());
       setResultats(liste);
-      setEtat(liste.length ? `${liste.length} itinéraires` : 'Aucun itinéraire. Essayez l’autre source ou un fichier GPX.');
+      setEtat(liste.length ? `${liste.length} itinéraire${liste.length > 1 ? 's' : ''}` : 'Aucun itinéraire. Essayez l’autre source ou un fichier GPX.');
     });
   };
 
@@ -66,10 +67,19 @@ export default function Preparation(p: Props) {
     });
 
   const importer = (fichier: File) =>
-    void essayer('Lecture du fichier…', 'Fichier GPX illisible.', async () => {
-      p.surTrace(lireGpx(await fichier.text(), fichier.name.replace(/\.gpx$/i, '')));
-      setEtat('');
-    });
+    void essayer('Lecture du fichier…', 'Fichier illisible, ou sans tracé : il faut un GPX ou une rando partagée.', async () => {
+      const contenu = await fichier.text();
+      if (contenu.trimStart().startsWith('{')) {
+        const rando = lirePartage(contenu);
+        await enregistrerRandonnee(rando);
+        await p.surChangement();
+        p.surRando(rando);
+        setEtat('Rando reçue. Il reste à télécharger ses cartes.');
+      } else {
+        p.surTrace(lireGpx(contenu, fichier.name.replace(/\.gpx$/i, '')));
+        setEtat('');
+      }
+    }, false);
 
   return (
     <div className="volet">
@@ -90,8 +100,12 @@ export default function Preparation(p: Props) {
               <option value="waymarked">OpenStreetMap (GR)</option>
             </select>
             <label className="btn">
-              Importer un GPX
-              <input type="file" accept=".gpx,application/gpx+xml" className="masque" onChange={(e) => e.target.files?.[0] && importer(e.target.files[0])} />
+              Importer (GPX ou rando partagée)
+              <input type="file" accept=".gpx,.json,application/gpx+xml,application/json" className="masque" onChange={(e) => {
+                const fichier = e.target.files?.[0];
+                e.target.value = ''; // sinon, rechoisir le même fichier ne ferait rien
+                if (fichier) importer(fichier);
+              }} />
             </label>
           </div>
           <ul className="liste">
@@ -109,7 +123,7 @@ export default function Preparation(p: Props) {
             {p.randos.length === 0 && <li className="note">Aucune rando préparée.</li>}
             {p.randos.map((r) => (
               <li key={r.id}>
-                <button type="button" className="choix" onClick={() => p.surRando(r)}>
+                <button type="button" className="choix" onClick={() => { setEtat(''); p.surRando(r); }}>
                   <strong>{r.nom}</strong>
                 </button>
               </li>
@@ -142,13 +156,11 @@ function Apercu({ trace, surTrace, surRando, surChangement, setEtat }: Props & {
     setEtat('Relief et refuges…');
     const entiere = debut < 100 && total - fin < 100;
     let portion = entiere ? ligne.slice() : extraire(ligne, debut, fin);
-    let altitudes = entiere ? trace.altitudes?.slice() : undefined;
-    if (inverse) {
-      portion = portion.reverse();
-      altitudes?.reverse();
-    }
+    if (inverse) portion = portion.reverse();
+    // Altitudes du GPX, portion comprise : l'IGN ne connaît pas le relief hors de France.
+    const altitudes = trace.altitudes && extraireProfil(profilDepuisAltitudes(ligne, trace.altitudes), entiere ? 0 : debut, entiere ? total : fin, inverse);
     const [profil, pois] = await Promise.allSettled([
-      altitudes ? Promise.resolve<PointProfil[]>(profilDepuisAltitudes(portion, altitudes)) : profilIgn(portion),
+      altitudes ? Promise.resolve(altitudes) : profilIgn(portion),
       poisLeLong(portion),
     ]);
     const rando: Randonnee = {
@@ -157,7 +169,7 @@ function Apercu({ trace, surTrace, surRando, surChangement, setEtat }: Props & {
       creeLe: Date.now(),
       ligne: portion,
       profil: profil.status === 'fulfilled' ? profil.value : [],
-      pois: pois.status === 'fulfilled' ? (pois.value as PoiSurTrace[]) : [],
+      pois: pois.status === 'fulfilled' ? pois.value : [],
       nuits: [],
       manques: [profil.status === 'rejected' ? 'relief' : '', pois.status === 'rejected' ? 'refuges' : ''].filter(Boolean),
       ...(gr ? { gr } : {}),
@@ -218,9 +230,8 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
   }, []);
 
   function modifier(changement: Partial<Randonnee>) {
-    const maj = { ...rando, ...changement };
-    surRando(maj); // tout de suite : une case contrôlée par React reviendrait sinon en arrière
-    void enregistrerRandonnee(maj).then(surChangement);
+    surRando({ ...rando, ...changement }); // tout de suite : une case contrôlée par React reviendrait sinon en arrière
+    void modifierRandonnee(rando.id, () => changement).then(surChangement).catch(() => setActu('Enregistrement impossible : le téléphone manque peut-être de place.'));
   }
 
   const choisirNuit = (id: string, oui: boolean) =>
@@ -272,6 +283,7 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
     setAvance(0);
     void navigator.storage?.persist?.();
     const pool = creerPool();
+    controle.signal.addEventListener('abort', pool.fermer);
     try {
       await associerTuiles(rando.id, tuiles.map((t) => cleTuile(gabarit, t)));
       const bilan = await telecharger(tuiles, {
@@ -283,14 +295,12 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
         signal: controle.signal,
       });
       // Relue : les nuits ont pu changer pendant le téléchargement.
-      const actuelle = await lireRandonnee(rando.id);
-      if (actuelle) {
-        const maj = { ...actuelle, cartes: bilan.faites === tuiles.length };
-        await enregistrerRandonnee(maj);
+      const maj = await modifierRandonnee(rando.id, () => ({ cartes: bilan.faites === tuiles.length }));
+      if (maj) {
         await surChangement();
         surRando(maj);
       }
-      void rafraichir(); // dernière occasion avant de partir : refuges et météo du jour
+      if (!controle.signal.aborted) void rafraichir(); // dernière occasion avant de partir : refuges et météo du jour
       setCartes(
         bilan.faites === tuiles.length
           ? `✓ Cartes complètes : utilisables sans réseau.${bilan.absentes ? ` (${bilan.absentes} image(s) introuvable(s) chez le fournisseur.)` : ''}`
@@ -357,7 +367,8 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
       <Etapes rando={rando} reglages={reglages} />
       <p className="note">Temps sans les pauses. Réservez et vérifiez l’ouverture des refuges. En montagne enneigée, consultez le bulletin d’avalanche de Météo-France.</p>
       <div className="ligne">
-        <button type="button" className="btn" onClick={() => telechargerFichier('rando.gpx', ecrireGpx(rando.nom, [rando.ligne]))}>Exporter en GPX</button>
+        <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.gpx`, ecrireGpx(rando.nom, [rando.ligne]))}>Exporter en GPX</button>
+        <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.rando.json`, ecrirePartage(rando), 'application/json')}>Partager (fichier)</button>
         <button type="button" className="btn" disabled={arret !== null} onClick={() => confirm('Retirer cette rando et ses cartes du téléphone ?') && void surSupprimer(rando.id)}>Retirer</button>
       </div>
     </>

@@ -1,0 +1,109 @@
+import { describe, expect, it } from 'vitest';
+import type { Suivi } from '../src/hooks/useSuivi';
+import { adapterReglages, allureReelle } from '../src/lib/allure';
+import type { PointJournal } from '../src/lib/db';
+import { extraireProfil } from '../src/lib/elevation';
+import { texteSuivi } from '../src/lib/etat';
+import { couperTrace, ecrireGpx, nomFichier } from '../src/lib/gpx';
+import { ecrirePartage, lirePartage } from '../src/lib/partage';
+import { lienSms, messageSecours, replis } from '../src/lib/secours';
+import { departLimite, soleil } from '../src/lib/temps';
+import { REGLAGES_PAR_DEFAUT, type PoiSurTrace, type Randonnee } from '../src/types';
+
+const refuge = (nom: string, d: number, type: 'refuge' | 'eau' = 'refuge'): PoiSurTrace => ({ id: nom, nom, type, detail: '', position: [6.9, 45.4], d, ecart: 0 });
+
+describe('repli', () => {
+  const montee = [{ d: 0, alt: 1000 }, { d: 6000, alt: 2200 }];
+  it('préfère redescendre quand continuer monte trop', () => {
+    const [premier, second] = replis([refuge('Bas', 0), refuge('Haut', 6000)], montee, 3000, 6000, REGLAGES_PAR_DEFAUT);
+    expect([premier!.nom, premier!.sens, premier!.heures, premier!.plus, premier!.moins]).toEqual(['Bas', 'arriere', 1, 0, 600]);
+    expect([second!.nom, second!.heures]).toEqual(['Haut', 2.5]);
+  });
+  it('à défaut d’abri, propose le départ et l’arrivée, jamais un point d’eau', () => {
+    expect(replis([refuge('Source', 500, 'eau')], [], 1000, 9000, REGLAGES_PAR_DEFAUT).map((r) => r.nom)).toEqual(['Départ', 'Arrivée']);
+  });
+});
+
+it('dit aux secours si la position vient du GPS ou d’une estimation', () => {
+  const gps = messageSecours({ position: [6.9, 45.45], precision: 8.4, date: 0, altitude: 2103.6 }, 'Tour');
+  expect(gps).toContain('GPS à 8 m près');
+  expect(gps).toContain('45.45000, 6.90000');
+  expect(gps).toContain('2104 m');
+  expect(messageSecours({ position: [6.9, 45.45], altitude: null }, 'Tour')).toContain('sans GPS');
+  expect(lienSms('114', 'a b&c')).toBe('sms:114?&body=a%20b%26c');
+});
+
+describe('allure réelle', () => {
+  const marche = (de: number, a: number, debut: number, kmh: number): PointJournal[] =>
+    Array.from({ length: Math.floor((a - de) / 20) + 1 }, (_, i) => ({ rando: 'r', date: debut + (i * 20 * 3600) / kmh, d: de + i * 20, position: [0, 0], precision: 5 }));
+  it('mesure la lenteur sans compter la pause', () => {
+    const matin = marche(0, 1000, 0, 2);
+    const apres = marche(1000, 2000, matin.at(-1)!.date + 3_600_000, 2);
+    expect(allureReelle([...matin, ...apres], [], REGLAGES_PAR_DEFAUT)!.facteur).toBeCloseTo(1.5, 2);
+  });
+  it('ne compte pas un trajet fait sans GPS, qui rendrait trop optimiste', () => {
+    const a = marche(0, 1000, 0, 3);
+    const b = marche(8000, 9000, a.at(-1)!.date + 60_000, 3);
+    expect(allureReelle([...a, ...b], [], REGLAGES_PAR_DEFAUT)!.facteur).toBeCloseTo(1, 2);
+  });
+  it('se tait quand on a trop peu marché', () => {
+    expect(allureReelle(marche(0, 500, 0, 3), [], REGLAGES_PAR_DEFAUT)).toBeNull();
+  });
+  it('corrige les réglages sans sortir des limites', () => {
+    expect(adapterReglages(REGLAGES_PAR_DEFAUT, 1.25)).toMatchObject({ vitesseKmh: 2.4, monteeMh: 320 });
+    expect(adapterReglages(REGLAGES_PAR_DEFAUT, 3).vitesseKmh).toBe(1);
+  });
+});
+
+describe('état du suivi', () => {
+  const suivi = { actif: true, hors: false, ecart: 4, message: '', releve: { position: [0, 0], precision: 8, date: 0, recu: 1000 } } as unknown as Suivi;
+  it('ne dit « sur le tracé » que si on le sait', () => {
+    expect(texteSuivi(suivi, 2000)).toContain('Sur le tracé');
+    expect(texteSuivi(suivi, 1000 + 5 * 60_000)).toBe('Dernière position reçue il y a 5 min');
+    expect(texteSuivi({ ...suivi, ecart: 3000, releve: { ...suivi.releve!, precision: 400 } }, 2000)).toContain('non surveillé');
+    expect(texteSuivi({ ...suivi, ecart: 80 }, 2000)).toContain('À 80 m du tracé');
+  });
+});
+
+it('donne l’heure limite de départ, pauses comprises, et signale un jour trop court', () => {
+  const lieu: [number, number] = [6.9, 45.47];
+  const { coucher, lever } = soleil(lieu, new Date('2026-12-30T12:00:00'))!;
+  expect((coucher.getTime() - lever.getTime()) / 3_600_000).toBeCloseTo(8.7, 0);
+  const r = departLimite(lieu, '2026-12-30', 4)!;
+  expect(coucher.getTime() - r.limite.getTime()).toBe(5 * 3_600_000);
+  expect([r.deNuit, departLimite(lieu, '2026-12-30', 9)!.deNuit]).toEqual([false, true]);
+});
+
+it('découpe le profil d’un GPX, dans les deux sens', () => {
+  const profil = [{ d: 0, alt: 0 }, { d: 1000, alt: 100 }, { d: 2000, alt: 300 }];
+  expect(extraireProfil(profil, 500, 1500)).toEqual([{ d: 0, alt: 50 }, { d: 500, alt: 100 }, { d: 1000, alt: 200 }]);
+  expect(extraireProfil(profil, 500, 1500, true).map((p) => [p.d, p.alt])).toEqual([[0, 200], [500, 100], [1000, 50]]);
+});
+
+it('exporte la trace réelle avec les heures, coupée aux interruptions', () => {
+  const p = (lon: number, date: number) => ({ position: [lon, 45] as [number, number], date });
+  const m = couperTrace([p(6, 0), p(6.0001, 1000), p(6.1, 2000), p(6.1001, 3000)]);
+  expect(m.map((x) => x.length)).toEqual([2, 2]);
+  const gpx = ecrireGpx('x', m.map((x) => x.map((y) => y.position)), m.map((x) => x.map((y) => y.date)));
+  expect(gpx.match(/<trkseg>/g)).toHaveLength(2);
+  expect(gpx).toContain('<time>1970-01-01T00:00:01.000Z</time>');
+  expect(nomFichier('Tour de l’Été (12 km)')).toBe('tour-de-l-ete-12-km');
+});
+
+describe('partage par fichier', () => {
+  const rando: Randonnee = {
+    id: 'a', nom: 'Tour', creeLe: 1, ligne: [[6.9, 45.45], [7, 45.45]], profil: [{ d: 0, alt: 1000 }, { d: 7800, alt: null }],
+    pois: [{ ...refuge('R', 3000), fiche: { equipements: ['Eau : Oui'], telephones: [] }, lien: 'https://www.refuges.info/point/1' }],
+    nuits: ['R'], manques: [], cartes: true, depart: '2026-12-30', gr: '55',
+  };
+  it('relit ce qu’il écrit, avec un nouvel identifiant et sans les cartes', () => {
+    const { cartes: _, ...reste } = rando;
+    expect(lirePartage(ecrirePartage(rando), 5000)).toEqual({ ...reste, id: `${(5000).toString(36)}p`, creeLe: 5000 });
+  });
+  it('refuse un fichier abîmé et retire un lien étranger', () => {
+    const avec = (c: object) => JSON.stringify({ format: 'carte-rando', version: 1, rando: { ...rando, ...c } });
+    for (const mauvais of ['{', '{}', 'null', avec({ ligne: [[6, 45]] }), avec({ ligne: [[6, 45], ['x', 45]] }), avec({ profil: 'x' }), avec({ depart: 'demain' }), avec({ gr: '../x' })])
+      expect(() => lirePartage(mauvais)).toThrow();
+    expect(lirePartage(avec({ pois: [{ ...rando.pois[0], lien: 'javascript:alert(1)' }] })).pois[0]!.lien).toBeUndefined();
+  });
+});

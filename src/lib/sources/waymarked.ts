@@ -1,6 +1,7 @@
 // Sentiers balisés d'OpenStreetMap (ODbL), par Waymarked Trails : utile pour les GR.
 import type { Position, Trace } from '../../types';
 import { chainerDansLOrdre } from '../geo';
+import { lireJson } from '../http';
 import type { Resultat } from './ign';
 
 const API = 'https://hiking.waymarkedtrails.org/api/v1';
@@ -11,11 +12,7 @@ interface Noeud {
   ways?: Noeud[];
 }
 
-async function json<T>(url: string): Promise<T> {
-  const reponse = await fetch(url);
-  if (!reponse.ok) throw new Error(`Waymarked Trails : ${reponse.status}`);
-  return (await reponse.json()) as T;
-}
+const json = <T>(url: string): Promise<T> => lireJson<T>(url, 'Waymarked Trails');
 
 export async function chercherWaymarked(texte: string): Promise<Resultat[]> {
   const { results } = await json<{ results: { id: number; ref?: string; name?: string }[] }>(

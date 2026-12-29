@@ -63,6 +63,7 @@ export default function Carte({ fond, morceaux, pois, releve, suivre, surDeplace
       attribution: fond.attribution,
       maxZoom: 19,
       maxNativeZoom: fond.zoomMax,
+      ...(fond.zoomMin ? { minNativeZoom: fond.zoomMin, minZoom: fond.zoomMin - 2 } : {}),
       crossOrigin: true,
     });
     // leaflet.offline crée une adresse « blob: » par tuile lue en mémoire : la libérer évite la fuite.
@@ -101,14 +102,22 @@ export default function Carte({ fond, morceaux, pois, releve, suivre, surDeplace
     }
   }, [pois]);
 
+  const centre = useRef(false);
   useEffect(() => {
     const groupe = calques.current.position.clearLayers();
-    if (!releve) return;
+    if (!releve) {
+      centre.current = false;
+      return;
+    }
     const ici = latlng(releve.position);
     L.circle(ici, { radius: releve.precision, weight: 1, color: '#1668d9', fillOpacity: 0.1 }).addTo(groupe);
     L.circleMarker(ici, { radius: 9, color: '#fff', weight: 3, fillColor: '#e8590c', fillOpacity: 1 }).addTo(groupe);
-    if (suivre) carte.current!.setView(ici, Math.max(carte.current!.getZoom(), 16));
+    if (!suivre) return;
+    // On s'approche une fois, au premier relevé ; ensuite le zoom choisi à la main est respecté.
+    const zoom = carte.current!.getZoom();
+    carte.current!.setView(ici, centre.current ? zoom : Math.max(zoom, 16));
+    centre.current = true;
   }, [releve, suivre]);
 
-  return <div ref={conteneur} className="carte" aria-label="Carte du parcours" />;
+  return <div ref={conteneur} className="carte" role="region" aria-label="Carte du parcours" />;
 }

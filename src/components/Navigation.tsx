@@ -1,17 +1,21 @@
 // En rando, sans réseau : alerte hors tracé, temps restant, position.
 import { useEffect, useMemo, useState } from 'react';
 import type { Suivi } from '../hooks/useSuivi';
+import { adapterReglages, allureReelle, type Allure } from '../lib/allure';
 import { ajouterJours, aujourdHui, formaterInstant } from '../lib/dates';
 import { lireJournal } from '../lib/db';
+import { texteSuivi } from '../lib/etat';
 import { longueur } from '../lib/geo';
-import { ecrireGpx, telechargerFichier } from '../lib/gpx';
+import { couperTrace, ecrireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
 import { meteoEtape } from '../lib/meteo';
-import { coucherSoleil, formaterDistance, formaterDuree, tempsRestant } from '../lib/temps';
+import { replis } from '../lib/secours';
+import { coucherSoleil, formaterDistance, formaterDuree, formaterHeure, tempsRestant } from '../lib/temps';
 import type { PoiSurTrace, Randonnee, Reglages } from '../types';
 import FicheRefuge from './FicheRefuge';
 import LigneMeteo from './LigneMeteo';
 import ModePoche from './ModePoche';
 import Profil from './Profil';
+import Secours from './Secours';
 
 interface Props {
   rando: Randonnee;
@@ -21,8 +25,6 @@ interface Props {
   suivre: boolean;
   surRecentrer: () => void;
 }
-
-const heure = (d: Date) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
 
 export default function Navigation({ rando, suivi, reglages, surReglages, suivre, surRecentrer }: Props) {
   // Les heures d'arrivée avancent même sans nouveau relevé.
@@ -55,15 +57,41 @@ export default function Navigation({ rando, suivi, reglages, surReglages, suivre
   const prochain = soir ?? refuge;
   const enPoche = tempsRestant(rando.profil, suivi.d, prochain?.d ?? total, reglages);
 
-  const bandeau = suivi.hors
-    ? `⚠ Hors du tracé : ${Math.round(suivi.ecart ?? 0)} m`
-    : suivi.message ||
-      (!suivi.actif ? 'GPS arrêté. Touchez la carte pour vous situer.' : `Sur le tracé (précision ${Math.round(suivi.releve?.precision ?? 0)} m).`);
+  const bandeau = !suivi.actif && !suivi.message ? 'GPS arrêté. Touchez la carte pour vous situer.' : texteSuivi(suivi);
+
+  // Allure du jour, relue tous les 500 m : le journal grossit vite.
+  const [allure, setAllure] = useState<Allure | null>(null);
+  const troncon = Math.floor(suivi.d / 500);
+  useEffect(() => {
+    let abandonne = false;
+    void lireJournal(rando.id)
+      .then((points) => {
+        const duJour = points.filter((p) => aujourdHui(new Date(p.date)) === jour);
+        if (!abandonne) setAllure(allureReelle(duJour, rando.profil, reglages));
+      })
+      .catch(() => {});
+    return () => {
+      abandonne = true;
+    };
+  }, [rando.id, rando.profil, troncon, reglages, jour]);
+  const ecartAllure = allure ? Math.round((allure.facteur - 1) * 100) : 0;
+
+  const [exportation, setExportation] = useState('');
+  async function exporter() {
+    try {
+      const morceaux = couperTrace(await lireJournal(rando.id)).filter((m) => m.length > 1);
+      if (!morceaux.length) return setExportation('Aucune trace enregistrée pour cette rando.');
+      setExportation('');
+      telechargerFichier(`${nomFichier(rando.nom)}-marche.gpx`, ecrireGpx(`${rando.nom} (marché)`, morceaux.map((m) => m.map((p) => p.position)), morceaux.map((m) => m.map((p) => p.date))));
+    } catch {
+      setExportation('Export impossible.');
+    }
+  }
 
   const nombre = (cle: 'vitesseKmh' | 'monteeMh' | 'seuilM', libelle: string, min: number, max: number, pas: number) => (
     <label>
       {libelle}
-      <input type="number" min={min} max={max} step={pas} defaultValue={reglages[cle]}
+      <input key={reglages[cle]} type="number" min={min} max={max} step={pas} defaultValue={reglages[cle]}
         onBlur={(e) => {
           const v = Number(e.target.value);
           if (v >= min && v <= max) surReglages({ ...reglages, [cle]: v });
@@ -85,6 +113,14 @@ export default function Navigation({ rando, suivi, reglages, surReglages, suivre
       </div>
       {poche && <ModePoche suivi={suivi} but={{ nom: prochain?.nom ?? 'Arrivée', ...enPoche }} surSortir={() => setPoche(false)} />}
 
+      <Secours rando={rando} suivi={suivi} total={total} replis={replis(rando.pois, rando.profil, suivi.d, total, reglages)} />
+      {allure && Math.abs(ecartAllure) >= 15 && (
+        <div className="alerte" role="status">
+          Aujourd’hui, hors pauses, vous marchez {Math.abs(ecartAllure)} % plus {ecartAllure > 0 ? 'lentement' : 'vite'} que prévu.{' '}
+          <button type="button" className="btn" onClick={() => surReglages(adapterReglages(reglages, allure.facteur))}>Adapter mes temps</button>
+        </div>
+      )}
+
       {buts.map((b) => {
         const t = tempsRestant(rando.profil, suivi.d, b.d, reglages);
         const arrivee = new Date(Date.now() + t.heures * 3_600_000);
@@ -95,9 +131,9 @@ export default function Navigation({ rando, suivi, reglages, surReglages, suivre
           <section key={b.titre} className={tard ? 'but tard' : 'but'} aria-label={b.titre}>
             <small>{b.titre}</small>
             <strong>{b.nom}</strong>
-            <p className="temps">{formaterDuree(t.heures)} <span>{longue ? 'sur plusieurs jours' : `arrivée vers ${heure(arrivee)}`}</span></p>
+            <p className="temps">{formaterDuree(t.heures)} <span>{longue ? 'sur plusieurs jours' : `arrivée vers ${formaterHeure(arrivee)}`}</span></p>
             <p>{formaterDistance(t.metres)}{t.reliefConnu ? ` · + ${t.plus} m · − ${t.moins} m` : ' · relief inconnu'}</p>
-            {tard && <p>⚠ Après le coucher du soleil ({heure(coucher)}).</p>}
+            {tard && <p>⚠ Après le coucher du soleil ({formaterHeure(coucher)}).</p>}
             {b.poi && <FicheRefuge poi={b.poi} />}
           </section>
         );
@@ -127,16 +163,15 @@ export default function Navigation({ rando, suivi, reglages, surReglages, suivre
       <details>
         <summary>Réglages</summary>
         <div className="reglages">
-          {nombre('vitesseKmh', 'Vitesse à plat (km/h)', 1, 8, 0.5)}
-          {nombre('monteeMh', 'Montée (m par heure)', 100, 1500, 50)}
+          {nombre('vitesseKmh', 'Vitesse à plat (km/h)', 1, 8, 0.1)}
+          {nombre('monteeMh', 'Montée (m par heure)', 100, 1500, 10)}
           {nombre('seuilM', 'Alerte hors tracé (m)', 10, 500, 5)}
           <label className="coche"><input type="checkbox" checked={reglages.son} onChange={(e) => surReglages({ ...reglages, son: e.target.checked })} />Son</label>
           <label className="coche"><input type="checkbox" checked={reglages.vibration} onChange={(e) => surReglages({ ...reglages, vibration: e.target.checked })} />Vibration (pas sur iPhone)</label>
           <p className="note">Un nouveau seuil s’applique au prochain démarrage du GPS.</p>
-          <button type="button" className="btn" onClick={async () => {
-            const points = await lireJournal(rando.id);
-            if (points.length) telechargerFichier('trace-reelle.gpx', ecrireGpx(`${rando.nom} (marché)`, [points.map((p) => p.position)]));
-          }}>Exporter ma trace réelle</button>
+          <button type="button" className="btn" onClick={() => void exporter()}>Exporter ma trace réelle</button>
+          {exportation && <p role="status">{exportation}</p>}
+          <button type="button" className="btn" onClick={() => confirm('Effacer l’avancement et la trace réelle de cette rando ?') && void suivi.recommencer()}>Recommencer cette rando</button>
         </div>
       </details>
     </div>

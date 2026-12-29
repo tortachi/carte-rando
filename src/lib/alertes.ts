@@ -11,6 +11,8 @@ export function alerter({ son, vibration }: { son: boolean; vibration: boolean }
   // L'iPhone n'offre pas la vibration aux pages web.
   if (vibration) navigator.vibrate?.([400, 150, 400, 150, 400]);
   if (!son || !audio) return;
+  // Un appel ou une mise en veille suspend le son : on le relance.
+  if (audio.state !== 'running') void audio.resume();
   for (let i = 0; i < 3; i++) {
     const note = audio.createOscillator();
     const volume = audio.createGain();

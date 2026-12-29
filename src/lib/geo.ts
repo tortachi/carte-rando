@@ -15,11 +15,11 @@ export function cumul(ligne: Position[]): number[] {
 
 export const longueur = (ligne: Position[]): number => cumul(ligne).at(-1) ?? 0;
 
-/** Partie de la ligne entre deux distances. */
 /** Point situé à `d` mètres du départ. */
 export const positionA = (ligne: Position[], d: number): Position =>
   along(lineString(ligne), d, M).geometry.coordinates as Position;
 
+/** Partie de la ligne entre deux distances. */
 export function extraire(ligne: Position[], de: number, a: number): Position[] {
   return lineSliceAlong(lineString(ligne), de, a, M).geometry.coordinates as Position[];
 }
@@ -70,19 +70,36 @@ export function projeter(ligne: Position[], p: Position): { ecart: number; d: nu
   return meilleur;
 }
 
+/** Largeur, en mètres, de la recherche en avant de la dernière position connue. */
+const FENETRE = 1000;
+
+/** Meilleure position entre 50 m avant `avant` et `FENETRE` mètres après. */
+function projeterPres(ligne: Position[], d: number[], p: Position, avant: number): { ecart: number; d: number } | null {
+  const debut = Math.max(0, d.findIndex((x) => x >= avant - 50) - 1);
+  let fin = d.findIndex((x) => x > avant + FENETRE);
+  if (fin < 0) fin = d.length - 1;
+  if (fin - debut < 1) return null;
+  const suite = projeter(ligne.slice(debut, fin + 1), p);
+  return { ecart: suite.ecart, d: d[debut]! + suite.d };
+}
+
 /**
  * Position le long du tracé. Sur un aller-retour, deux passages se superposent :
- * on préfère celui qui suit la dernière position connue.
+ * on préfère celui qui suit la dernière position connue. Sans position connue, on prend le
+ * premier passage : au départ d'une boucle, le point d'arrivée est au même endroit.
  */
 export function situer(ligne: Position[], d: number[], p: Position, avant: number | null): { ecart: number; d: number } {
   const global = projeter(ligne, p);
-  if (avant === null) return global;
-  const debut = Math.max(0, d.findIndex((x) => x >= avant - 50) - 1);
-  let fin = d.findIndex((x) => x > avant + 1000);
-  if (fin < 0) fin = d.length - 1;
-  if (fin - debut < 1) return global;
-  const suite = projeter(ligne.slice(debut, fin + 1), p);
-  return suite.ecart <= global.ecart + 30 ? { ecart: suite.ecart, d: d[debut]! + suite.d } : global;
+  const convient = (r: { ecart: number; d: number } | null) => r !== null && r.ecart <= global.ecart + 30;
+  if (avant !== null) {
+    const suite = projeterPres(ligne, d, p, avant);
+    return convient(suite) ? suite! : global;
+  }
+  for (let de = 0; de < global.d; de += FENETRE) {
+    const passage = projeterPres(ligne, d, p, de);
+    if (convient(passage)) return passage!;
+  }
+  return global;
 }
 
 /** Points espacés d'environ `pas` mètres, extrémités comprises. */
@@ -123,7 +140,7 @@ export function chainerDansLOrdre(troncons: Position[][], tolerance = 60): Posit
       raccords = 0;
       continue;
     }
-    const choix = [
+    const choix: { ecart: number; retournerCourant: boolean; retourner: boolean }[] = [
       { ecart: distance(courant.at(-1)!, t[0]!), retournerCourant: false, retourner: false },
       { ecart: distance(courant.at(-1)!, t.at(-1)!), retournerCourant: false, retourner: true },
     ];
@@ -143,7 +160,8 @@ export function chainerDansLOrdre(troncons: Position[][], tolerance = 60): Posit
     }
     if (meilleur.retournerCourant) courant.reverse();
     const suite = meilleur.retourner ? t.slice().reverse() : t;
-    courant.push(...suite.slice(meilleur.ecart < 1 ? 1 : 0));
+    // Pas de push(...) : au-delà de 100 000 points environ, les arguments débordent la pile.
+    courant = courant.concat(suite.slice(meilleur.ecart < 1 ? 1 : 0));
     raccords++;
   }
   if (courant) morceaux.push(courant);

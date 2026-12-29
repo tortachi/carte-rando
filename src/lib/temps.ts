@@ -63,8 +63,8 @@ export function formaterDuree(heures: number): string {
   return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
 }
 
-/** Coucher du soleil (formules NOAA), calculé sans réseau ; null s'il n'y en a pas ce jour-là. */
-export function coucherSoleil([lon, lat]: [number, number], date = new Date()): Date | null {
+/** Lever et coucher du soleil (formules NOAA), calculés sans réseau ; null s'il n'y en a pas ce jour-là. */
+export function soleil([lon, lat]: [number, number], date = new Date()): { lever: Date; coucher: Date } | null {
   const rad = (x: number) => (x * Math.PI) / 180;
   const jour = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
   const n = (jour - Date.UTC(date.getFullYear(), 0, 1)) / 86_400_000;
@@ -74,5 +74,22 @@ export function coucherSoleil([lon, lat]: [number, number], date = new Date()): 
     0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
   const c = Math.cos(rad(90.833)) / (Math.cos(rad(lat)) * Math.cos(dec)) - Math.tan(rad(lat)) * Math.tan(dec);
   if (Math.abs(c) > 1) return null;
-  return new Date(jour + (720 - 4 * (lon - (Math.acos(c) * 180) / Math.PI) - eq) * 60_000);
+  const angle = (Math.acos(c) * 180) / Math.PI;
+  const a = (h: number) => new Date(jour + (720 - 4 * (lon + h) - eq) * 60_000);
+  return { lever: a(angle), coucher: a(-angle) };
 }
+
+export const coucherSoleil = (p: [number, number], date = new Date()): Date | null => soleil(p, date)?.coucher ?? null;
+
+/** Pauses comptées dans l'heure limite de départ : 15 minutes par heure de marche. */
+export const PART_PAUSES = 0.25;
+
+/** Heure à laquelle partir au plus tard pour arriver avant la nuit ; `deNuit` si le jour est trop court. */
+export function departLimite(p: [number, number], date: string, heures: number): { limite: Date; deNuit: boolean } | null {
+  const s = soleil(p, new Date(`${date}T12:00:00`));
+  if (!s) return null;
+  const limite = new Date(s.coucher.getTime() - heures * (1 + PART_PAUSES) * 3_600_000);
+  return { limite, deNuit: limite < s.lever };
+}
+
+export const formaterHeure = (d: Date): string => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });

@@ -1,6 +1,7 @@
 // Refuges, gîtes, cabanes et points d'eau de refuges.info (CC BY-SA).
 import type { Fiche as Details, Poi, PoiSurTrace, Position } from '../../types';
 import { projeter } from '../geo';
+import { lireJson } from '../http';
 
 interface Fiche {
   id: number;
@@ -71,17 +72,19 @@ export function versPoi(f: Fiche): Poi {
 
 /** Points situés à moins de `marge` mètres du tracé, dans l'ordre de marche. */
 export async function poisLeLong(ligne: Position[], marge = 500): Promise<PoiSurTrace[]> {
-  const lons = ligne.map((p) => p[0]);
-  const lats = ligne.map((p) => p[1]);
   const m = marge / 70_000;
-  const bbox = [Math.min(...lons) - m, Math.min(...lats) - m, Math.max(...lons) + m, Math.max(...lats) + m]
+  // Pas de Math.min(...points) : un long GPX dépasse le nombre d'arguments permis.
+  const [ouest, sud, est, nord] = ligne.reduce(
+    ([o, s, e, n], [x, y]) => [Math.min(o, x), Math.min(s, y), Math.max(e, x), Math.max(n, y)],
+    [Infinity, Infinity, -Infinity, -Infinity],
+  );
+  const bbox = [ouest - m, sud - m, est + m, nord + m]
     .map((v) => v.toFixed(4))
     .join(',');
-  const reponse = await fetch(
+  const { features } = await lireJson<{ features: Fiche[] }>(
     `https://www.refuges.info/api/bbox?bbox=${bbox}&type_points=cabane,refuge,gite,pt_eau&nb_points=all&detail=complet&format=geojson&format_texte=texte`,
+    'refuges.info',
   );
-  if (!reponse.ok) throw new Error(`refuges.info : ${reponse.status}`);
-  const { features } = (await reponse.json()) as { features: Fiche[] };
   return features
     .filter((f) => !horsService(f))
     .map((f) => {
