@@ -147,3 +147,6 @@ input[type='text'] { flex: 1; min-width: 0; min-height: 44px; font: 16px system-
 .legende-pentes i:nth-of-type(3) { background: #e3035b; }
 .legende-pentes i:nth-of-type(4) { background: #cb87ba; }
 .sejour { display: block; margin: 0 0 8px 34px; }
+.etranger summary { color: var(--foret); font-weight: 600; }
+.etranger summary::before { content: '▸'; margin-right: 8px; }
+.etranger[open] summary::before { content: '▾'; }

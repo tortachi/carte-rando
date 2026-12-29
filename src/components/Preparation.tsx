@@ -95,6 +95,17 @@ export default function Preparation(p: Props) {
       }
     }, false);
 
+  const enFrance = resultats.filter((r) => !r.etranger);
+  const aLetranger = resultats.filter((r) => r.etranger);
+  const ligneResultat = (r: Resultat) => (
+    <li key={`${r.source}-${r.id}`}>
+      <button type="button" className="choix" onClick={() => ouvrir(r)}>
+        <strong>{r.nom}</strong>
+        <small>{r.detail}</small>
+      </button>
+    </li>
+  );
+
   return (
     <div className="volet">
       {etat && <p role="status">{etat}</p>}
@@ -118,16 +129,13 @@ export default function Preparation(p: Props) {
               }} />
             </label>
           </div>
-          <ul className="liste">
-            {resultats.map((r) => (
-              <li key={`${r.source}-${r.id}`}>
-                <button type="button" className="choix" onClick={() => ouvrir(r)}>
-                  <strong>{r.nom}</strong>
-                  <small>{r.detail}</small>
-                </button>
-              </li>
-            ))}
-          </ul>
+          {enFrance.length > 0 && <ul className="liste">{enFrance.map(ligneResultat)}</ul>}
+          {aLetranger.length > 0 && (
+            <details className="etranger" key={resultats[0]?.id} open={enFrance.length === 0}>
+              <summary>Même recherche à l’étranger ({aLetranger.length})</summary>
+              <ul className="liste">{aLetranger.map(ligneResultat)}</ul>
+            </details>
+          )}
           {grCherche && (
             <div className="note">
               <LienGr numero={grCherche} />

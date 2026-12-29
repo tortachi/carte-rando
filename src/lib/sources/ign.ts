@@ -16,6 +16,8 @@ export interface Resultat {
   ref?: string;
   /** Itinéraire national ou international. */
   grand?: boolean;
+  /** Balisé à l'espagnole : Espagne, Andorre, Portugal… */
+  etranger?: boolean;
 }
 
 interface Entite {

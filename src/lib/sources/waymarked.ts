@@ -15,8 +15,8 @@ interface Noeud {
 const json = <T>(url: string): Promise<T> => lireJson<T>(url, 'Waymarked Trails');
 
 export async function chercherWaymarked(texte: string): Promise<Resultat[]> {
-  const { results } = await json<{ results: { id: number; ref?: string; name?: string; group?: string; itinerary?: string[] }[] }>(
-    `${API}/list/search?query=${encodeURIComponent(texte)}&limit=40&locale=fr`,
+  const { results } = await json<{ results: { id: number; ref?: string; name?: string; group?: string; symbol_id?: string; itinerary?: string[] }[] }>(
+    `${API}/list/search?query=${encodeURIComponent(texte)}&limit=100&locale=fr`,
   );
   return results.map((r) => ({
     id: String(r.id),
@@ -26,6 +26,8 @@ export async function chercherWaymarked(texte: string): Promise<Resultat[]> {
     detail: [r.itinerary && r.itinerary.length > 1 ? `${r.itinerary[0]} → ${r.itinerary.at(-1)}` : '', 'OpenStreetMap'].filter(Boolean).join(' · '),
     ...(r.ref ? { ref: r.ref } : {}),
     grand: r.group === 'NAT' || r.group === 'INT',
+    // Le dessin du balisage diffère : « empty_white-upper_red-lower » pour les GR français. Comparé à la position réelle sur 22 numéros.
+    etranger: /^osmc_[A-Z]+_white_red-lower/.test(r.symbol_id ?? ''),
   }));
 }
 

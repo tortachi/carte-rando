@@ -30,6 +30,20 @@ describe('recherche', () => {
     expect(resultats[0]!.nom).toBe('GR 107 · Chemin des Bonshommes');
     expect(resultats[1]!.detail).toContain('Portella Blanca → Foix');
   });
+  it('range le GR français complet, ses sections dans l’ordre, puis l’étranger', async () => {
+    const fr = 'osmc_NAT_empty_white-upper_red-lower_00310030_black';
+    const es = 'osmc_NAT_white_red-lower_00310030_black';
+    const gr10 = [
+      { id: 1, ref: 'GR 10', name: 'Etapa 05: Cueva Santa', group: 'NAT', symbol_id: es }, { id: 2, ref: 'GR 10', name: 'De Valencia a Lisboa', group: 'NAT', symbol_id: es },
+      { id: 3, ref: 'GR 10', name: 'La traversée des Pyrénées - sec.10', group: 'NAT', symbol_id: fr }, { id: 4, ref: 'GR 10', name: 'La traversée des Pyrénées - sec.2', group: 'NAT', symbol_id: fr },
+      { id: 5, ref: 'GR 10', name: 'La traversée des Pyrénées', group: 'NAT', symbol_id: fr }, { id: 6, ref: 'GR 10', name: 'Vosges', group: 'NAT', symbol_id: 'osmc_NAT_white_red-rectangle' },
+      { id: 9, ref: 'GR 10', name: 'La traversée des Pyrénées 01, Hendaye', group: 'NAT', symbol_id: fr }, { id: 7, name: 'Grön (10 km)', group: 'LOC' }, { id: 8, ref: 'GR 10F', name: 'GR 10F', group: 'NAT', symbol_id: fr },
+    ];
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => json(url.includes('geopf') ? { features: [] } : { results: gr10 })));
+    const { resultats } = await chercherPartout('gr10');
+    expect(resultats.map((r) => r.id)).toEqual(['5', '9', '6', '4', '3', '8', '2', '1']);
+    expect(resultats.map((r) => r.etranger)).toEqual([false, false, false, false, false, false, true, true]);
+  });
   it('donne ce qu’une seule base répond, en le disant', async () => {
     vi.stubGlobal('fetch', reseau(true));
     expect(await chercherPartout('GR 107')).toMatchObject({ enPanne: ['IGN'], resultats: { length: 3 } });
