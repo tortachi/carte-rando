@@ -97,8 +97,8 @@ describe('échappatoires', () => {
 
 describe('lieux de l’IGN', () => {
   it('range par catégorie et écarte ce qui n’est pas à voir', () => {
-    expect([['Point de vue', "Table d'orientation"], ['Monument', 'Monument aux morts'], ['Source captée', ''], ['Camping', ''], ['Culte chrétien', 'Chapelle']].map(([n, d]) => classer(n!, d!)))
-      .toEqual(['vue', null, null, null, 'patrimoine']);
+    expect([['Point de vue', "Table d'orientation"], ['Monument', 'Monument aux morts'], ['Source captée', ''], ["Point d'eau", 'Réservoir'], ['Camping', ''], ['Culte chrétien', 'Chapelle']].map(([n, d]) => classer(n!, d!)))
+      .toEqual(['vue', null, null, null, null, 'patrimoine']);
   });
   it('mesure un lac depuis sa rive la plus proche et garde date et précision', () => {
     const lac = entite('l', 'Lac', [[[6.92, 45.42], [6.92, 45.403], [6.93, 45.42], [6.92, 45.42]]], { toponyme: 'Lac Vert', importance: '3', date_modification: '2021-09-11T00:00:00Z', precision_planimetrique: 20 }, 'Polygon');
@@ -107,9 +107,10 @@ describe('lieux de l’IGN', () => {
     expect(l.ecart).toBeCloseTo(334, -1);
   });
   it('réunit l’eau des deux sources sans doublon', () => {
-    const poi = { id: '1', nom: 'Source A', type: 'eau', d: 1000 } as PoiSurTrace;
+    const poi = { id: '1', nom: 'Source A', type: 'eau', d: 1000, fiche: { equipements: [], telephones: [], majLe: '2024-08-10' } } as PoiSurTrace;
     const eau = (id: string, d: number) => ({ id, nom: id, categorie: 'eau', d }) as Lieu;
     expect(pointsEau([poi], [eau('double', 1030), eau('autre', 500)]).map((p) => p.nom)).toEqual(['autre', 'Source A']);
+    expect(pointsEau([poi])[0]!.source).toMatch(/^refuges\.info, fiche modifiée le .*2024$/);
   });
 });
 

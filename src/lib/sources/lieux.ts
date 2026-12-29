@@ -15,7 +15,8 @@ const COUCHES: [couche: string, filtre: string][] = [
 
 export function classer(nature: string, detail: string): CategorieLieu | null {
   if (nature === 'Point de vue') return 'vue';
-  if (['Fontaine', 'Source', "Point d'eau"].includes(nature)) return 'eau';
+  // Un réservoir est un ouvrage fermé : on ne peut pas s'y servir.
+  if (['Fontaine', 'Source', "Point d'eau"].includes(nature)) return detail === 'Réservoir' ? null : 'eau';
   if (['Sommet', 'Pic', 'Col'].includes(nature)) return 'passage';
   if (['Cascade', 'Grotte', 'Gorge', 'Cirque', 'Lac', 'Glacier, névé'].includes(nature)) return 'nature';
   if (detail !== 'Monument aux morts' && /^(Monument|Tombeau|Vestige|Mus[ée]e|[EÉ]comus[ée]e|Culte|Maison du parc|M[ée]galithe|Ch[âa]teau)/.test(nature)) return 'patrimoine';

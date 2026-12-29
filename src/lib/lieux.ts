@@ -12,9 +12,11 @@ export const CATEGORIES: Record<CategorieLieu, { titre: string; signe: string }>
   eau: { titre: 'Points d’eau', signe: '💧' },
 };
 
+const fiche = (majLe: string | undefined): string | false => majLe !== undefined && `fiche modifiée le ${formaterJour(majLe)} ${majLe.slice(0, 4)}`;
+
 /** « IGN, modifié le mer. 30 déc. 2026, à 30 m près » : d'où vient l'information et ce qu'elle vaut. */
 export const provenance = (l: Lieu): string =>
-  ['IGN BD TOPO', l.majLe && `fiche modifiée le ${formaterJour(l.majLe)} ${l.majLe.slice(0, 4)}`, l.precision && `placé à ${l.precision} m près`]
+  ['IGN BD TOPO', fiche(l.majLe), l.precision && `placé à ${l.precision} m près`]
     .filter(Boolean).join(', ');
 
 export interface PointEau {
@@ -26,7 +28,7 @@ export interface PointEau {
 
 /** Points d'eau des deux sources, sans doublon : refuges.info décrit le débit, l'IGN est plus complet. */
 export function pointsEau(pois: PoiSurTrace[], lieux: Lieu[] = []): PointEau[] {
-  const info = pois.filter((p) => p.type === 'eau').map((p): PointEau => ({ nom: p.nom, d: p.d, source: 'refuges.info', poi: p }));
+  const info = pois.filter((p) => p.type === 'eau').map((p): PointEau => ({ nom: p.nom, d: p.d, source: ['refuges.info', fiche(p.fiche?.majLe)].filter(Boolean).join(', '), poi: p }));
   const ign = lieux
     .filter((l) => l.categorie === 'eau' && !info.some((p) => Math.abs(p.d - l.d) < 60))
     .map((l): PointEau => ({ nom: l.nom, d: l.d, source: provenance(l) }));
