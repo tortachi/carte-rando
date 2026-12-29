@@ -57,7 +57,7 @@ progress { width: 100%; }
 summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 a { color: var(--foret); }
 a.btn { text-decoration: none; }
-input[type='date'] { display: block; min-height: 44px; font: 16px system-ui, sans-serif; padding: 0 10px; border: 1px solid var(--gris); border-radius: 8px; background: var(--panneau); color: var(--encre); }
+input[type='date'], input[type='time'] { display: block; min-height: 44px; font: 16px system-ui, sans-serif; padding: 0 10px; border: 1px solid var(--gris); border-radius: 8px; background: var(--panneau); color: var(--encre); }
 .etapes { padding-left: 20px; }
 .etapes li { padding: 6px 0; border-bottom: 1px solid var(--trait); }
 .etapes strong, .etapes span { display: block; }
@@ -87,3 +87,21 @@ input[type='date'] { display: block; min-height: 44px; font: 16px system-ui, san
 .replis strong, .replis span { display: block; }
 .panne { padding: 24px; }
 @media (prefers-color-scheme: dark) { .trop { color: #ff9b66; } }
+.repere { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid #1f5c45; border-radius: 50%; background: #fff; font-size: 15px; line-height: 1; cursor: pointer; }
+.leaflet-popup-content small { display: block; color: #55655d; }
+.ouvrir3d { position: absolute; left: 10px; top: 10px; z-index: 900; }
+.vue3d { position: fixed; inset: 0; z-index: 1500; background: #dfe6dc; color: #17251f; }
+.vue3d .scene { position: absolute; inset: 0; }
+.vue3d .maplibregl-popup-content { color: #17251f; }
+.etat3d { position: absolute; top: 40%; left: 20px; right: 20px; margin: 0; padding: 14px; border-radius: 8px; background: #fff; text-align: center; }
+.commandes { position: absolute; left: 10px; right: 10px; top: max(10px, env(safe-area-inset-top)); margin: 0; }
+.bande { display: flex !important; height: 10px; margin: 4px 0; border-radius: 5px; overflow: hidden; }
+.bande i { flex: 0 1 0; }
+.bande .soleil { background: #f2b705; }
+.bande .ombre { background: #7d8f9c; }
+.bande .nuit { background: #1d2b4a; }
+.sources { margin: 0; }
+.sources div { padding: 6px 0; border-bottom: 1px solid var(--trait); }
+.sources dt { font-weight: 600; }
+.sources dd { margin: 0; }
+.sources small { display: block; color: var(--gris); }

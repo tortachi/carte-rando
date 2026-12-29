@@ -1,0 +1,83 @@
+// Relief du terrain autour du parcours (RGE ALTI, IGN), gardé sur le téléphone : vue 3D et ensoleillement.
+import type { Position } from '../types';
+import { degresLat, degresLon, parLots } from './sources/bdtopo';
+import { echantillonner } from './geo';
+
+/** Fin près du tracé (environ 35 m par point), large au loin (150 m) pour l'horizon. */
+const NIVEAUX = [{ z: 11, marge: 3000 }, { z: 9, marge: 20_000 }];
+const COTE = 256;
+const INCONNU = 0xffff;
+
+/** Une tuile couvre 180° / 2^z ; la rangée 0 est au pôle Nord. */
+const degres = (z: number): number => 180 / 2 ** z;
+const cle = (z: number, x: number, y: number): string => `${z}/${x}/${y}`;
+
+export function tuilesRelief(ligne: Position[]): string[] {
+  const vues = new Set<string>();
+  for (const { z, marge } of NIVEAUX) {
+    const t = degres(z);
+    for (const [lon, lat] of echantillonner(ligne, 1000)) {
+      const dx = degresLon(marge, lat);
+      const dy = degresLat(marge);
+      for (let x = Math.floor((lon - dx + 180) / t); x <= Math.floor((lon + dx + 180) / t); x++)
+        for (let y = Math.floor((90 - lat - dy) / t); y <= Math.floor((90 - lat + dy) / t); y++) vues.add(cle(z, x, y));
+    }
+  }
+  return [...vues];
+}
+
+/** Décimètres au-dessus de -500 m, sur 16 bits : deux fois moins de place que le format de l'IGN. */
+export function compacter(altitudes: Float32Array): Uint16Array {
+  return Uint16Array.from(altitudes, (a) => (a > -500 && a < 6000 ? Math.round((a + 500) * 10) : INCONNU));
+}
+
+export async function demanderRelief(k: string): Promise<Uint16Array> {
+  const [z, x, y] = k.split('/');
+  const q = new URLSearchParams({
+    SERVICE: 'WMTS', REQUEST: 'GetTile', VERSION: '1.0.0', LAYER: 'ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES', STYLE: 'normal',
+    TILEMATRIXSET: 'WGS84G', FORMAT: 'image/x-bil;bits=32', TILEMATRIX: z!, TILECOL: x!, TILEROW: y!,
+  });
+  const r = await fetch(`https://data.geopf.fr/wmts?${q}`, { signal: AbortSignal.timeout(45_000) });
+  // Hors de la couverture de l'IGN (étranger, mer) : rien à attendre d'un nouvel essai.
+  if (r.status === 400 || r.status === 404) return new Uint16Array(COTE * COTE).fill(INCONNU);
+  if (!r.ok) throw new Error(`Relief IGN : ${r.status}`);
+  const octets = await r.arrayBuffer();
+  if (octets.byteLength !== COTE * COTE * 4) throw new Error('Relief IGN illisible.');
+  return compacter(new Float32Array(octets));
+}
+
+/** Complète le relief manquant ; les tuiles déjà gardées ne sont pas redemandées. */
+export async function telechargerRelief(
+  ligne: Position[],
+  presente: (k: string) => Promise<boolean>,
+  enregistrer: (k: string, t: Uint16Array) => Promise<void>,
+): Promise<void> {
+  await parLots(tuilesRelief(ligne), async (k) => {
+    if (!(await presente(k))) await enregistrer(k, await demanderRelief(k));
+  });
+}
+
+export class Relief {
+  constructor(private tuiles: Map<string, Uint16Array>) {}
+
+  private pixel(z: number, i: number, j: number): number | null {
+    const v = this.tuiles.get(cle(z, Math.floor(i / COTE), Math.floor(j / COTE)))?.[(j % COTE) * COTE + (i % COTE)];
+    return v === undefined || v === INCONNU ? null : v / 10 - 500;
+  }
+
+  /** Altitude interpolée entre quatre points, au niveau le plus fin disponible. */
+  altitude([lon, lat]: Position): number | null {
+    for (const { z } of NIVEAUX) {
+      const parDegre = COTE / degres(z);
+      const x = (lon + 180) * parDegre - 0.5;
+      const y = (90 - lat) * parDegre - 0.5;
+      const i = Math.floor(x);
+      const j = Math.floor(y);
+      const [a, b, c, d] = [this.pixel(z, i, j), this.pixel(z, i + 1, j), this.pixel(z, i, j + 1), this.pixel(z, i + 1, j + 1)];
+      if (a === null || b === null || c === null || d === null) continue;
+      const [u, v] = [x - i, y - j];
+      return (a * (1 - u) + b * u) * (1 - v) + (c * (1 - u) + d * u) * v;
+    }
+    return null;
+  }
+}

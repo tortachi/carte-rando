@@ -1,6 +1,7 @@
 // Panneau de secours : position à transmettre, numéros d'urgence et abri le plus proche. Marche sans réseau de données.
 import { useState } from 'react';
 import type { Suivi } from '../hooks/useSuivi';
+import { nomRoute, type Echappatoire } from '../lib/lieux';
 import { formaterInstant } from '../lib/dates';
 import { positionA } from '../lib/geo';
 import { coordonnees, lienSms, messageSecours, type Localisation, type Repli } from '../lib/secours';
@@ -12,9 +13,10 @@ interface Props {
   suivi: Suivi;
   total: number;
   replis: Repli[];
+  sorties: Echappatoire[];
 }
 
-export default function Secours({ rando, suivi, total, replis }: Props) {
+export default function Secours({ rando, suivi, total, replis, sorties }: Props) {
   const [copie, setCopie] = useState('');
   const { releve, ecart } = suivi;
   // Loin du tracé, l'altitude du tracé ne veut rien dire.
@@ -68,6 +70,23 @@ export default function Secours({ rando, suivi, total, replis }: Props) {
         ))}
       </ol>
       <p className="note">Par le tracé seulement, ouverture non garantie.</p>
+      {sorties.length > 0 && (
+        <>
+          <h4>Quitter le parcours vers une route</h4>
+          <ol className="replis">
+            {sorties.map(({ sortie: s, surTrace, heures }) => (
+              <li key={s.id}>
+                <strong>{nomRoute(s)} : {formaterDuree(heures)}</strong>
+                <span>
+                  {Math.abs(surTrace) < 50 ? 'Quitter le tracé ici' : `${surTrace > 0 ? 'Avancer' : 'Reculer'} de ${formaterDistance(Math.abs(surTrace))}`}
+                  {s.metres > 0 ? `, puis ${formaterDistance(s.metres)} par les sentiers (+ ${s.plus} m · − ${s.moins} m)` : ', la route est au bord du tracé'}
+                </span>
+              </li>
+            ))}
+          </ol>
+          <p className="note">En pointillés violets sur la carte. Calcul sur les sentiers de l’IGN : l’état du terrain, la neige et les fermetures ne sont pas connus.</p>
+        </>
+      )}
     </details>
   );
 }

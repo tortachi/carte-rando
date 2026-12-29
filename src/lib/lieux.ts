@@ -1,0 +1,56 @@
+// Présentation des lieux et des échappatoires, commune aux listes, à la carte et à la vue 3D.
+import type { CategorieLieu, Lieu, PointProfil, PoiSurTrace, Reglages, Sortie } from '../types';
+import { formaterJour } from './dates';
+import { tempsRetour } from './secours';
+import { tempsRestant } from './temps';
+
+export const CATEGORIES: Record<CategorieLieu, { titre: string; signe: string }> = {
+  vue: { titre: 'Points de vue', signe: '🔭' },
+  nature: { titre: 'Nature à voir', signe: '🏞️' },
+  patrimoine: { titre: 'Patrimoine', signe: '⛪' },
+  passage: { titre: 'Cols et sommets', signe: '⛰️' },
+  eau: { titre: 'Points d’eau', signe: '💧' },
+};
+
+/** « IGN, modifié le mer. 30 déc. 2026, à 30 m près » : d'où vient l'information et ce qu'elle vaut. */
+export const provenance = (l: Lieu): string =>
+  ['IGN BD TOPO', l.majLe && `fiche modifiée le ${formaterJour(l.majLe)} ${l.majLe.slice(0, 4)}`, l.precision && `placé à ${l.precision} m près`]
+    .filter(Boolean).join(', ');
+
+export interface PointEau {
+  nom: string;
+  d: number;
+  source: string;
+  poi?: PoiSurTrace;
+}
+
+/** Points d'eau des deux sources, sans doublon : refuges.info décrit le débit, l'IGN est plus complet. */
+export function pointsEau(pois: PoiSurTrace[], lieux: Lieu[] = []): PointEau[] {
+  const info = pois.filter((p) => p.type === 'eau').map((p): PointEau => ({ nom: p.nom, d: p.d, source: 'refuges.info', poi: p }));
+  const ign = lieux
+    .filter((l) => l.categorie === 'eau' && !info.some((p) => Math.abs(p.d - l.d) < 60))
+    .map((l): PointEau => ({ nom: l.nom, d: l.d, source: provenance(l) }));
+  return [...info, ...ign].sort((a, b) => a.d - b.d);
+}
+
+export interface Echappatoire {
+  sortie: Sortie;
+  /** Distance à parcourir sur le tracé avant de le quitter ; négative s'il faut reculer. */
+  surTrace: number;
+  heures: number;
+}
+
+/** Les deux façons les plus rapides de rejoindre une route depuis la position actuelle. */
+export function echappatoires(sorties: Sortie[], profil: PointProfil[], d: number, r: Pick<Reglages, 'vitesseKmh' | 'monteeMh'>): Echappatoire[] {
+  return sorties
+    .map((sortie) => ({
+      sortie,
+      surTrace: sortie.d - d,
+      heures: (sortie.d >= d ? tempsRestant(profil, d, sortie.d, r) : tempsRetour(profil, d, sortie.d, r)).heures
+        + sortie.metres / 1000 / r.vitesseKmh + sortie.plus / r.monteeMh,
+    }))
+    .sort((a, b) => a.heures - b.heures)
+    .slice(0, 2);
+}
+
+export const nomRoute = (s: Sortie): string => (s.route === 'route' ? 'une route' : `la route « ${s.route} »`);

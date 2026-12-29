@@ -5,12 +5,16 @@ import { tileLayerOffline } from 'leaflet.offline';
 import 'leaflet/dist/leaflet.css';
 import type { Fond } from '../lib/fonds';
 import type { Releve } from '../lib/gps';
-import type { PoiSurTrace, Position } from '../types';
+import { CATEGORIES, nomRoute, provenance } from '../lib/lieux';
+import { formaterDistance } from '../lib/temps';
+import type { CategorieLieu, Lieu, PoiSurTrace, Position, Sortie } from '../types';
 
 interface Props {
   fond: Fond;
   morceaux: Position[][];
   pois: PoiSurTrace[];
+  lieux: Lieu[];
+  sorties: Sortie[];
   releve: Releve | null;
   suivre: boolean;
   /** L'utilisateur a déplacé la carte : le recentrage automatique doit s'arrêter. */
@@ -20,13 +24,14 @@ interface Props {
 
 const latlng = ([lon, lat]: Position): L.LatLngTuple => [lat, lon];
 
-function bulle(p: PoiSurTrace): HTMLElement {
+function bulle(p: { nom: string; detail: string; note?: string; lien?: string }): HTMLElement {
   const boite = document.createElement('div');
   const titre = document.createElement('strong');
   titre.textContent = p.nom;
   const detail = document.createElement('div');
   detail.textContent = p.detail;
   boite.append(titre, detail);
+  if (p.note) boite.append(Object.assign(document.createElement('small'), { textContent: p.note }));
   if (p.lien) {
     const lien = Object.assign(document.createElement('a'), { href: p.lien, target: '_blank', rel: 'noopener' });
     lien.textContent = 'Fiche refuges.info';
@@ -35,10 +40,14 @@ function bulle(p: PoiSurTrace): HTMLElement {
   return boite;
 }
 
-export default function Carte({ fond, morceaux, pois, releve, suivre, surDeplacement, surAppui }: Props) {
+export default function Carte({ fond, morceaux, pois, lieux, sorties, releve, suivre, surDeplacement, surAppui }: Props) {
   const conteneur = useRef<HTMLDivElement>(null);
   const carte = useRef<L.Map | null>(null);
   const calques = useRef({ trace: L.layerGroup(), pois: L.layerGroup(), position: L.layerGroup() });
+  const categories = useRef<Record<CategorieLieu | 'sorties', L.LayerGroup>>({
+    vue: L.layerGroup(), nature: L.layerGroup(), patrimoine: L.layerGroup(), passage: L.layerGroup(), eau: L.layerGroup(), sorties: L.layerGroup(),
+  });
+  const choix = useRef<L.Control.Layers | null>(null);
   const actions = useRef({ surDeplacement, surAppui });
   actions.current = { surDeplacement, surAppui };
 
@@ -46,6 +55,7 @@ export default function Carte({ fond, morceaux, pois, releve, suivre, surDeplace
     const m = L.map(conteneur.current!, { zoomControl: false }).setView([45.6, 3.5], 6);
     L.control.zoom({ position: 'topright' }).addTo(m);
     Object.values(calques.current).forEach((c) => c.addTo(m));
+    Object.values(categories.current).forEach((c) => c.addTo(m));
     m.on('dragstart', () => actions.current.surDeplacement());
     m.on('click', (e: L.LeafletMouseEvent) => actions.current.surAppui?.([e.latlng.lng, e.latlng.lat]));
     carte.current = m;
@@ -86,6 +96,32 @@ export default function Carte({ fond, morceaux, pois, releve, suivre, surDeplace
     const tous = morceaux.flat();
     if (tous.length) carte.current!.fitBounds(L.latLngBounds(tous.map(latlng)), { padding: [30, 30] });
   }, [morceaux]);
+
+  useEffect(() => {
+    const groupes = categories.current;
+    Object.values(groupes).forEach((g) => g.clearLayers());
+    for (const l of lieux) {
+      L.marker(latlng(l.position), {
+        icon: L.divIcon({ className: 'repere', html: CATEGORIES[l.categorie].signe, iconSize: [28, 28] }),
+        title: l.nom,
+        alt: l.nom,
+      })
+        .bindPopup(bulle({ nom: `${l.remarquable ? '⭐ ' : ''}${l.nom}`, detail: `${l.nature} · à ${Math.round(l.ecart)} m du tracé`, note: provenance(l) }))
+        .addTo(groupes[l.categorie]);
+    }
+    for (const s of sorties) {
+      const texte = bulle({ nom: `Échappatoire vers ${nomRoute(s)}`, detail: s.metres ? `${formaterDistance(s.metres)} · + ${s.plus} m · − ${s.moins} m` : 'Le parcours touche la route ici.', note: 'Calculée sur les sentiers IGN : vérifiez sur la carte.' });
+      if (s.trace.length > 1) L.polyline(s.trace.map(latlng), { color: '#6b21a8', weight: 4, dashArray: '6 8' }).bindPopup(texte).addTo(groupes.sorties);
+      L.circleMarker(latlng(s.trace.at(-1)!), { radius: 6, color: '#fff', weight: 2, fillColor: '#6b21a8', fillOpacity: 1 }).bindPopup(texte).addTo(groupes.sorties);
+    }
+    // Une case par catégorie présente, pour alléger la carte.
+    choix.current?.remove();
+    choix.current = null;
+    const cases: Record<string, L.LayerGroup> = {};
+    for (const c of Object.keys(CATEGORIES) as CategorieLieu[]) if (lieux.some((l) => l.categorie === c)) cases[`${CATEGORIES[c].signe} ${CATEGORIES[c].titre}`] = groupes[c];
+    if (sorties.length) cases['↗ Échappatoires'] = groupes.sorties;
+    if (Object.keys(cases).length) choix.current = L.control.layers(undefined, cases, { position: 'topright' }).addTo(carte.current!);
+  }, [lieux, sorties]);
 
   useEffect(() => {
     const groupe = calques.current.pois.clearLayers();

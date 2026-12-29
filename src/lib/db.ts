@@ -2,6 +2,7 @@
 // Les tuiles sont rangées par leaflet.offline dans sa propre base.
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { hasTile, removeTile, saveTile } from 'leaflet.offline';
+import { Relief, tuilesRelief } from './relief';
 import { REGLAGES_PAR_DEFAUT, type Position, type Randonnee, type Reglages, type Tuile } from '../types';
 
 export interface PointJournal {
@@ -19,17 +20,25 @@ interface Schema extends DBSchema {
   tuiles: { key: string; value: { id: string; cles: string[] } };
   valeurs: { key: string; value: unknown };
   journal: { key: [string, number]; value: PointJournal };
+  relief: { key: string; value: Uint16Array };
 }
 
 let base: Promise<IDBPDatabase<Schema>> | undefined;
 
 function ouvrir(): Promise<IDBPDatabase<Schema>> {
-  base ??= openDB<Schema>('carte-rando', 1, {
-    upgrade(db) {
+  base ??= openDB<Schema>('carte-rando', 2, {
+    upgrade(db, avant) {
+      if (avant < 2) db.createObjectStore('relief');
+      if (avant >= 1) return;
       db.createObjectStore('randonnees', { keyPath: 'id' });
       db.createObjectStore('tuiles', { keyPath: 'id' });
       db.createObjectStore('valeurs');
       db.createObjectStore('journal', { keyPath: ['rando', 'date'] });
+    },
+    // Une version plus récente, ouverte ailleurs, attend que celle-ci libère la base.
+    blocking: () => {
+      void base?.then((db) => db.close());
+      base = undefined;
     },
     // L'iPhone coupe parfois la base d'une appli mise de côté : on la rouvrira au prochain accès.
     terminated: () => {
@@ -75,6 +84,9 @@ export async function supprimerRandonnee(id: string): Promise<void> {
   const gardees = new Set(tout.filter((t) => t.id !== id).flatMap((t) => t.cles));
   for (const cle of tout.find((t) => t.id === id)?.cles ?? []) if (!gardees.has(cle)) await removeTile(cle);
   await db.delete('tuiles', id);
+  const randos = await db.getAll('randonnees');
+  const reliefGarde = new Set(randos.filter((r) => r.id !== id).flatMap((r) => tuilesRelief(r.ligne)));
+  for (const r of randos) if (r.id === id) for (const k of tuilesRelief(r.ligne)) if (!reliefGarde.has(k)) await db.delete('relief', k);
   await db.delete('journal', IDBKeyRange.bound([id, 0], [id, Infinity]));
   await db.delete('valeurs', `avancement:${id}`);
   await db.delete('randonnees', id);
@@ -84,6 +96,23 @@ export const tuilePresente = (cle: string): Promise<boolean> => hasTile(cle);
 
 export const enregistrerTuile = (gabarit: string, t: Tuile, cle: string, blob: Blob) =>
   saveTile({ key: cle, url: cle, urlTemplate: gabarit, ...t, createdAt: Date.now() }, blob);
+
+export const reliefPresent = async (k: string): Promise<boolean> => (await (await ouvrir()).getKey('relief', k)) !== undefined;
+
+export async function enregistrerRelief(k: string, t: Uint16Array): Promise<void> {
+  await (await ouvrir()).put('relief', t, k);
+}
+
+/** Relief gardé autour d'un parcours ; null si rien n'est téléchargé. */
+export async function lireRelief(ligne: Position[]): Promise<Relief | null> {
+  const db = await ouvrir();
+  const tuiles = new Map<string, Uint16Array>();
+  await Promise.all(tuilesRelief(ligne).map(async (k) => {
+    const t = await db.get('relief', k);
+    if (t) tuiles.set(k, t);
+  }));
+  return tuiles.size ? new Relief(tuiles) : null;
+}
 
 export async function lireValeur<T>(nom: string): Promise<T | undefined> {
   return (await (await ouvrir()).get('valeurs', nom)) as T | undefined;

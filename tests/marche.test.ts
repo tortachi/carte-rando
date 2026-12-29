@@ -94,7 +94,10 @@ describe('partage par fichier', () => {
   const rando: Randonnee = {
     id: 'a', nom: 'Tour', creeLe: 1, ligne: [[6.9, 45.45], [7, 45.45]], profil: [{ d: 0, alt: 1000 }, { d: 7800, alt: null }],
     pois: [{ ...refuge('R', 3000), fiche: { equipements: ['Eau : Oui'], telephones: [] }, lien: 'https://www.refuges.info/point/1' }],
-    nuits: ['R'], manques: [], cartes: true, depart: '2026-12-30', gr: '55',
+    nuits: ['R'], manques: [], cartes: true, depart: '2026-12-30', gr: '55', heureDepart: '07:30',
+    origine: { source: 'ign', majLe: '2025-10-17' }, releves: { refuges: 5, lieux: 6 },
+    lieux: [{ id: 'L', nom: 'Cascade', categorie: 'nature', nature: 'Cascade', position: [6.95, 45.45], d: 3900, ecart: 20, remarquable: true, majLe: '2019-09-20', precision: 30 }],
+    sorties: [{ id: 's1', d: 2000, route: 'D87', metres: 500, plus: 10, moins: 40, trace: [[6.92, 45.45], [6.92, 45.454]] }],
   };
   it('relit ce qu’il écrit, avec un nouvel identifiant et sans les cartes', () => {
     const { cartes: _, ...reste } = rando;
@@ -102,7 +105,7 @@ describe('partage par fichier', () => {
   });
   it('refuse un fichier abîmé et retire un lien étranger', () => {
     const avec = (c: object) => JSON.stringify({ format: 'carte-rando', version: 1, rando: { ...rando, ...c } });
-    for (const mauvais of ['{', '{}', 'null', avec({ ligne: [[6, 45]] }), avec({ ligne: [[6, 45], ['x', 45]] }), avec({ profil: 'x' }), avec({ depart: 'demain' }), avec({ gr: '../x' })])
+    for (const mauvais of ['{', '{}', 'null', avec({ ligne: [[6, 45]] }), avec({ ligne: [[6, 45], ['x', 45]] }), avec({ profil: 'x' }), avec({ depart: 'demain' }), avec({ gr: '../x' }), avec({ heureDepart: '25:00' }), avec({ lieux: [{ nom: 'x' }] }), avec({ sorties: [{ trace: [] }] })])
       expect(() => lirePartage(mauvais)).toThrow();
     expect(lirePartage(avec({ pois: [{ ...rando.pois[0], lien: 'javascript:alert(1)' }] })).pois[0]!.lien).toBeUndefined();
   });

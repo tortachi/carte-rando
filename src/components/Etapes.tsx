@@ -1,17 +1,26 @@
 // Les journées de marche, avec la nuit et la météo prévue de chacune.
-import { memo } from 'react';
+import { memo, useMemo } from 'react';
 import { ajouterJours, aujourdHui, formaterInstant, formaterJour } from '../lib/dates';
+import { ensoleillement } from '../lib/ensoleillement';
 import { longueur, positionA } from '../lib/geo';
+import type { Relief } from '../lib/relief';
 import { meteoEtape } from '../lib/meteo';
 import { departLimite, formaterDistance, formaterDuree, formaterHeure, tempsRestant } from '../lib/temps';
 import type { Randonnee, Reglages } from '../types';
 import LigneMeteo from './LigneMeteo';
+import Soleil from './Soleil';
 
-function Etapes({ rando, reglages }: { rando: Randonnee; reglages: Reglages }) {
+function Etapes({ rando, reglages, relief }: { rando: Randonnee; reglages: Reglages; relief: Relief | null }) {
   const total = longueur(rando.ligne);
   const nuits = rando.pois.filter((p) => rando.nuits.includes(p.id) && p.d > 100 && p.d < total - 100);
   const bornes = [{ id: 'depart', nom: 'Départ', d: 0 }, ...nuits, { id: 'arrivee', nom: 'Arrivée', d: total }];
   const depart = rando.depart ?? aujourdHui();
+  const heure = rando.heureDepart ?? '08:00';
+  const soleils = useMemo(
+    () => bornes.slice(1).map((fin, i) => relief && ensoleillement(relief, rando.ligne, rando.profil, bornes[i]!.d, fin.d, new Date(`${ajouterJours(depart, i)}T${heure}:00`), reglages)),
+    // Les bornes ne dépendent que des nuits et des refuges.
+    [relief, rando.ligne, rando.profil, rando.pois, rando.nuits, depart, heure, reglages],
+  );
 
   return (
     <>
@@ -32,6 +41,7 @@ function Etapes({ rando, reglages }: { rando: Randonnee; reglages: Reglages }) {
                   {limite.deNuit ? '⚠ Le jour est trop court pour cette étape, pauses comprises.' : `Partez avant ${formaterHeure(limite.limite)} pour arriver de jour, pauses comprises.`}
                 </span>
               )}
+              {soleils[i] && <Soleil e={soleils[i]!} />}
               {prevision ? <LigneMeteo prevision={prevision} /> : rando.meteo && <span className="note">Pas de prévision pour ce jour (16 jours au plus).</span>}
             </li>
           );

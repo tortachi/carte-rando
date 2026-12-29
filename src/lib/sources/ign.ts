@@ -2,6 +2,7 @@
 import type { Position, Trace } from '../../types';
 import { assembler } from '../geo';
 import { lireJson } from '../http';
+import { jourDe } from './bdtopo';
 
 const WFS = 'https://data.geopf.fr/wfs/ows';
 const PEDESTRE = "nature='Itinéraire de randonnée pédestre'";
@@ -14,7 +15,7 @@ export interface Resultat {
 }
 
 interface Entite {
-  properties: { cleabs: string; toponyme: string | null };
+  properties: { cleabs: string; toponyme: string | null; date_modification?: string; date_creation?: string };
   geometry: { type: string; coordinates: number[][][] } | null;
 }
 
@@ -50,5 +51,6 @@ export async function traceIgn(id: string): Promise<Trace> {
   const [entite] = await wfs(`cleabs='${id.replaceAll("'", "''")}'`, { count: '1' });
   if (!entite?.geometry) throw new Error('Itinéraire introuvable.');
   const troncons = entite.geometry.coordinates.map((l) => l.map(([lon, lat]): Position => [lon!, lat!]));
-  return { nom: entite.properties.toponyme ?? 'Itinéraire IGN', source: 'ign', morceaux: assembler(troncons) };
+  const majLe = jourDe(entite.properties.date_modification) ?? jourDe(entite.properties.date_creation);
+  return { nom: entite.properties.toponyme ?? 'Itinéraire IGN', source: 'ign', morceaux: assembler(troncons), ...(majLe ? { majLe } : {}) };
 }

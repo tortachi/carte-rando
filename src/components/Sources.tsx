@@ -1,0 +1,31 @@
+// D'où vient chaque donnée de la rando, et de quand elle date.
+import { formaterJour } from '../lib/dates';
+import type { Randonnee } from '../types';
+
+const ORIGINES = { ign: 'IGN BD TOPO', waymarked: 'OpenStreetMap, par Waymarked Trails', gpx: 'Fichier GPX importé' };
+const jour = (t: number | undefined) =>
+  t === undefined ? 'date inconnue' : `lu le ${new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}`;
+
+export default function Sources({ rando }: { rando: Randonnee }) {
+  const { origine, releves = {} } = rando;
+  const lignes: [donnee: string, source: string, date: string][] = [
+    ['Tracé', origine ? ORIGINES[origine.source] : 'inconnue', `${jour(rando.creeLe)}${origine?.majLe ? `, modifié le ${formaterJour(origine.majLe)} ${origine.majLe.slice(0, 4)}` : ''}`],
+    ...(rando.cartes ? [['Cartes', 'IGN, Plan IGN', jour(releves.cartes)] as [string, string, string]] : []),
+    ...(rando.pois.length ? [['Refuges', 'refuges.info (CC BY-SA)', `${jour(releves.refuges)} ; date de chaque fiche dans la fiche`] as [string, string, string]] : []),
+    ...(rando.lieux ? [['Lieux et eau', 'IGN BD TOPO', `${jour(releves.lieux)} ; date de chaque lieu dans la liste`] as [string, string, string]] : []),
+    ...(rando.sorties ? [['Échappatoires', 'calcul de l’appli sur les sentiers et routes IGN BD TOPO', jour(releves.sorties)] as [string, string, string]] : []),
+    ...(releves.relief ? [['Relief 3D et soleil', 'IGN RGE ALTI ; ombres calculées par l’appli', jour(releves.relief)] as [string, string, string]] : []),
+    ...(rando.meteo ? [['Météo', 'Open-Meteo (CC BY 4.0)', jour(rando.meteo.releveLe)] as [string, string, string]] : []),
+  ];
+  return (
+    <details className="fiche">
+      <summary>Sources et dates des données</summary>
+      <dl className="sources">
+        {lignes.map(([donnee, source, date]) => (
+          <div key={donnee}><dt>{donnee}</dt><dd>{source}<small>{date}</small></dd></div>
+        ))}
+      </dl>
+      <p className="note">Une fiche ancienne n’est pas forcément fausse, mais personne ne l’a revue depuis : vérifiez ce qui compte, surtout l’eau.</p>
+    </details>
+  );
+}

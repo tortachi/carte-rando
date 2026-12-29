@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Carte from './components/Map';
 import Navigation from './components/Navigation';
 import Preparation from './components/Preparation';
@@ -6,11 +6,25 @@ import { useMiseAJour } from './hooks/useMiseAJour';
 import { useSuivi } from './hooks/useSuivi';
 import * as db from './lib/db';
 import { FOND_EN_LIGNE, FOND_MARCHE } from './lib/fonds';
-import { REGLAGES_PAR_DEFAUT, type PoiSurTrace, type Position, type Randonnee, type Reglages, type Trace } from './types';
+import { REGLAGES_PAR_DEFAUT, type Lieu, type PoiSurTrace, type Position, type Randonnee, type Reglages, type Sortie, type Trace } from './types';
 
 type Mode = 'preparer' | 'marche';
 const AUCUN_POI: PoiSurTrace[] = [];
+const AUCUN_LIEU: Lieu[] = [];
+const AUCUNE_SORTIE: Sortie[] = [];
 const AUCUN_TRACE: Position[][] = [];
+
+// Chargée à la demande : la 3D pèse plus lourd que tout le reste de l'appli.
+const Vue3D = lazy(() =>
+  import('./components/Vue3D').catch(() => ({
+    default: ({ surFermer }: { surFermer: () => void }) => (
+      <div className="vue3d" role="alert">
+        <p className="etat3d">La vue 3D n’a pas pu se charger. Rechargez l’appli.</p>
+        <div className="ligne commandes"><button type="button" className="btn main" onClick={surFermer}>Fermer</button></div>
+      </div>
+    ),
+  })),
+);
 
 export default function App() {
   const [mode, setMode] = useState<Mode>('preparer');
@@ -19,6 +33,7 @@ export default function App() {
   const [randos, setRandos] = useState<Randonnee[]>([]);
   const [reglages, setReglages] = useState<Reglages>(REGLAGES_PAR_DEFAUT);
   const [suivre, setSuivre] = useState(true);
+  const [en3D, setEn3D] = useState(false);
   const [panne, setPanne] = useState(false);
   const suivi = useSuivi(rando, reglages);
   const miseAJour = useMiseAJour();
@@ -81,11 +96,14 @@ export default function App() {
             fond={mode === 'marche' ? FOND_MARCHE : FOND_EN_LIGNE}
             morceaux={morceaux}
             pois={rando?.pois ?? AUCUN_POI}
+            lieux={rando?.lieux ?? AUCUN_LIEU}
+            sorties={rando?.sorties ?? AUCUNE_SORTIE}
             releve={suivi.releve}
             suivre={suivre}
             surDeplacement={() => setSuivre(false)}
             surAppui={mode === 'marche' ? suivi.situerA : undefined}
           />
+          {rando && <button type="button" className="btn ouvrir3d" onClick={() => setEn3D(true)}>Vue 3D</button>}
         </div>
         <div className="panneau">
           {mode === 'marche' && rando && (
@@ -119,6 +137,11 @@ export default function App() {
           </div>
         </div>
       </main>
+      {en3D && rando && (
+        <Suspense fallback={<div className="vue3d"><p className="etat3d" role="status">Chargement…</p></div>}>
+          <Vue3D rando={rando} position={suivi.releve?.position ?? null} surFermer={() => setEn3D(false)} />
+        </Suspense>
+      )}
     </div>
   );
 }

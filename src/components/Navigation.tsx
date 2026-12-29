@@ -7,7 +7,9 @@ import { lireJournal } from '../lib/db';
 import { texteSuivi } from '../lib/etat';
 import { longueur } from '../lib/geo';
 import { couperTrace, ecrireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
+import { CATEGORIES, echappatoires, pointsEau } from '../lib/lieux';
 import { meteoEtape } from '../lib/meteo';
+import { montees, monteeSuivante } from '../lib/montee';
 import { replis } from '../lib/secours';
 import { coucherSoleil, formaterDistance, formaterDuree, formaterHeure, tempsRestant } from '../lib/temps';
 import type { PoiSurTrace, Randonnee, Reglages } from '../types';
@@ -16,6 +18,7 @@ import LigneMeteo from './LigneMeteo';
 import ModePoche from './ModePoche';
 import Profil from './Profil';
 import Secours from './Secours';
+import Sources from './Sources';
 
 interface Props {
   rando: Randonnee;
@@ -39,7 +42,11 @@ export default function Navigation({ rando, suivi, reglages, surReglages, suivre
   const devant = rando.pois.filter((p) => p.d > suivi.d + 50 && p.d < total - 50);
   const refuge = devant.find((p) => p.type === 'refuge');
   const soir = devant.find((p) => rando.nuits.includes(p.id));
-  const eau = devant.find((p) => p.type === 'eau');
+  const eaux = useMemo(() => pointsEau(rando.pois, rando.lieux), [rando.pois, rando.lieux]);
+  const eau = eaux.find((p) => p.d > suivi.d + 50);
+  const aVoir = (rando.lieux ?? []).filter((l) => l.categorie !== 'eau' && l.d > suivi.d - 100 && l.d < suivi.d + 3000).slice(0, 4);
+  const cotes = useMemo(() => montees(rando.profil), [rando.profil]);
+  const montee = monteeSuivante(cotes, rando.profil, suivi.d, reglages);
   const buts = [
     refuge && { titre: 'Prochain refuge', nom: refuge.nom, d: refuge.d, poi: refuge },
     soir && soir !== refuge && { titre: 'Ce soir', nom: soir.nom, d: soir.d, poi: soir },
@@ -113,7 +120,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, suivre
       </div>
       {poche && <ModePoche suivi={suivi} but={{ nom: prochain?.nom ?? 'Arrivée', ...enPoche }} surSortir={() => setPoche(false)} />}
 
-      <Secours rando={rando} suivi={suivi} total={total} replis={replis(rando.pois, rando.profil, suivi.d, total, reglages)} />
+      <Secours rando={rando} suivi={suivi} total={total} replis={replis(rando.pois, rando.profil, suivi.d, total, reglages)} sorties={echappatoires(rando.sorties ?? [], rando.profil, suivi.d, reglages)} />
       {allure && Math.abs(ecartAllure) >= 15 && (
         <div className="alerte" role="status">
           Aujourd’hui, hors pauses, vous marchez {Math.abs(ecartAllure)} % plus {ecartAllure > 0 ? 'lentement' : 'vite'} que prévu.{' '}
@@ -138,10 +145,26 @@ export default function Navigation({ rando, suivi, reglages, surReglages, suivre
           </section>
         );
       })}
+      {montee && (
+        <section className="but" aria-label="Montée">
+          <small>{montee.dans > 0 ? `Prochaine montée, dans ${formaterDistance(montee.dans)}` : 'Montée en cours : il reste'} ({montee.numero} sur {montee.nombre})</small>
+          <strong>+ {montee.plus} m · {formaterDuree(montee.heures)}</strong>
+          <p>{formaterDistance(montee.metres)} à {montee.pente} % en moyenne, jusqu’à {Math.round(montee.sommet)} m</p>
+          {montee.dans === 0 && <progress max={1} value={montee.faite} aria-label="Part de la montée déjà gravie" />}
+        </section>
+      )}
+      {aVoir.length > 0 && (
+        <section className="but" aria-label="À voir bientôt">
+          <small>À voir dans les 3 km</small>
+          {aVoir.map((l) => (
+            <p key={l.id}>{CATEGORIES[l.categorie].signe} {l.nom}{l.remarquable && ' ⭐'} : {l.d - suivi.d > 100 ? `dans ${formaterDistance(l.d - suivi.d)}` : 'ici'}{l.ecart > 50 && `, à ${Math.round(l.ecart)} m du tracé`}</p>
+          ))}
+        </section>
+      )}
       {eau && (
         <>
-          <p>💧 {eau.nom} dans {formaterDistance(eau.d - suivi.d)} (débit non garanti).</p>
-          <FicheRefuge poi={eau} />
+          <p>💧 {eau.nom} dans {formaterDistance(eau.d - suivi.d)} (potabilité et débit non garantis).<small className="note"> {eau.source}</small></p>
+          {eau.poi && <FicheRefuge poi={eau.poi} />}
         </>
       )}
       <Profil profil={rando.profil} position={suivi.d} />
@@ -160,6 +183,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, suivre
       )}
       <p className="note">Parcouru : {formaterDistance(suivi.d)} sur {formaterDistance(total)}. Temps sans les pauses. L’écran doit rester allumé.</p>
 
+      <Sources rando={rando} />
       <details>
         <summary>Réglages</summary>
         <div className="reglages">

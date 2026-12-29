@@ -12,6 +12,10 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Choisir ses nuits parmi les refuges à moins de 500 m, ou les faire proposer selon ses heures de marche par jour.
 - Lire la fiche de chaque refuge (téléphone, équipements, accès) et la météo prévue de chaque étape.
 - Ouvrir la page du GR sur gr-infos.com.
+- Repérer en chemin les points de vue, lacs, cascades, grottes, cols, monuments et points d'eau de l'IGN (⭐ : importants selon l'IGN).
+- Voir le parcours en 3D et le survoler ; sans réseau aussi, une fois les données et les cartes téléchargées.
+- Savoir quand chaque étape est au soleil ou à l'ombre des montagnes, et jusqu'à quelle heure au bout de l'étape.
+- Consulter la source et la date de chaque donnée.
 - Voir, pour chaque étape, l'heure limite de départ pour arriver de jour, pauses comprises.
 - Partager une rando préparée par fichier (sans les cartes, à retélécharger sur l'autre téléphone).
 - Télécharger les cartes du parcours, avec le nombre d'images et la taille estimée.
@@ -23,6 +27,8 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Temps restant jusqu'au prochain refuge, à l'étape du soir et à l'arrivée.
 - Secours : coordonnées à dicter, appel au 112, SMS prérempli (114 ou un proche), et l'abri le plus rapide à rejoindre,
   en continuant ou en faisant demi-tour.
+- Échappatoires : le chemin le plus rapide vers une route, par les sentiers, en pointillés violets sur la carte.
+- Montée en cours ou à venir : dénivelé, pente, durée, sommet. Lieux à voir dans les 3 km.
 - Allure du jour comparée aux temps prévus, hors pauses, pour corriger les réglages en un appui.
 - Trace réellement marchée, exportable en GPX avec les heures, coupée là où le suivi s'est interrompu.
 - Profil avec « vous êtes ici », fiches refuges et dernière météo enregistrée.
@@ -64,7 +70,7 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 1. Installer l'appli sur l'écran d'accueil, **puis** préparer la rando dans l'appli installée
    (sur iPhone, elle ne partage pas forcément ses données avec Safari).
 2. Télécharger les cartes et attendre « Cartes complètes ».
-   La veille ou le matin, toucher « Actualiser refuges et météo ».
+   La veille ou le matin, toucher « Actualiser les données ».
 3. Passer en mode avion chez soi, rouvrir l'appli et regarder la carte.
 4. Emporter une carte papier : une appli n'est pas un équipement de sécurité.
 
@@ -80,10 +86,14 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Temps** : sans les pauses ; vitesse à plat plus temps de montée. La descente n'est pas comptée.
 - **Itinéraires** : la base IGN est incomplète pour les GR ; la source OpenStreetMap ou un GPX prennent le relais.
   Un tracé assemblé automatiquement se vérifie sur la carte.
-- **Repli** : calculé le long du tracé seulement, sans les autres sentiers ni les échappatoires.
+- **Repli** : l'abri le plus proche est cherché le long du tracé seulement.
+- **Échappatoires** : sentiers et routes de la BD TOPO à moins de 2,5 km environ du tracé, 2 h 30 de marche au plus. État du terrain, neige,
+  fermetures et difficulté inconnus.
+- **Soleil** : ombre du relief seulement, à 35 m près ; ni nuages, ni forêt, ni bâtiments.
+- **Lieux IGN** : France seulement ; beaucoup de fiches datent de 2018-2019. La photo aérienne en 3D demande du réseau.
 - **Secours** : appels et SMS demandent du réseau mobile. Sans GPS actif, la position est estimée d'après l'avancement.
 - **Aller-retour** : un refuge longé deux fois n'est compté qu'à un seul passage.
-- **Refuges et eau** : refuges.info seulement, ouverture et débit non garantis.
+- **Refuges et eau** : refuges.info pour les refuges, plus l'IGN pour l'eau ; ouverture, débit et potabilité non garantis.
 - **Cartes** : France (IGN), niveaux 9 à 17, 12 000 images au plus.
 - Le navigateur peut effacer les données d'un site peu utilisé ou si le téléphone manque de place.
 
@@ -102,7 +112,8 @@ index.html            public/manifest.json, public/icons/
 src/
   App.tsx, main.tsx, styles.css, types.ts
   sw.js               service worker (liste des fichiers injectée à la construction)
-  components/         Map, Preparation, Navigation, Profil, Etapes, FicheRefuge, LigneMeteo, LienGr, ModePoche, Secours, Barriere
+  components/         Map, Preparation, Navigation, Profil, Etapes, FicheRefuge, LigneMeteo, LienGr, ModePoche, Secours, Barriere,
+                      Lieux, Soleil, Sources, Vue3D (MapLibre, chargée à la demande)
   hooks/useSuivi.ts   GPS, alerte, avancement, écran allumé
   lib/
     db.ts             IndexedDB (idb) et tuiles de leaflet.offline
@@ -113,12 +124,14 @@ src/
     secours.ts        repli et message aux secours
     allure.ts         allure réelle
     partage.ts        rando partagée par fichier
+    relief.ts, ensoleillement.ts   relief IGN gardé sur le téléphone, soleil et ombre
+    montee.ts, lieux.ts   montées, présentation des lieux, eau et échappatoires
     etat.ts, http.ts, demander.ts
     etapes.ts         nuits proposées selon les heures de marche
     meteo.ts          points hauts et prévision Open-Meteo
     actualiser.ts     refuges et météo relus avant le départ
     elevation.ts, gpx.ts, alertes.ts, fonds.ts, dates.ts, gr.ts
-    sources/          ign.ts, waymarked.ts, refuges.ts
+    sources/          ign.ts, waymarked.ts, refuges.ts, bdtopo.ts, lieux.ts (points d'intérêt), sorties.ts (échappatoires)
 tests/                Vitest et Testing Library
 ```
 
@@ -129,7 +142,8 @@ Ses randos préparées ne sont pas reprises par la v2 : il faut les recréer.
 
 ## Données
 
-- [Géoplateforme IGN](https://geoservices.ign.fr) : Plan IGN, altitudes, itinéraires de la BD TOPO.
+- [Géoplateforme IGN](https://geoservices.ign.fr) : Plan IGN, photos aériennes, altitudes (RGE ALTI), itinéraires, lieux, sentiers et routes
+  de la BD TOPO (Licence Ouverte).
 - [Waymarked Trails](https://hiking.waymarkedtrails.org) et les contributeurs
   [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL).
 - [refuges.info](https://www.refuges.info) : refuges et points d'eau, © les contributeurs (CC BY-SA).

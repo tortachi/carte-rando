@@ -65,6 +65,46 @@ export interface PoiSurTrace extends Poi {
   ecart: number;
 }
 
+export type CategorieLieu = 'vue' | 'nature' | 'patrimoine' | 'passage' | 'eau';
+
+/** Lieu de la BD TOPO de l'IGN. */
+export interface Lieu {
+  id: string;
+  nom: string;
+  categorie: CategorieLieu;
+  nature: string;
+  position: Position;
+  d: number;
+  ecart: number;
+  /** Importance 1 à 3 sur 6 selon l'IGN. */
+  remarquable?: boolean;
+  /** Dernière modification par l'IGN (AAAA-MM-JJ). */
+  majLe?: string;
+  /** Précision de la position, en mètres. */
+  precision?: number;
+}
+
+/** Chemin le plus rapide pour quitter le parcours et rejoindre une route. */
+export interface Sortie {
+  id: string;
+  /** Où quitter le tracé, en mètres depuis le départ. */
+  d: number;
+  route: string;
+  metres: number;
+  plus: number;
+  moins: number;
+  trace: Position[];
+}
+
+/** Moment où chaque donnée a été lue chez son producteur. */
+export interface Releves {
+  refuges?: number;
+  lieux?: number;
+  sorties?: number;
+  relief?: number;
+  cartes?: number;
+}
+
 export interface Trace {
   nom: string;
   source: 'ign' | 'waymarked' | 'gpx';
@@ -74,6 +114,8 @@ export interface Trace {
   altitudes?: (number | null)[] | undefined;
   /** Référence OpenStreetMap de l'itinéraire, par exemple « GR 55 ». */
   ref?: string;
+  /** Dernière modification chez le producteur (AAAA-MM-JJ). */
+  majLe?: string;
 }
 
 export interface Tuile {
@@ -100,6 +142,12 @@ export interface Randonnee {
   meteo?: Meteo;
   /** Numéro du GR, quand le parcours en suit un. */
   gr?: string;
+  lieux?: Lieu[];
+  sorties?: Sortie[];
+  releves?: Releves;
+  origine?: { source: Trace['source']; majLe?: string };
+  /** Heure de départ de chaque étape (HH:MM). */
+  heureDepart?: string;
 }
 
 export interface Reglages {

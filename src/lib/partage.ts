@@ -1,11 +1,14 @@
 // Partage d'une rando préparée, par fichier : tout sauf les cartes, trop lourdes, à retélécharger.
-import type { Fiche, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee } from '../types';
+import type { CategorieLieu, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Sortie, Trace } from '../types';
 import { longueur } from './geo';
 
 const FORMAT = 'carte-rando';
 
-export const ecrirePartage = ({ cartes: _cartes, ...rando }: Randonnee): string =>
-  JSON.stringify({ format: FORMAT, version: 1, rando });
+export const ecrirePartage = ({ cartes: _cartes, releves, ...rando }: Randonnee): string => {
+  // Ni cartes ni relief : l'autre téléphone les téléchargera.
+  const { cartes: _c, relief: _r, ...dates } = releves ?? {};
+  return JSON.stringify({ format: FORMAT, version: 1, rando: { ...rando, ...(releves ? { releves: dates } : {}) } });
+};
 
 type Objet = Record<string, unknown>;
 const invalide = (): never => {
@@ -70,6 +73,34 @@ const pointProfil = (v: unknown): PointProfil => {
   return { d: nombre(p.d), alt: nombreOuNul(p.alt) };
 };
 
+const parmi = <T extends string>(...valeurs: T[]) => (v: unknown): T => (valeurs.includes(v as T) ? (v as T) : invalide());
+const lieu = (v: unknown): Lieu => {
+  const l = objet(v);
+  return {
+    id: chaine(l.id), nom: chaine(l.nom), nature: chaine(l.nature),
+    categorie: parmi<CategorieLieu>('vue', 'nature', 'patrimoine', 'passage', 'eau')(l.categorie),
+    position: position(l.position), d: nombre(l.d), ecart: nombre(l.ecart),
+    ...(l.remarquable === true ? { remarquable: true } : {}),
+    ...option('majLe', l.majLe, date),
+    ...option('precision', l.precision, nombre),
+  };
+};
+const sortie = (v: unknown): Sortie => {
+  const s = objet(v);
+  const trace = liste(s.trace).map(position);
+  if (!trace.length) invalide();
+  return { id: chaine(s.id), d: nombre(s.d), route: chaine(s.route), metres: nombre(s.metres), plus: nombre(s.plus), moins: nombre(s.moins), trace };
+};
+const releves = (v: unknown): Releves => {
+  const r = objet(v);
+  return { ...option('refuges', r.refuges, nombre), ...option('lieux', r.lieux, nombre), ...option('sorties', r.sorties, nombre) };
+};
+const origine = (v: unknown): NonNullable<Randonnee['origine']> => {
+  const o = objet(v);
+  return { source: parmi<Trace['source']>('ign', 'waymarked', 'gpx')(o.source), ...option('majLe', o.majLe, date) };
+};
+const heure = (v: unknown): string => (/^([01]\d|2[0-3]):[0-5]\d$/.test(chaine(v)) ? (v as string) : invalide());
+
 /** Relit un fichier reçu. Tout est vérifié : il vient d'ailleurs et une rando abîmée bloquerait l'appli. */
 export function lirePartage(texte: string, maintenant = Date.now()): Randonnee {
   let brut: unknown;
@@ -97,5 +128,10 @@ export function lirePartage(texte: string, maintenant = Date.now()): Randonnee {
     ...option('depart', r.depart, date),
     ...option('meteo', r.meteo, meteo),
     ...gr,
+    ...option('lieux', r.lieux, (v) => liste(v).map(lieu)),
+    ...option('sorties', r.sorties, (v) => liste(v).map(sortie)),
+    ...option('releves', r.releves, releves),
+    ...option('origine', r.origine, origine),
+    ...option('heureDepart', r.heureDepart, heure),
   };
 }
