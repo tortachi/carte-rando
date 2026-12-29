@@ -10,6 +10,8 @@ import { garderBivouacs, proposerTente } from '../lib/bivouac';
 import { estBivouac, MAX_NUITS_SUR_PLACE, PREFIXE_BIVOUAC, proposerNuits } from '../lib/etapes';
 import { extraire, longueur } from '../lib/geo';
 import { ecrireGpx, lireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
+import { lireCatalogue } from '../lib/catalogue';
+import { resituer } from '../lib/fiche';
 import { numeroGr } from '../lib/gr';
 import { ecrirePartage, lirePartage } from '../lib/partage';
 import { MAX_TUILES_MONDE, OCTETS_PAR_TUILE_MONDE } from '../lib/planMonde';
@@ -26,11 +28,13 @@ import { cleTuile, creerPool, MAX_TUILES, OCTETS_PAR_TUILE, telecharger, tuilesC
 import type { Reglages } from '../types';
 import Acces from './Acces';
 import { AjouterBivouac, AvisBivouac } from './Bivouac';
+import Decoupage from './Decoupage';
 import Etapes from './Etapes';
 import FichePapier from './FichePapier';
 import FicheRefuge from './FicheRefuge';
 import LienGr from './LienGr';
 import Lieux from './Lieux';
+import OuPartir, { type Portion } from './OuPartir';
 import PentesRaides from './PentesRaides';
 import Profil from './Profil';
 import Ravitaillement from './Ravitaillement';
@@ -59,6 +63,8 @@ export default function Preparation(p: Props) {
   /** Numéro du GR cherché, pour renvoyer vers sa fiche. */
   const [grCherche, setGrCherche] = useState<string | undefined>();
   const [etat, setEtat] = useState('');
+  /** Itinéraire ouvert : son identifiant, et le morceau conseillé par « Où partir ? ». */
+  const [ouverte, setOuverte] = useState<Ouverte>({});
 
   async function essayer(attente: string, echec: string, action: () => Promise<void>, reseau = true) {
     setEtat(attente);
@@ -84,9 +90,17 @@ export default function Preparation(p: Props) {
     });
   };
 
-  const ouvrir = (r: Resultat) =>
+  const ouvrir = (r: Resultat, portion?: Portion) =>
     void essayer('Chargement du tracé…', 'Tracé indisponible.', async () => {
-      p.surTrace(await (r.source === 'ign' ? traceIgn : traceWaymarked)(r.id));
+      const trace = await (r.source === 'ign' ? traceIgn : traceWaymarked)(r.id);
+      const fiche = portion && (await lireCatalogue()).fiches[r.id];
+      const ligne = trace.morceaux[0]!;
+      const total = longueur(ligne);
+      setOuverte({
+        ...(r.source === 'waymarked' ? { id: r.id } : {}),
+        ...(fiche ? { de: resituer(ligne, total, fiche, portion.de), a: resituer(ligne, total, fiche, portion.a), depart: portion.depart } : {}),
+      });
+      p.surTrace(trace);
       setEtat('');
     });
 
@@ -100,6 +114,7 @@ export default function Preparation(p: Props) {
         p.surRando(rando);
         setEtat('Rando reçue. Il reste à télécharger ses cartes.');
       } else {
+        setOuverte({});
         p.surTrace(lireGpx(contenu, fichier.name.replace(/\.gpx$/i, '')));
         setEtat('');
       }
@@ -126,7 +141,7 @@ export default function Preparation(p: Props) {
       {p.rando ? (
         <MaRando {...p} rando={p.rando} />
       ) : p.trace ? (
-        <Apercu key={`${p.trace.nom}-${p.trace.source}`} {...p} trace={p.trace} setEtat={setEtat} />
+        <Apercu key={`${p.trace.nom}-${p.trace.source}`} {...p} trace={p.trace} ouverte={ouverte} setEtat={setEtat} />
       ) : (
         <>
           <form className="ligne" role="search" onSubmit={chercher}>
@@ -166,6 +181,7 @@ export default function Preparation(p: Props) {
               <p>Description et trace GPX. Téléchargez la trace sur leur page, puis touchez « Importer » ici. Leurs contenus sont réservés à l’usage privé.</p>
             </div>
           )}
+          {resultats.length === 0 && <OuPartir reglages={p.reglages} surReglages={p.surReglages} surOuvrir={ouvrir} />}
           {resultats.length === 0 && (
             <details className="fiche">
               <summary>🏔️ Idées par massif</summary>
@@ -196,12 +212,23 @@ export default function Preparation(p: Props) {
   );
 }
 
-function Apercu({ trace, surTrace, surRando, surChangement, setEtat }: Props & { trace: Trace; setEtat: (s: string) => void }) {
+interface Ouverte {
+  id?: string;
+  /** En mètres. */
+  de?: number;
+  a?: number;
+  depart?: string | undefined;
+}
+
+/** Au-delà, on peut vouloir couper. */
+const LONG_M = 40_000;
+
+function Apercu({ trace, ouverte, reglages, surTrace, surRando, surChangement, setEtat }: Props & { trace: Trace; ouverte: Ouverte; setEtat: (s: string) => void }) {
   const ligne = trace.morceaux[0]!;
   const total = useMemo(() => longueur(ligne), [ligne]);
   const ecarte = useMemo(() => trace.morceaux.slice(1).reduce((s, m) => s + longueur(m), 0), [trace]);
-  const [de, setDe] = useState('0');
-  const [a, setA] = useState((Math.floor(total / 100) / 10).toFixed(1));
+  const [de, setDe] = useState(((ouverte.de ?? 0) / 1000).toFixed(1).replace(/\.0$/, ''));
+  const [a, setA] = useState((Math.floor((ouverte.a ?? total) / 100) / 10).toFixed(1));
   const [inverse, setInverse] = useState(false);
   const [occupe, setOccupe] = useState(false);
   const gr = numeroGr(trace.ref ?? '') ?? numeroGr(trace.nom);
@@ -233,6 +260,7 @@ function Apercu({ trace, surTrace, surRando, surChangement, setEtat }: Props & {
       nuits: [],
       manques: [profil.status === 'rejected' ? 'relief' : '', pois.status === 'rejected' ? 'refuges' : pois.value.ignLu ? '' : 'gîtes et campings'].filter(Boolean),
       ...(gr ? { gr } : {}),
+      ...(ouverte.depart ? { depart: ouverte.depart } : {}),
       origine: { source: trace.source, ...(trace.majLe ? { majLe: trace.majLe } : {}) },
       releves: pois.status === 'fulfilled' ? { refuges: Date.now(), ...(pois.value.ignLu ? { logements: Date.now() } : {}) } : {},
     };
@@ -260,6 +288,16 @@ function Apercu({ trace, surTrace, surRando, surChangement, setEtat }: Props & {
         <label>Du km<input type="number" min="0" step="0.1" value={de} onChange={(e) => setDe(e.target.value)} /></label>
         <label>au km<input type="number" min="0" step="0.1" value={a} onChange={(e) => setA(e.target.value)} /></label>
       </div>
+      {total > LONG_M && (
+        <Decoupage
+          id={ouverte.id} ligne={ligne} total={total} reglages={reglages}
+          surChoisir={(debut, fin) => {
+            setDe((debut / 1000).toFixed(1));
+            setA((Math.floor(fin / 100) / 10).toFixed(1));
+            setEtat(`Morceau choisi : du km ${(debut / 1000).toFixed(1).replace('.', ',')} au km ${(fin / 1000).toFixed(1).replace('.', ',')}. Touchez « Créer ma rando ».`);
+          }}
+        />
+      )}
       <label className="coche"><input type="checkbox" checked={inverse} onChange={(e) => setInverse(e.target.checked)} />Marcher dans l’autre sens</label>
       <button className="btn main" disabled={occupe}>Créer ma rando</button>
     </form>

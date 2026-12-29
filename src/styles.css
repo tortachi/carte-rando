@@ -30,6 +30,8 @@ input[type='number'] { display: block; width: 130px; }
 .liste { list-style: none; padding: 0; margin: 8px 0; }
 .liste > li { border-bottom: 1px solid var(--trait); padding: 6px 0; }
 .liste small { display: block; color: var(--gris); }
+.idees > li { padding: 12px 0; }
+.idees small.trop { color: #c2410c; }
 .choix { display: block; width: 100%; min-height: 48px; background: none; border: 0; color: inherit; font: inherit; text-align: left; padding: 0; }
 .masque { position: absolute; width: 1px; height: 1px; opacity: 0; }
 label.btn:focus-within { outline: 2px solid var(--encre); outline-offset: 2px; }
@@ -87,7 +89,7 @@ input[type='date'], input[type='time'] { display: block; min-height: 44px; font:
 .replis li { padding: 4px 0; }
 .replis strong, .replis span { display: block; }
 .panne { padding: 24px; }
-@media (prefers-color-scheme: dark) { .trop { color: #ff9b66; } }
+@media (prefers-color-scheme: dark) { .trop, .idees small.trop { color: #ff9b66; } }
 .repere { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid #1f5c45; border-radius: 50%; background: #fff; font-size: 15px; line-height: 1; cursor: pointer; }
 .leaflet-popup-content small { display: block; color: #55655d; }
 .surcarte { position: absolute; left: 10px; top: 10px; z-index: 1001; display: flex; gap: 8px; }
