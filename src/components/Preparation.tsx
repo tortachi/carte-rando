@@ -13,7 +13,7 @@ import { numeroGr } from '../lib/gr';
 import { ecrirePartage, lirePartage } from '../lib/partage';
 import { chercherPentes } from '../lib/pentes';
 import type { Relief } from '../lib/relief';
-import { chercherPartout } from '../lib/recherche';
+import { chercherPartout, normaliser } from '../lib/recherche';
 import { traceIgn, type Resultat } from '../lib/sources/ign';
 import { poisLeLong } from '../lib/sources/refuges';
 import { traceWaymarked } from '../lib/sources/waymarked';
@@ -49,6 +49,8 @@ interface Props {
 export default function Preparation(p: Props) {
   const [texte, setTexte] = useState('');
   const [resultats, setResultats] = useState<Resultat[]>([]);
+  /** Numéro du GR cherché, pour renvoyer vers sa fiche. */
+  const [grCherche, setGrCherche] = useState<string | undefined>();
   const [etat, setEtat] = useState('');
 
   async function essayer(attente: string, echec: string, action: () => Promise<void>, reseau = true) {
@@ -63,6 +65,7 @@ export default function Preparation(p: Props) {
   const chercher = (e: FormEvent) => {
     e.preventDefault();
     if (!texte.trim()) return;
+    setGrCherche(numeroGr(normaliser(texte)));
     void essayer('Recherche…', 'La recherche n’a pas répondu. Réessayez.', async () => {
       const { resultats: liste, enPanne } = await chercherPartout(texte);
       setResultats(liste);
@@ -125,6 +128,12 @@ export default function Preparation(p: Props) {
               </li>
             ))}
           </ul>
+          {grCherche && (
+            <div className="note">
+              <LienGr numero={grCherche} />
+              <p>Description et trace GPX. Téléchargez la trace sur leur page, puis touchez « Importer » ici. Leurs contenus sont réservés à l’usage privé.</p>
+            </div>
+          )}
           <h2>Mes randos</h2>
           <ul className="liste">
             {p.randos.length === 0 && <li className="note">Aucune rando préparée.</li>}

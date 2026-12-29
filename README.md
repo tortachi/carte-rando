@@ -7,6 +7,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 **Préparer (avec réseau)**
 
 - Chercher un itinéraire à l'IGN et parmi les GR d'OpenStreetMap à la fois (« GR 107 », « gr107 »), ou importer un GPX.
+  Pour un GR, un lien mène à sa fiche sur gr-infos.com, où l'on peut télécharger une trace (usage privé : rien n'en est recopié).
 - Choisir ses calques : fond (Plan IGN, photos aériennes, OpenTopoMap, IGN espagnol, carte de 1950), sentiers balisés, pentes, lieux.
 - Garder une portion (du km … au km …), dans un sens ou dans l'autre.
 - Voir le tracé sur le Plan IGN (courbes de niveau, relief) et son profil.

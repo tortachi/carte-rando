@@ -13,9 +13,10 @@ const osm = [
   { id: 7, ref: '107', name: 'ALW - 107', group: 'LOC' }, { id: 1, ref: 'GR 107', name: 'Chemin des Bonshommes', group: 'INT' },
 ];
 const seul = [{ id: 6, ref: '107', name: 'ALW - 107', group: 'LOC' }, { id: 4, ref: '107', name: 'Chemin des Bonshommes - France', group: 'NAT', itinerary: ['Portella Blanca', 'Foix'] }, { id: 5, ref: '107', name: 'Sentiero', group: 'LOC' }];
+const monde = [{ id: 8, ref: '107', name: 'Velika Previja - Bolj', group: 'NAT' }];
 const reseau = (panneIgn = false) => vi.fn(async (url: string) => {
   if (url.includes('geopf')) return panneIgn ? { ok: false, status: 500 } : json({ features: [] });
-  return json({ results: /query=GR/.test(url) ? osm : seul });
+  return json({ results: /query=GR/.test(url) ? osm : /query=Chemin/.test(url) ? seul : monde });
 });
 
 describe('recherche', () => {
