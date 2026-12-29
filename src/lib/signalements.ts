@@ -30,7 +30,7 @@ export function pageOsm(id: string): string | undefined {
 
 /** Texte public : ce qui a été vu, où et quand, rien sur l'auteur ni sur sa rando. */
 export const texteNote = (s: Signalement): string =>
-  [`${s.nom} (${s.nature}) : ${MOTIFS[s.motif].toLowerCase()}.`, s.texte, `Constaté sur place le ${formaterJour(s.le)} ${s.le.slice(0, 4)}.`, pageOsm(s.commerce)].filter(Boolean).join('\n');
+  [`${s.nom} (${s.nature}) : ${MOTIFS[s.motif].toLowerCase()}.`, s.texte, `Constaté le ${formaterJour(s.le)} ${s.le.slice(0, 4)}.`, pageOsm(s.commerce)].filter(Boolean).join('\n');
 
 /** Page d'OpenStreetMap où écrire un signalement à cet endroit. */
 export const pageNote = ({ position: [lon, lat] }: Signalement): string =>

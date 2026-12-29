@@ -4,6 +4,7 @@ import L from 'leaflet';
 import { tileLayerOffline } from 'leaflet.offline';
 import 'leaflet/dist/leaflet.css';
 import { FONDS_EN_LIGNE, SENTIERS, type CalqueId, type ChoixCalques } from '../lib/calques';
+import { dessinerPour } from '../lib/demander';
 import { relaisEspagnol } from '../lib/espagne';
 import type { PhotoAffichee } from '../hooks/useCarnet';
 import { CALQUE_PENTES, type Fond } from '../lib/fonds';
@@ -130,8 +131,17 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, pois, lie
     // Hors de France, le Plan IGN n'a pas d'image : celle de l'IGN espagnol la remplace.
     couche.on('tileerror', (e: L.TileErrorEvent) => {
       const image = e.tile as HTMLImageElement;
-      const relais = relaisEspagnol(image.src);
-      if (relais) image.src = relais;
+      const adresse = image.dataset.plan ?? image.src;
+      if (image.dataset.dessin) return;
+      const relais = image.dataset.plan ? null : relaisEspagnol(adresse);
+      image.dataset.plan = adresse;
+      if (relais) {
+        image.src = relais;
+        return;
+      }
+      // Plus loin encore : l'appli la dessine, d'après OpenStreetMap.
+      image.dataset.dessin = 'oui';
+      void dessinerPour(adresse).then((b) => b && (image.src = URL.createObjectURL(b))).catch(() => {});
     });
     couche.addTo(carte.current!);
     return () => {

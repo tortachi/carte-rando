@@ -3,6 +3,8 @@ import { interroger } from './http';
 import type { Position } from '../types';
 import { degresLat, degresLon, parLots } from './sources/bdtopo';
 import { echantillonner } from './geo';
+import { altitudesMonde, ZOOM_TERRAIN } from './sources/terrarium';
+import { ignPossible } from './territoires';
 
 /** Fin près du tracé (environ 35 m par point), large au loin (150 m) pour l'horizon. */
 const NIVEAUX = [{ z: 11, marge: 3000 }, { z: 9, marge: 20_000 }];
@@ -32,19 +34,42 @@ export function compacter(altitudes: Float32Array): Uint16Array {
   return Uint16Array.from(altitudes, (a) => (a > -500 && a < 6000 ? Math.round((a + 500) * 10) : INCONNU));
 }
 
+/** Remplit les trous de l'IGN (étranger, mer) avec les altitudes mondiales. */
+async function completer(k: string, t: Uint16Array): Promise<Uint16Array> {
+  const [z, x, y] = k.split('/').map(Number) as [number, number, number];
+  const trous = [...t.keys()].filter((i) => t[i] === INCONNU);
+  if (!trous.length) return t;
+  const cote = degres(z);
+  const points = trous.map((i): Position => [x * cote - 180 + (((i % COTE) + 0.5) / COTE) * cote, 90 - y * cote - ((Math.floor(i / COTE) + 0.5) / COTE) * cote]);
+  let altitudes: number[];
+  try {
+    altitudes = await altitudesMonde(points, Math.min(ZOOM_TERRAIN, z + 1));
+  } catch (e) {
+    // Un bout de mer ou d'étranger ne prive pas du relief français.
+    if (trous.length < t.length) return t;
+    throw e;
+  }
+  trous.forEach((i, n) => {
+    t[i] = compacter(Float32Array.of(altitudes[n]!))[0]!;
+  });
+  return t;
+}
+
 export async function demanderRelief(k: string): Promise<Uint16Array> {
   const [z, x, y] = k.split('/');
+  const cote = degres(Number(z));
+  if (!ignPossible([(Number(x) + 0.5) * cote - 180, 90 - (Number(y) + 0.5) * cote])) return completer(k, new Uint16Array(COTE * COTE).fill(INCONNU));
   const q = new URLSearchParams({
     SERVICE: 'WMTS', REQUEST: 'GetTile', VERSION: '1.0.0', LAYER: 'ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES', STYLE: 'normal',
     TILEMATRIXSET: 'WGS84G', FORMAT: 'image/x-bil;bits=32', TILEMATRIX: z!, TILECOL: x!, TILEROW: y!,
   });
   const r = await interroger(`https://data.geopf.fr/wmts?${q}`);
   // Hors de la couverture de l'IGN (étranger, mer) : rien à attendre d'un nouvel essai.
-  if (r.status === 400 || r.status === 404) return new Uint16Array(COTE * COTE).fill(INCONNU);
+  if (r.status === 400 || r.status === 404) return completer(k, new Uint16Array(COTE * COTE).fill(INCONNU));
   if (!r.ok) throw new Error(`Relief IGN : ${r.status}`);
   const octets = await r.arrayBuffer();
   if (octets.byteLength !== COTE * COTE * 4) throw new Error('Relief IGN illisible.');
-  return compacter(new Float32Array(octets));
+  return completer(k, compacter(new Float32Array(octets)));
 }
 
 /** Complète le relief manquant ; les tuiles déjà gardées ne sont pas redemandées. */

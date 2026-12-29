@@ -1,4 +1,7 @@
 // Fonds de carte. L'IGN est le fond par défaut : il autorise la conservation hors ligne.
+import type { Position } from '../types';
+import { ATTRIBUTION_MONDE, ZOOM_MAX_MONDE } from './planMonde';
+import { loinDeFrance } from './territoires';
 import { ZOOMS } from './tiles';
 
 export interface Fond {
@@ -45,3 +48,11 @@ export const CALQUE_PENTES = {
   url: 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.SLOPES.MOUNTAIN&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM_0_16&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',
   zoomMax: 16,
 };
+
+/** Loin de la France, l'appli dessine la carte elle-même, deux fois plus fine : le dernier niveau de zoom est inutile. */
+export function fondPour(fond: Fond, ligne: Position[] | undefined): Fond {
+  if (perso || !ligne?.length || !loinDeFrance(ligne)) return fond;
+  return fond === FOND_MARCHE ? FOND_MARCHE_MONDE : FOND_MONDE;
+}
+const FOND_MONDE: Fond = { ...IGN, attribution: ATTRIBUTION_MONDE, zoomMax: ZOOM_MAX_MONDE };
+const FOND_MARCHE_MONDE: Fond = { ...FOND_MARCHE, attribution: ATTRIBUTION_MONDE, zoomMax: ZOOM_MAX_MONDE };

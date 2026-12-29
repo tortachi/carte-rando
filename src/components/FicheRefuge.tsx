@@ -1,6 +1,7 @@
 // Fiche d'un hébergement (refuges.info, ou IGN pour les villages), gardée sur le téléphone : lisible sans réseau.
 import { formaterJour } from '../lib/dates';
 import { vientDeLIgn } from '../lib/sources/logements';
+import { vientDOsm } from '../lib/sources/overpass';
 import type { Poi } from '../types';
 
 export default function FicheRefuge({ poi }: { poi: Poi }) {
@@ -22,7 +23,7 @@ export default function FicheRefuge({ poi }: { poi: Poi }) {
       {f.acces && <><h4>Accès</h4><p className="texte">{f.acces}</p></>}
       {f.contact && <><h4>Contact et propriétaire</h4><p className="texte">{f.contact}</p></>}
       <p className="note">
-        {vientDeLIgn(poi) ? 'IGN BD TOPO : l’IGN ne donne ni téléphone, ni ouverture, ni places. Cherchez le nom et appelez avant d’y compter' : '© Les contributeurs de refuges.info (CC BY-SA)'}{f.majLe && ` · fiche modifiée le ${formaterJour(f.majLe)} ${f.majLe.slice(0, 4)}`}.{' '}
+        {vientDOsm(poi) ? '© Les contributeurs d’OpenStreetMap (ODbL) : vérifiez l’ouverture avant d’y compter' : vientDeLIgn(poi) ? 'IGN BD TOPO : l’IGN ne donne ni téléphone, ni ouverture, ni places. Cherchez le nom et appelez avant d’y compter' : '© Les contributeurs de refuges.info (CC BY-SA)'}{f.majLe && ` · fiche modifiée le ${formaterJour(f.majLe)} ${f.majLe.slice(0, 4)}`}.{' '}
         {poi.lien && <a href={poi.lien} target="_blank" rel="noopener noreferrer">Voir en ligne</a>}
       </p>
     </details>

@@ -10,7 +10,7 @@ import { useMiseAJour } from './hooks/useMiseAJour';
 import { useSuivi } from './hooks/useSuivi';
 import { CALQUES_PAR_DEFAUT, lireChoix, type CalqueId, type ChoixCalques } from './lib/calques';
 import * as db from './lib/db';
-import { FOND_EN_LIGNE, FOND_MARCHE } from './lib/fonds';
+import { FOND_EN_LIGNE, FOND_MARCHE, fondPour } from './lib/fonds';
 import { REGLAGES_PAR_DEFAUT, type Lieu, type PoiSurTrace, type Position, type Randonnee, type Reglages, type Sortie, type Trace } from './types';
 
 type Mode = 'preparer' | 'marche';
@@ -123,7 +123,7 @@ export default function App() {
       <main>
         <div className="zone">
           <Carte
-            fond={mode === 'marche' ? FOND_MARCHE : FOND_EN_LIGNE}
+            fond={fondPour(mode === 'marche' ? FOND_MARCHE : FOND_EN_LIGNE, morceaux[0])}
             choix={calques}
             surFondEnPanne={fondEnPanne}
             morceaux={morceaux}

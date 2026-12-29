@@ -11,7 +11,7 @@ const c = (n: number, d: number, plus: Partial<Commerce> = {}): Commerce => ({ i
 describe('signaler', () => {
   it('écrit un texte public sans rien sur l’auteur, avec le lien de la fiche', () => {
     const s = signaler(c(12, 0), 'horaires', '  Fermé le lundi ', '2026-12-29');
-    expect(texteNote(s)).toBe('C12 (épicerie) : horaires faux.\nFermé le lundi\nConstaté sur place le mar. 29 déc. 2026.\nhttps://www.openstreetmap.org/node/12');
+    expect(texteNote(s)).toBe('C12 (épicerie) : horaires faux.\nFermé le lundi\nConstaté le mar. 29 déc. 2026.\nhttps://www.openstreetmap.org/node/12');
     expect(pageNote(s)).toBe('https://www.openstreetmap.org/note/new#map=19/42.900000/1.500000');
   });
   it('garde un seul avis par commerce, et n’envoie plus vers un commerce fermé', () => {

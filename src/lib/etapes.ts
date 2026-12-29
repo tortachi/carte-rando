@@ -43,7 +43,7 @@ export function etapesDe(rando: Randonnee, reglages: Reglages): Etape[] {
 }
 
 /** Refuge gardé ou gîte : repas, couchage, et quelqu'un sur place. */
-export const estGarde = (p: Pick<PoiSurTrace, 'type' | 'detail'>): boolean => p.type === 'refuge' && /^(refuge gardé|gîte|auberge)/i.test(p.detail);
+export const estGarde = (p: Pick<PoiSurTrace, 'type' | 'detail'>): boolean => p.type === 'refuge' && /^(refuge gardé|gîte|auberge|hôtel)/i.test(p.detail);
 
 /** Un emplacement pour une tente : ni un abri de secours, ni une nuit à proposer d'office. */
 export const estCamping = (p: Pick<PoiSurTrace, 'type' | 'detail'>): boolean => p.type === 'refuge' && p.detail.startsWith('camping');

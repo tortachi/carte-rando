@@ -6,7 +6,6 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 
 - Gares et arrêts de car.
 - Téléphone et horaires des gîtes, d'après OpenStreetMap.
-- Altitudes côté espagnol.
 - Aller-retour : compter un refuge à chacun de ses passages.
 - Photos et commentaires récents des refuges.
 
@@ -40,3 +39,5 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 - Recherche dans les deux bases à la fois, panneau de calques, carte espagnole au-delà de la frontière.
 - Gîtes d'étape, auberges, refuges gardés et campings de l'IGN, sans doublon avec refuges.info.
 - Ravitaillement d'OpenStreetMap : magasins, boulangeries, repas, et plus long trajet sans magasin.
+- Idées par massif, « Revérifier ici », « Signaler une erreur », heures du parcours.
+- Hors de France : carte dessinée par l'appli, altitudes mondiales (côté espagnol compris), hébergements et lieux d'OpenStreetMap.

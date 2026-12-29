@@ -21,7 +21,7 @@ export const FONDS_EN_LIGNE: Record<Exclude<FondId, 'plan'>, Omit<Fond, 'telecha
 };
 
 export const NOMS_FONDS: Record<FondId, { nom: string; detail: string }> = {
-  plan: { nom: 'Plan IGN', detail: 'hors ligne une fois téléchargé' },
+  plan: { nom: 'Plan IGN', detail: 'OpenStreetMap à l’étranger ; hors ligne une fois téléchargé' },
   photos: { nom: 'Photos aériennes', detail: 'IGN, France' },
   topo: { nom: 'OpenTopoMap', detail: 'monde entier' },
   espagne: { nom: 'IGN espagnol', detail: 'Espagne, Andorre' },

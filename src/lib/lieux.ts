@@ -17,7 +17,7 @@ const fiche = (majLe: string | undefined): string | false => majLe !== undefined
 
 /** « IGN, modifié le mer. 30 déc. 2026, à 30 m près » : d'où vient l'information et ce qu'elle vaut. */
 export const provenance = (l: Lieu): string =>
-  ['IGN BD TOPO', fiche(l.majLe), l.precision && `placé à ${l.precision} m près`]
+  [l.id.startsWith('osm-') ? 'OpenStreetMap' : 'IGN BD TOPO', fiche(l.majLe), l.precision && `placé à ${l.precision} m près`]
     .filter(Boolean).join(', ');
 
 export interface PointEau {

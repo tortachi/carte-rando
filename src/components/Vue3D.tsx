@@ -6,10 +6,11 @@ import 'maplibre-gl/dist/maplibre-gl.css';
 import { getBlobByKey } from 'leaflet.offline';
 import { lireRelief } from '../lib/db';
 import { demanderTuile } from '../lib/demander';
-import { FOND_MARCHE } from '../lib/fonds';
+import { FOND_MARCHE, fondPour } from '../lib/fonds';
 import { cumul, echantillonner } from '../lib/geo';
 import { CATEGORIES } from '../lib/lieux';
 import type { Relief } from '../lib/relief';
+import { loinDeFrance } from '../lib/territoires';
 import { cleTuile } from '../lib/tiles';
 import type { Position, Randonnee } from '../types';
 
@@ -65,13 +66,14 @@ export default function Vue3D({ rando, position, surFermer }: Props) {
   useEffect(() => {
     let abandonne = false;
     let m: Carte3D | undefined;
+    const fond = fondPour(FOND_MARCHE, rando.ligne);
     void (async () => {
       const relief = await lireRelief(rando.ligne);
       if (abandonne) return;
       if (!relief) return setEtat('Relief pas encore sur le téléphone : touchez « Actualiser » dans « Préparer », avec du réseau.');
       addProtocol('relief', async ({ url }) => ({ data: await tuileRelief(relief, lireAdresse(url)) }));
       addProtocol('plan', async ({ url }) => {
-        const cle = cleTuile(FOND_MARCHE.url, lireAdresse(url));
+        const cle = cleTuile(fond.url, lireAdresse(url));
         const gardee = await getBlobByKey(cle);
         if (gardee) return { data: await gardee.arrayBuffer() };
         const r = await demanderTuile(cle);
@@ -95,7 +97,7 @@ export default function Vue3D({ rando, position, surFermer }: Props) {
           version: 8,
           sources: {
             relief: { type: 'raster-dem', tiles: ['relief://{z}/{x}/{y}'], tileSize: COTE, encoding: 'terrarium', minzoom: 7, maxzoom: 12 },
-            plan: { type: 'raster', tiles: ['plan://{z}/{x}/{y}'], tileSize: COTE, minzoom: FOND_MARCHE.zoomMin!, maxzoom: FOND_MARCHE.zoomMax, attribution: FOND_MARCHE.attribution },
+            plan: { type: 'raster', tiles: ['plan://{z}/{x}/{y}'], tileSize: COTE, minzoom: fond.zoomMin!, maxzoom: fond.zoomMax, attribution: fond.attribution },
             photo: { type: 'raster', tiles: [PHOTOS], tileSize: COTE, minzoom: 6, maxzoom: 18, attribution: '© IGN' },
             trace: { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: rando.ligne } } },
             ici: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
@@ -194,7 +196,7 @@ export default function Vue3D({ rando, position, surFermer }: Props) {
       <div className="ligne commandes">
         <button type="button" className="btn main" onClick={surFermer}>Fermer</button>
         {!etat && <button type="button" className="btn" onClick={() => setSurvol(!survol)}>{survol ? 'Arrêter le survol' : '▶ Survoler'}</button>}
-        {!etat && <button type="button" className="btn" aria-pressed={photo} onClick={() => setPhoto(!photo)}>{photo ? 'Voir la carte' : 'Photo aérienne (réseau)'}</button>}
+        {!etat && !loinDeFrance(rando.ligne) && <button type="button" className="btn" aria-pressed={photo} onClick={() => setPhoto(!photo)}>{photo ? 'Voir la carte' : 'Photo aérienne (réseau)'}</button>}
       </div>
     </div>
   );

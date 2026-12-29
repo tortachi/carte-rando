@@ -5,7 +5,7 @@ import type { CategorieLieu, Lieu } from '../types';
 
 function Lieux({ lieux }: { lieux: Lieu[] }) {
   const presentes = (Object.keys(CATEGORIES) as CategorieLieu[]).filter((c) => lieux.some((l) => l.categorie === c));
-  if (!presentes.length) return <p className="note">Aucun lieu connu de l’IGN près du tracé.</p>;
+  if (!presentes.length) return <p className="note">Aucun lieu connu près du tracé.</p>;
   return (
     <>
       {presentes.map((c) => {

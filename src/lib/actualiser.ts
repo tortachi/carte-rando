@@ -2,12 +2,13 @@
 import type { Randonnee } from '../types';
 import { enregistrerRelief, lireRandonnee, modifierRandonnee, reliefPresent } from './db';
 import { calculerLieux, calculerSorties, calculerZones } from './calcul';
-import { profilIgn } from './elevation';
+import { horsDeFrance, profilIgn } from './elevation';
 import { pointsHauts, releverMeteo } from './meteo';
 import { telechargerRelief } from './relief';
-import { longueur } from './geo';
+import { distance, longueur } from './geo';
 import { direChangements, fusionner, portionDe, type Halte } from './ravitaillement';
-import { commercesLeLong } from './sources/commerces';
+import { commercesLeLong, toutLeLong } from './sources/commerces';
+import { vientDOsm } from './sources/overpass';
 import { hebergementsLeLong } from './sources/logements';
 
 export interface Actualisation {
@@ -51,9 +52,11 @@ export async function actualiser(id: string): Promise<Actualisation | null> {
     if (relief) change.profil = relief;
     if (meteo.status === 'fulfilled') change.meteo = meteo.value;
     if (pois.status === 'fulfilled') {
-      const restants = new Set(pois.value.pois.map((p) => p.id));
+      // Ceux d'OpenStreetMap sont lus à part, avec les commerces.
+      const tous = [...pois.value.pois, ...actuelle.pois.filter(vientDOsm)].sort((a, b) => a.d - b.d);
+      const restants = new Set(tous.map((p) => p.id));
       retirees = actuelle.pois.filter((p) => actuelle.nuits.includes(p.id) && !restants.has(p.id)).map((p) => p.nom);
-      change.pois = pois.value.pois;
+      change.pois = tous;
       change.nuits = actuelle.nuits.filter((n) => restants.has(n));
     }
     if (pois.status === 'fulfilled') {
@@ -61,7 +64,7 @@ export async function actualiser(id: string): Promise<Actualisation | null> {
       if (pois.value.ignLu) releves.logements = lu;
     }
     if (lieux.status === 'fulfilled') {
-      change.lieux = lieux.value;
+      change.lieux = [...lieux.value, ...(actuelle.lieux ?? []).filter(vientDOsm)].sort((a, b) => a.d - b.d);
       releves.lieux = lu;
     }
     if (sorties.status === 'fulfilled') {
@@ -84,8 +87,23 @@ export async function actualiser(id: string): Promise<Actualisation | null> {
 export async function actualiserCommerces(id: string): Promise<Randonnee | null> {
   const avant = await lireRandonnee(id);
   if (!avant) return null;
-  const commerces = await commercesLeLong(avant.ligne);
-  return (await modifierRandonnee(id, ({ releves }) => ({ commerces, releves: { ...releves, commerces: Date.now() } }))) ?? null;
+  // Dans le doute, la demande la plus légère : les commerces seuls.
+  if (!(await horsDeFrance(avant.ligne).catch(() => false))) {
+    const commerces = await commercesLeLong(avant.ligne);
+    return (await modifierRandonnee(id, ({ releves }) => ({ commerces, releves: { ...releves, commerces: Date.now() } }))) ?? null;
+  }
+  const lu = await toutLeLong(avant.ligne);
+  return (await modifierRandonnee(id, (r) => {
+    const autres = r.pois.filter((p) => !vientDOsm(p));
+    // Le même refuge que celui de refuges.info, mieux décrit là-bas.
+    const pois = [...autres, ...lu.pois.filter((p) => !autres.some((x) => x.type === 'refuge' && distance(x.position, p.position) < 200))].sort((a, b) => a.d - b.d);
+    const restants = new Set(pois.map((p) => p.id));
+    return {
+      commerces: lu.commerces, pois, nuits: r.nuits.filter((n) => restants.has(n)),
+      lieux: [...(r.lieux ?? []).filter((l) => !vientDOsm(l)), ...lu.lieux].sort((a, b) => a.d - b.d),
+      releves: { ...r.releves, commerces: Date.now() },
+    };
+  })) ?? null;
 }
 
 /** Relit les commerces d'un seul village. */

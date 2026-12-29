@@ -37,7 +37,7 @@ function securite(origineTuiles: string): Plugin {
     "style-src 'self'",
     "worker-src 'self'",
     `img-src 'self' data: blob: https://data.geopf.fr https://www.ign.es https://tile.opentopomap.org https://tile.waymarkedtrails.org ${origineTuiles}`,
-    `connect-src 'self' https://data.geopf.fr https://www.ign.es https://hiking.waymarkedtrails.org https://www.refuges.info https://overpass.private.coffee https://overpass-api.de https://api.open-meteo.com ${origineTuiles}`,
+    `connect-src 'self' https://data.geopf.fr https://www.ign.es https://hiking.waymarkedtrails.org https://www.refuges.info https://overpass.private.coffee https://overpass-api.de https://tiles.openfreemap.org https://elevation-tiles-prod.s3.amazonaws.com https://api.open-meteo.com ${origineTuiles}`,
   ];
   return {
     name: 'csp',
@@ -64,6 +64,7 @@ export default defineConfig(({ mode }) => {
   return {
     // Chemins relatifs : fonctionne à la racine comme sous https://compte.github.io/depot/.
     base: './',
+    worker: { format: 'es' },
     define: { __VERSION_APPLI__: JSON.stringify(versionAppli()) },
     plugins: [react(), securite(perso?.origin ?? ''), serviceWorker(perso?.hostname ?? 'data.geopf.fr')],
     test: { environment: 'jsdom', include: ['tests/**/*.test.{ts,tsx}'] },

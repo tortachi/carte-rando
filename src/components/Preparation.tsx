@@ -5,12 +5,13 @@ import { actualiser, actualiserCommerces, revoirVillage } from '../lib/actualise
 import { aujourdHui } from '../lib/dates';
 import { associerTuiles, enregistrerRandonnee, enregistrerTuile, lireRelief, modifierRandonnee, supprimerCartes, tuilePresente } from '../lib/db';
 import { extraireProfil, profilDepuisAltitudes, profilIgn } from '../lib/elevation';
-import { FOND_HORS_LIGNE } from '../lib/fonds';
+import { FOND_HORS_LIGNE, fondPour } from '../lib/fonds';
 import { MAX_NUITS_SUR_PLACE, proposerNuits } from '../lib/etapes';
 import { extraire, longueur } from '../lib/geo';
 import { ecrireGpx, lireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
 import { numeroGr } from '../lib/gr';
 import { ecrirePartage, lirePartage } from '../lib/partage';
+import { MAX_TUILES_MONDE, OCTETS_PAR_TUILE_MONDE } from '../lib/planMonde';
 import { chercherPentes } from '../lib/pentes';
 import { perimes } from '../lib/ravitaillement';
 import type { Relief } from '../lib/relief';
@@ -199,7 +200,7 @@ function Apercu({ trace, surTrace, surRando, surChangement, setEtat }: Props & {
     const entiere = debut < 100 && total - fin < 100;
     let portion = entiere ? ligne.slice() : extraire(ligne, debut, fin);
     if (inverse) portion = portion.reverse();
-    // Altitudes du GPX, portion comprise : l'IGN ne connaît pas le relief hors de France.
+    // Altitudes du GPX d'abord, portion comprise : relevées sur place, elles valent mieux qu'un modèle.
     const altitudes = trace.altitudes && extraireProfil(profilDepuisAltitudes(ligne, trace.altitudes), entiere ? 0 : debut, entiere ? total : fin, inverse);
     const [profil, pois] = await Promise.allSettled([
       altitudes ? Promise.resolve(altitudes) : profilIgn(portion),
@@ -250,10 +251,13 @@ function Apercu({ trace, surTrace, surRando, surChangement, setEtat }: Props & {
 
 function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSupprimer, surPartir }: Props & { rando: Randonnee }) {
   const total = useMemo(() => longueur(rando.ligne), [rando.ligne]);
-  const gabarit = FOND_HORS_LIGNE.url;
+  const fond = useMemo(() => fondPour(FOND_HORS_LIGNE, rando.ligne), [rando.ligne]);
+  const monde = fond !== FOND_HORS_LIGNE;
+  const maxTuiles = monde ? MAX_TUILES_MONDE : MAX_TUILES;
+  const gabarit = fond.url;
   const tuiles = useMemo(
-    () => tuilesCouloir(rando.ligne, ZOOMS.filter((z) => z <= FOND_HORS_LIGNE.zoomMax)),
-    [rando.ligne],
+    () => tuilesCouloir(rando.ligne, ZOOMS.filter((z) => z <= fond.zoomMax)),
+    [rando.ligne, fond],
   );
   const [cartes, setCartes] = useState('');
   const [avance, setAvance] = useState<number | null>(null);
@@ -446,16 +450,16 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
       <h2>{rando.nom}</h2>
       {rando.profil.some((x) => x.alt !== null)
         ? <p>+ {plus} m · − {moins} m{rando.profil.some((x) => x.alt === null) && <span className="alerte"> Altitudes inconnues par endroits : dénivelé et durées sous-estimés.</span>}</p>
-        : <p className="alerte">Altitudes inconnues (hors de France, l’IGN n’en a pas) : les durées ne tiennent pas compte des montées.</p>}
+        : <p className="alerte">Altitudes inconnues : les durées ne tiennent pas compte des montées.</p>}
       {rando.manques.length > 0 && <p className="alerte">Non obtenu : {rando.manques.join(', ')}. Touchez « Actualiser » avec du réseau.</p>}
       <button type="button" className="btn main" onClick={surPartir}>Partir : passer en mode En rando</button>
       <Profil profil={rando.profil} />
       <LienGr numero={rando.gr ?? numeroGr(rando.nom)} />
 
       <h3>Cartes hors ligne</h3>
-      <p>{tuiles.length} images, environ {Math.ceil((tuiles.length * OCTETS_PAR_TUILE) / 1e6)} Mo.{rando.cartes && ' ✓ Déjà sur le téléphone.'}{place && <small className="note"> {place}</small>}</p>
-      {tuiles.length > MAX_TUILES ? (
-        <p className="alerte">Trop grand (maximum {MAX_TUILES} images). Réduisez la portion.</p>
+      <p>{tuiles.length} images, environ {Math.ceil((tuiles.length * (monde ? OCTETS_PAR_TUILE_MONDE : OCTETS_PAR_TUILE)) / 1e6)} Mo.{rando.cartes && ' ✓ Déjà sur le téléphone.'}{place && <small className="note"> {place}</small>}</p>
+      {tuiles.length > maxTuiles ? (
+        <p className="alerte">Trop grand (maximum {maxTuiles} images). Réduisez la portion.</p>
       ) : (
         <div className="ligne">
           <button type="button" className="btn main" onClick={telechargerCartes} disabled={arret !== null}>Télécharger les cartes</button>

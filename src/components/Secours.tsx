@@ -6,6 +6,7 @@ import { formaterInstant } from '../lib/dates';
 import { positionA } from '../lib/geo';
 import { coordonnees, lienSms, messageSecours, type Localisation, type Repli } from '../lib/secours';
 import { altitudeA, formaterDistance, formaterDuree } from '../lib/temps';
+import { ignPossible } from '../lib/territoires';
 import type { Randonnee } from '../types';
 
 interface Props {
@@ -26,6 +27,7 @@ export default function Secours({ rando, suivi, total, replis, sorties }: Props)
     ...(releve ? { precision: releve.precision, date: releve.recu } : {}),
     altitude: surTrace ? altitudeA(rando.profil, suivi.d) : null,
   };
+  const enFrance = ignPossible(lieu.position);
   const message = messageSecours(lieu, rando.nom);
 
   async function copier() {
@@ -50,14 +52,13 @@ export default function Secours({ rando, suivi, total, replis, sorties }: Props)
       </p>
       <div className="ligne">
         <a className="btn urgence" href="tel:112">Appeler le 112</a>
-        <a className="btn" href={lienSms('114', message)}>SMS au 114</a>
+        {enFrance && <a className="btn" href={lienSms('114', message)}>SMS au 114</a>}
         <a className="btn" href={lienSms('', message)}>SMS à un proche</a>
         <button type="button" className="btn" onClick={() => void copier()}>Copier</button>
       </div>
       {copie && <p role="status">{copie}</p>}
       <p className="note">
-        Le 112 peut passer par un autre opérateur que le vôtre. Le 114 est le numéro d’urgence par SMS, en France, pour
-        les personnes sourdes, malentendantes ou qui ne peuvent pas parler.
+        Le 112 peut passer par un autre opérateur que le vôtre.{enFrance && ' Le 114 est le numéro d’urgence par SMS, en France, pour les personnes sourdes, malentendantes ou qui ne peuvent pas parler.'}
       </p>
       <h4>Se replier, le plus rapide d’abord</h4>
       <ol className="replis">

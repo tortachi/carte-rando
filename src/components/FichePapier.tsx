@@ -7,7 +7,7 @@ import { nomRoute, pointsEau } from '../lib/lieux';
 import { aSurveiller, decrireTemps } from '../lib/meteo';
 import { coordonnees } from '../lib/secours';
 import { encoreLa } from '../lib/signalements';
-import { fuseauDe } from '../lib/territoires';
+import { fuseauDe, ignPossible } from '../lib/territoires';
 import { departLimite, formaterDistance, formaterDuree, formaterHeure } from '../lib/temps';
 import type { Randonnee, Reglages } from '../types';
 import { positionA } from '../lib/geo';
@@ -32,7 +32,7 @@ function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages
       <h1>{rando.nom}</h1>
       <p>
         Départ {coordonnees(rando.ligne[0]!)} · arrivée {coordonnees(rando.ligne.at(-1)!)} (latitude, longitude)
-        <br /><strong>Urgence : 112</strong> · SMS 114
+        <br /><strong>Urgence : 112</strong>{ignPossible(rando.ligne[0]!) && ' · SMS 114'}
       </p>
       <Profil profil={rando.profil} reperes={etapes.slice(0, -1).filter((e) => !e.repos).map((e) => e.a)} />
       <table>
