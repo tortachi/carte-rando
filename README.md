@@ -1,32 +1,111 @@
-# Carte rando
+# Carte rando (v2)
 
-Une appli pour téléphone, sans compte ni compilation, en deux moments.
+Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web installable (PWA), sans compte ni serveur.
 
-- **Préparer** (avec réseau) : chercher une randonnée balisée (GR, GR de pays, PR), voir relief et refuges, choisir la portion et les nuits, télécharger les cartes IGN.
-- **En rando** (sans réseau) : carte précise le long du chemin, position GPS, alerte hors tracé, temps et heure d'arrivée jusqu'au prochain refuge, à l'étape du soir et à la fin, coucher du soleil.
+## Ce que fait l'appli
 
-Temps calculés à 4 km/h à plat, 400 m/h en montée, 600 m/h en descente, ajustés par l'allure choisie, sans les pauses.
+**Préparer (avec réseau)**
 
-## Limites
+- Chercher un itinéraire à l'IGN ou parmi les GR d'OpenStreetMap, ou importer un GPX.
+- Garder une portion (du km … au km …), dans un sens ou dans l'autre.
+- Voir le tracé sur le Plan IGN (courbes de niveau, relief) et son profil.
+- Choisir ses nuits parmi les refuges à moins de 500 m, et voir les étapes.
+- Télécharger les cartes du parcours, avec le nombre d'images et la taille estimée.
 
-- Fonds de carte et relief : France (IGN). Le Plan IGN n'est pas la carte topographique 1:25 000.
-- La recherche, la fiche et la création d'une rando demandent du réseau. Une rando créée et téléchargée fonctionne sans.
-- Sur iPhone, ajouter l'appli à l'écran d'accueil **avant** de télécharger les cartes, et les vérifier en mode avion avant de partir.
-- Sur iPhone, chaque icône de l'écran d'accueil a sa propre mémoire : créez et téléchargez vos randos depuis cette icône.
-- Le GPS s'arrête quand l'écran est verrouillé : l'appli le garde allumé pendant le suivi, ce qui use la batterie.
-- Tracés collaboratifs : gardez une carte papier et vérifiez l'ouverture des refuges.
+**En rando (sans réseau)**
 
-## Lancer et publier
+- Carte, position GPS et recentrage automatique.
+- Alerte hors tracé (30 m par défaut) : bandeau, son, vibration.
+- Temps restant jusqu'au prochain refuge, à l'étape du soir et à l'arrivée.
+- Trace réellement marchée, exportable en GPX.
 
-```sh
-npm test
-npx serve .
+## Prérequis
+
+- Node.js 22.22.2 ou plus récent (ou 24.15+), avec npm.
+- Pour le GPS et le mode hors ligne sur un téléphone : une adresse en **HTTPS**
+  (ou `localhost` sur l'ordinateur). Une adresse du type `http://192.168.x.x` ne suffit pas.
+
+## Installer et lancer
+
+```bash
+npm install
+npm run dev      # développement : http://localhost:5173 (sans service worker)
+npm test         # tests unitaires
+npm run build    # vérifie les types et produit dist/
+npm run preview  # sert dist/ avec le service worker
 ```
 
-Publication : GitHub, **Settings > Pages > Deploy from a branch > main**.
+`python3 -m http.server` ne sait pas compiler le TypeScript : il ne sert que le site construit.
+
+```bash
+npm run build
+python3 -m http.server 8000 -d dist
+```
+
+## Publier sur GitHub Pages
+
+1. Pousser le projet sur la branche `main`.
+2. Dans le dépôt : **Settings → Pages → Source → GitHub Actions**.
+3. Le flux `.github/workflows/deploy.yml` teste, construit et publie à chaque envoi.
+
+Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/depot/`.
+
+## Avant de partir
+
+1. Installer l'appli sur l'écran d'accueil, **puis** préparer la rando dans l'appli installée
+   (sur iPhone, elle ne partage pas forcément ses données avec Safari).
+2. Télécharger les cartes et attendre « Cartes complètes ».
+3. Passer en mode avion chez soi, rouvrir l'appli et regarder la carte.
+4. Emporter une carte papier : une appli n'est pas un équipement de sécurité.
+
+## Limites connues
+
+- **Écran verrouillé, pas de suivi.** Une page web ne reçoit plus le GPS : l'appli garde l'écran
+  allumé, ce qui consomme de la batterie. Une alerte « dans la poche » demanderait une appli native.
+- **Pas de vibration sur iPhone.**
+- **Temps** : sans les pauses ; vitesse à plat plus temps de montée. La descente n'est pas comptée.
+- **Itinéraires** : la base IGN est incomplète pour les GR ; la source OpenStreetMap ou un GPX prennent le relais.
+  Un tracé assemblé automatiquement se vérifie sur la carte.
+- **Refuges et eau** : refuges.info seulement, ouverture et débit non garantis.
+- **Cartes** : France (IGN), niveaux 9 à 17, 12 000 images au plus.
+- Le navigateur peut effacer les données d'un site peu utilisé ou si le téléphone manque de place.
+
+## Fond de carte personnalisé
+
+Copier `.env.example` en `.env`. Deux précautions :
+
+- toute variable `VITE_` finit dans le site publié, clé comprise ;
+- ne mettre `VITE_TUILES_HORS_LIGNE=oui` que si le fournisseur l'autorise. Les serveurs de tuiles
+  d'OpenStreetMap l'interdisent, et les conditions de MapTiler Cloud excluent le téléchargement en masse.
+
+## Organisation
+
+```
+index.html            public/manifest.json, public/icons/
+src/
+  App.tsx, main.tsx, styles.css, types.ts
+  sw.js               service worker (liste des fichiers injectée à la construction)
+  components/         Map.tsx, Preparation.tsx, Navigation.tsx, Profil.tsx
+  hooks/useSuivi.ts   GPS, alerte, avancement, écran allumé
+  lib/
+    db.ts             IndexedDB (idb) et tuiles de leaflet.offline
+    tiles.ts, tiles.worker.ts   couloir de tuiles et téléchargement par lots
+    gps.ts            watchPosition et sortie de tracé (@turf/turf)
+    geo.ts            longueurs, assemblage des tracés, position sur le parcours
+    temps.ts          temps restant, coucher du soleil
+    elevation.ts, gpx.ts, alertes.ts, fonds.ts
+    sources/          ign.ts, waymarked.ts, refuges.ts
+tests/                Vitest et Testing Library
+```
+
+## Version précédente
+
+La première version (JavaScript sans dépendances) reste dans l'historique, au commit `e8bf6f0`.
+Ses randos préparées ne sont pas reprises par la v2 : il faut les recréer.
 
 ## Données
 
-Tracés © contributeurs OpenStreetMap (ODbL), via [Waymarked Trails](https://hiking.waymarkedtrails.org) et Overpass en secours.
-Refuges © contributeurs [refuges.info](https://www.refuges.info) (CC BY-SA 2.0). Carte et altitudes © IGN.
-Leaflet (BSD-2, `vendor/LICENSE-leaflet.txt`).
+- [Géoplateforme IGN](https://geoservices.ign.fr) : Plan IGN, altitudes, itinéraires de la BD TOPO.
+- [Waymarked Trails](https://hiking.waymarkedtrails.org) et les contributeurs
+  [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL).
+- [refuges.info](https://www.refuges.info) : refuges et points d'eau (voir leur licence avant toute réutilisation).

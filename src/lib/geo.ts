@@ -1,0 +1,208 @@
+// Géométrie des tracés : longueurs, assemblage, position le long du parcours.
+import { distance as distanceTurf, lineSliceAlong, lineString, nearestPointOnLine, point } from '@turf/turf';
+import type { Position } from '../types';
+
+const M = { units: 'meters' } as const;
+
+export const distance = (a: Position, b: Position): number => distanceTurf(a, b, M);
+
+/** Distances cumulées le long d'une ligne, en mètres. */
+export function cumul(ligne: Position[]): number[] {
+  const d = [0];
+  for (let i = 1; i < ligne.length; i++) d.push(d[i - 1]! + distance(ligne[i - 1]!, ligne[i]!));
+  return d;
+}
+
+export const longueur = (ligne: Position[]): number => cumul(ligne).at(-1) ?? 0;
+
+/** Partie de la ligne entre deux distances. */
+export function extraire(ligne: Position[], de: number, a: number): Position[] {
+  return lineSliceAlong(lineString(ligne), de, a, M).geometry.coordinates as Position[];
+}
+
+interface Bloc {
+  ligne: Position[];
+  depart: number;
+  ouest: number;
+  sud: number;
+  est: number;
+  nord: number;
+}
+
+const blocsConnus = new WeakMap<Position[], Bloc[]>();
+const borner = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
+/** La ligne découpée en blocs de 100 segments, avec leur emprise ; calculé une fois par tracé. */
+function blocsDe(ligne: Position[]): Bloc[] {
+  let blocs = blocsConnus.get(ligne);
+  if (blocs) return blocs;
+  blocs = [];
+  let depart = 0;
+  for (let i = 0; i < ligne.length - 1; i += 100) {
+    const bout = ligne.slice(i, i + 101);
+    const x = bout.map((p) => p[0]);
+    const y = bout.map((p) => p[1]);
+    blocs.push({ ligne: bout, depart, ouest: Math.min(...x), sud: Math.min(...y), est: Math.max(...x), nord: Math.max(...y) });
+    depart += longueur(bout);
+  }
+  blocsConnus.set(ligne, blocs);
+  return blocs;
+}
+
+/**
+ * Point du tracé le plus proche : écart au tracé et distance depuis le départ.
+ * Seuls les blocs assez proches sont examinés : un long itinéraire a plus de 10 000 points.
+ */
+export function projeter(ligne: Position[], p: Position): { ecart: number; d: number } {
+  const candidats = blocsDe(ligne)
+    .map((b) => ({ b, mini: distance(p, [borner(p[0], b.ouest, b.est), borner(p[1], b.sud, b.nord)]) }))
+    .sort((x, y) => x.mini - y.mini);
+  let meilleur = { ecart: Infinity, d: 0 };
+  for (const { b, mini } of candidats) {
+    if (mini > meilleur.ecart) break;
+    const { properties } = nearestPointOnLine(lineString(b.ligne), point(p), M);
+    if (properties.pointDistance < meilleur.ecart) meilleur = { ecart: properties.pointDistance, d: b.depart + properties.totalDistance };
+  }
+  return meilleur;
+}
+
+/**
+ * Position le long du tracé. Sur un aller-retour, deux passages se superposent :
+ * on préfère celui qui suit la dernière position connue.
+ */
+export function situer(ligne: Position[], d: number[], p: Position, avant: number | null): { ecart: number; d: number } {
+  const global = projeter(ligne, p);
+  if (avant === null) return global;
+  const debut = Math.max(0, d.findIndex((x) => x >= avant - 50) - 1);
+  let fin = d.findIndex((x) => x > avant + 1000);
+  if (fin < 0) fin = d.length - 1;
+  if (fin - debut < 1) return global;
+  const suite = projeter(ligne.slice(debut, fin + 1), p);
+  return suite.ecart <= global.ecart + 30 ? { ecart: suite.ecart, d: d[debut]! + suite.d } : global;
+}
+
+/** Points espacés d'environ `pas` mètres, extrémités comprises. */
+export function echantillonner(ligne: Position[], pas: number): Position[] {
+  if (ligne.length < 2) return ligne.slice();
+  const sortie: Position[] = [ligne[0]!];
+  let reste = pas;
+  for (let i = 1; i < ligne.length; i++) {
+    let a = ligne[i - 1]!;
+    const b = ligne[i]!;
+    let long = distance(a, b);
+    while (long >= reste) {
+      const f = reste / long;
+      a = [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+      sortie.push(a);
+      long -= reste;
+      reste = pas;
+    }
+    reste -= long;
+  }
+  const fin = ligne.at(-1)!;
+  if (distance(sortie.at(-1)!, fin) > 1) sortie.push(fin);
+  return sortie;
+}
+
+/**
+ * Raccorde des tronçons donnés dans l'ordre de marche (GPX, Waymarked Trails).
+ * Un trou de plus de `tolerance` mètres ouvre un nouveau morceau : aucun chemin n'est inventé.
+ */
+export function chainerDansLOrdre(troncons: Position[][], tolerance = 60): Position[][] {
+  const morceaux: Position[][] = [];
+  let courant: Position[] | null = null;
+  let raccords = 0;
+  for (const t of troncons) {
+    if (t.length < 2) continue;
+    if (!courant) {
+      courant = t.slice();
+      raccords = 0;
+      continue;
+    }
+    const choix = [
+      { ecart: distance(courant.at(-1)!, t[0]!), retournerCourant: false, retourner: false },
+      { ecart: distance(courant.at(-1)!, t.at(-1)!), retournerCourant: false, retourner: true },
+    ];
+    // Le premier tronçon peut lui-même être à l'envers.
+    if (raccords === 0) {
+      choix.push(
+        { ecart: distance(courant[0]!, t[0]!), retournerCourant: true, retourner: false },
+        { ecart: distance(courant[0]!, t.at(-1)!), retournerCourant: true, retourner: true },
+      );
+    }
+    const meilleur = choix.sort((a, b) => a.ecart - b.ecart)[0]!;
+    if (meilleur.ecart > tolerance) {
+      morceaux.push(courant);
+      courant = t.slice();
+      raccords = 0;
+      continue;
+    }
+    if (meilleur.retournerCourant) courant.reverse();
+    const suite = meilleur.retourner ? t.slice().reverse() : t;
+    courant.push(...suite.slice(meilleur.ecart < 1 ? 1 : 0));
+    raccords++;
+  }
+  if (courant) morceaux.push(courant);
+  return morceaux.sort((a, b) => longueur(b) - longueur(a));
+}
+
+/**
+ * Raccorde des tronçons sans ordre (IGN) : on cherche le plus long chemin qui n'emprunte aucun
+ * tronçon deux fois, ce qui écarte les variantes et les culs-de-sac, puis on recommence avec le reste.
+ * La recherche est bornée pour rester rapide sur les grands itinéraires.
+ */
+export function assembler(troncons: Position[][], tolerance = 25): Position[][] {
+  const noeuds: Position[] = [];
+  const noeud = (p: Position): number => {
+    const i = noeuds.findIndex((q) => Math.abs(q[1] - p[1]) < 0.001 && distance(p, q) <= tolerance);
+    if (i >= 0) return i;
+    return noeuds.push(p) - 1;
+  };
+  let aretes = troncons
+    .filter((t) => t.length > 1)
+    .map((t) => ({ a: noeud(t[0]!), b: noeud(t.at(-1)!), ligne: t, long: longueur(t) }))
+    .sort((x, y) => y.long - x.long);
+
+  const morceaux: Position[][] = [];
+  while (aretes.length) {
+    const voisins = new Map<number, number[]>();
+    aretes.forEach((e, i) => {
+      for (const n of new Set([e.a, e.b])) voisins.set(n, [...(voisins.get(n) ?? []), i]);
+    });
+    const bouts = [...voisins.keys()].filter((n) => voisins.get(n)!.length === 1);
+    const prises = new Array<boolean>(aretes.length).fill(false);
+    const chemin: { i: number; envers: boolean }[] = [];
+    let record: typeof chemin = [];
+    let longueurRecord = 0;
+    let budget = 100_000;
+
+    const explorer = (ici: number, total: number): void => {
+      if (total > longueurRecord) {
+        longueurRecord = total;
+        record = chemin.slice();
+      }
+      for (const i of voisins.get(ici) ?? []) {
+        if (prises[i] || budget-- <= 0) continue;
+        const e = aretes[i]!;
+        const envers = e.a !== ici;
+        prises[i] = true;
+        chemin.push({ i, envers });
+        explorer(envers ? e.a : e.b, total + e.long);
+        chemin.pop();
+        prises[i] = false;
+      }
+    };
+    for (const depart of bouts.length ? bouts : [aretes[0]!.a]) explorer(depart, 0);
+
+    const ligne: Position[] = [];
+    for (const { i, envers } of record) {
+      const t = envers ? aretes[i]!.ligne.slice().reverse() : aretes[i]!.ligne;
+      ligne.push(...(ligne.length ? t.slice(1) : t));
+    }
+    if (ligne.length > 1) morceaux.push(ligne);
+    const utilisees = new Set(record.map((x) => x.i));
+    aretes = aretes.filter((_, i) => !utilisees.has(i));
+    if (!utilisees.size) break;
+  }
+  return morceaux.sort((a, b) => longueur(b) - longueur(a));
+}

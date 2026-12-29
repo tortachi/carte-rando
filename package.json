@@ -1,1 +1,40 @@
-{ "name": "carte-rando", "private": true, "type": "module", "scripts": { "test": "node --test tests/*.test.mjs" } }
+{
+  "name": "carte-rando",
+  "version": "0.1.0",
+  "description": "Préparer une randonnée en ligne, la suivre hors ligne.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc && vite build",
+    "preview": "vite preview",
+    "test": "vitest run",
+    "typecheck": "tsc"
+  },
+  "dependencies": {
+    "@turf/turf": "^7.5.1",
+    "idb": "^8.0.4",
+    "leaflet": "^1.9.4",
+    "leaflet.offline": "^3.2.2",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/geojson": "^7946.0.16",
+    "@types/leaflet": "^1.9.23",
+    "@types/node": "^22.20.8",
+    "@types/react": "^18.3.33",
+    "@types/react-dom": "^18.3.7",
+    "@vitejs/plugin-react": "^6.4.0",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^31.3.0",
+    "typescript": "~5.9",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  },
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.22.2"
+  }
+}

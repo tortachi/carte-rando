@@ -1,0 +1,78 @@
+// Dénivelé et temps de marche.
+import type { PointProfil, Reglages } from '../types';
+
+/** Dénivelés positif et négatif ; `seuil` filtre le bruit du modèle de terrain. */
+export function denivele(altitudes: (number | null)[], seuil = 8): { plus: number; moins: number } {
+  let plus = 0;
+  let moins = 0;
+  let reference: number | null = null;
+  for (const a of altitudes) {
+    if (a === null) continue;
+    if (reference === null) reference = a;
+    else if (a - reference >= seuil) {
+      plus += a - reference;
+      reference = a;
+    } else if (reference - a >= seuil) {
+      moins += reference - a;
+      reference = a;
+    }
+  }
+  return { plus: Math.round(plus), moins: Math.round(moins) };
+}
+
+/** Altitude à la distance `d`, par interpolation ; null si inconnue. */
+export function altitudeA(profil: PointProfil[], d: number): number | null {
+  const i = profil.findIndex((p) => p.d >= d);
+  if (i < 0) return profil.at(-1)?.alt ?? null;
+  const b = profil[i]!;
+  const a = profil[i - 1] ?? b;
+  if (a.alt === null || b.alt === null) return null;
+  return b.d === a.d ? b.alt : a.alt + ((b.alt - a.alt) * (d - a.d)) / (b.d - a.d);
+}
+
+export interface Restant {
+  metres: number;
+  plus: number;
+  moins: number;
+  /** Faux si le relief manque : le temps ne compte alors que la distance. */
+  reliefConnu: boolean;
+  heures: number;
+}
+
+/** Temps sans les pauses : distance à la vitesse choisie, plus le temps de montée. */
+export function tempsRestant(
+  profil: PointProfil[],
+  de: number,
+  a: number,
+  { vitesseKmh, monteeMh }: Pick<Reglages, 'vitesseKmh' | 'monteeMh'>,
+): Restant {
+  const metres = Math.max(0, a - de);
+  const reliefConnu = profil.some((p) => p.alt !== null);
+  const altitudes = reliefConnu && metres > 0
+    ? [altitudeA(profil, de), ...profil.filter((p) => p.d > de && p.d < a).map((p) => p.alt), altitudeA(profil, a)]
+    : [];
+  const { plus, moins } = denivele(altitudes);
+  return { metres, plus, moins, reliefConnu, heures: metres / 1000 / vitesseKmh + plus / monteeMh };
+}
+
+export const formaterDistance = (m: number): string =>
+  `${(m / 1000).toFixed(m < 10_000 ? 1 : 0).replace('.', ',')} km`;
+
+export function formaterDuree(heures: number): string {
+  const minutes = Math.round(heures * 60);
+  return `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
+}
+
+/** Coucher du soleil (formules NOAA), calculé sans réseau ; null s'il n'y en a pas ce jour-là. */
+export function coucherSoleil([lon, lat]: [number, number], date = new Date()): Date | null {
+  const rad = (x: number) => (x * Math.PI) / 180;
+  const jour = Date.UTC(date.getFullYear(), date.getMonth(), date.getDate());
+  const n = (jour - Date.UTC(date.getFullYear(), 0, 1)) / 86_400_000;
+  const g = ((2 * Math.PI) / 365) * (n + 0.5);
+  const eq = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const dec = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) +
+    0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const c = Math.cos(rad(90.833)) / (Math.cos(rad(lat)) * Math.cos(dec)) - Math.tan(rad(lat)) * Math.tan(dec);
+  if (Math.abs(c) > 1) return null;
+  return new Date(jour + (720 - 4 * (lon - (Math.acos(c) * 180) / Math.PI) - eq) * 60_000);
+}
