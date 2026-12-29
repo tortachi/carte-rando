@@ -43,3 +43,24 @@ it('en supprimant une randonnée, garde les tuiles qu’une autre utilise', asyn
   expect(await db.tuilePresente(cleTuile(gabarit, seule))).toBe(false);
   expect((await db.listerRandonnees()).map((r) => r.id)).toEqual(['deux']);
 });
+
+it('supprime les cartes d’une rando sans toucher à la rando ni aux cartes partagées', async () => {
+  const [commune, seule] = [{ x: 5, y: 5, z: 9 }, { x: 6, y: 6, z: 9 }];
+  for (const t of [commune, seule]) await db.enregistrerTuile(gabarit, t, cleTuile(gabarit, t), new Blob(['x']));
+  await db.enregistrerRandonnee(rando('a'));
+  await db.associerTuiles('a', [cleTuile(gabarit, commune), cleTuile(gabarit, seule)]);
+  await db.associerTuiles('b', [cleTuile(gabarit, commune)]);
+  await db.supprimerCartes('a');
+  expect([await db.tuilePresente(cleTuile(gabarit, commune)), await db.tuilePresente(cleTuile(gabarit, seule))]).toEqual([true, false]);
+  expect((await db.lireRandonnee('a'))?.nom).toBe('a');
+});
+
+it('s’arrête proprement quand le téléphone est plein', async () => {
+  const bilan = await telecharger([1, 2, 3].map((x) => ({ x, y: 1, z: 9 })), {
+    gabarit, parallele: 1,
+    presente: async () => false,
+    obtenir: async () => ({ statut: 'ok', blob: new Blob(['x']) }),
+    enregistrer: async () => { throw new DOMException('plein', 'QuotaExceededError'); },
+  });
+  expect(bilan).toMatchObject({ plein: true, faites: 0 });
+});

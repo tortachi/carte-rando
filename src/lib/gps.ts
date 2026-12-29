@@ -40,10 +40,10 @@ export interface EtatTrace {
 }
 
 /**
- * Évite les fausses alertes : le seuil ne descend jamais sous la précision du GPS, et il faut
- * plusieurs relevés de suite pour déclarer une sortie, puis pour la lever.
+ * Évite les fausses alertes (hystérésis) : le seuil ne descend jamais sous la précision du GPS, et il faut
+ * deux relevés de suite pour déclarer une sortie, puis deux pour la lever.
  */
-export function creerDetecteur(seuilM: number, confirmations = 3): (ecart: number, precision: number) => EtatTrace {
+export function creerDetecteur(seuilM: number, confirmations = 2): (ecart: number, precision: number) => EtatTrace {
   let hors = false;
   let suite = 0;
   return (ecart, precision) => {
@@ -52,7 +52,7 @@ export function creerDetecteur(seuilM: number, confirmations = 3): (ecart: numbe
     if (precision > 100) return { hors, alerte: false, seuil };
     const contredit = hors ? ecart <= seuil : ecart > seuil;
     suite = contredit ? suite + 1 : 0;
-    if (suite < (hors ? 2 : confirmations)) return { hors, alerte: false, seuil };
+    if (suite < confirmations) return { hors, alerte: false, seuil };
     hors = !hors;
     suite = 0;
     return { hors, alerte: hors, seuil };

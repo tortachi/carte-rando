@@ -21,12 +21,12 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Cocher son sac : liste adaptée aux nuits, à la saison, à l'altitude, à la météo et à l'eau.
 - Imprimer une fiche A4 (ou l'enregistrer en PDF) : étapes, téléphones des refuges, eau, routes proches, profil.
 - Partager une rando préparée par fichier (sans les cartes, à retélécharger sur l'autre téléphone).
-- Télécharger les cartes du parcours, avec le nombre d'images et la taille estimée.
+- Télécharger les cartes du parcours, avec le nombre d'images, la taille estimée et la place restante ; les supprimer sans perdre la rando.
 
 **En rando (sans réseau)**
 
 - Carte, position GPS et recentrage automatique.
-- Alerte hors tracé (30 m par défaut) : bandeau, son, vibration.
+- Alerte hors tracé (30 m par défaut, après deux relevés GPS de suite) : bandeau, son, vibration.
 - Temps restant jusqu'au prochain refuge, à l'étape du soir et à l'arrivée.
 - Secours : coordonnées à dicter, appel au 112, SMS prérempli (114 ou un proche), et l'abri le plus rapide à rejoindre,
   en continuant ou en faisant demi-tour.
@@ -102,7 +102,8 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Soleil** : ombre du relief seulement, à 35 m près ; ni nuages, ni forêt, ni bâtiments.
 - **Lieux IGN** : France seulement ; beaucoup de fiches datent de 2018-2019. La photo aérienne en 3D demande du réseau.
 - **Secours** : appels et SMS demandent du réseau mobile. Sans GPS actif, la position est estimée d'après l'avancement.
-- **Aller-retour** : un refuge longé deux fois n'est compté qu'à un seul passage.
+- **Aller-retour et boucles** : la position est cherchée à 1 km en avant et en arrière de la précédente. Faire demi-tour à moins de 30 m
+  du bout du parcours est pris pour l'arrivée au bout. Un refuge longé deux fois n'est compté qu'à un seul passage.
 - **Refuges et eau** : refuges.info pour les refuges, plus l'IGN pour l'eau ; ouverture, débit et potabilité non garantis.
 - **Cartes** : France (IGN), niveaux 9 à 17, 12 000 images au plus.
 - Le navigateur peut effacer les données d'un site peu utilisé ou si le téléphone manque de place.
@@ -126,6 +127,7 @@ src/
                       Lieux, Soleil, Sources, FichePapier, Sac, CarnetRando, Vue3D (MapLibre, chargée à la demande)
   hooks/              useSuivi (GPS, alerte, avancement, écran allumé), useAnnonces, useCarnet, useMiseAJour
   lib/
+    calcul.ts, calcul.worker.ts   lieux et échappatoires calculés hors du fil principal
     db.ts             IndexedDB (idb) et tuiles de leaflet.offline
     tiles.ts, tiles.worker.ts   couloir de tuiles et téléchargement par lots
     gps.ts            watchPosition et sortie de tracé (@turf/turf)
@@ -148,6 +150,9 @@ src/
 tests/                Vitest et Testing Library
 ```
 
+**Règles** : `src/lib/` ne dépend ni de React, ni des hooks, ni des composants (vérifié par un test). Les hooks orchestrent,
+les composants affichent. Chaque fichier commence par un commentaire qui dit à quoi il sert.
+
 ## Version précédente
 
 La première version (JavaScript sans dépendances) reste dans l'historique, au commit `e8bf6f0`.
@@ -163,3 +168,8 @@ Ses randos préparées ne sont pas reprises par la v2 : il faut les recréer.
 - [Open-Meteo](https://open-meteo.com) : météo (CC BY 4.0). Gratuit pour un usage non commercial seulement,
   avec un quota par adresse IP.
 - [gr-infos.com](https://www.gr-infos.com) : lien seulement, aucun contenu recopié.
+
+## Licence
+
+Code sous licence [MIT](LICENSE). Les données gardent la licence de leur producteur, indiquée ci-dessus :
+Licence Ouverte pour l'IGN, ODbL pour OpenStreetMap, CC BY-SA pour refuges.info, CC BY 4.0 pour Open-Meteo.

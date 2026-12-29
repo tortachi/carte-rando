@@ -1,9 +1,18 @@
 // Phrase d'état du suivi, commune au bandeau et au mode poche : ne jamais rassurer à tort.
-import type { Suivi } from '../hooks/useSuivi';
+import type { Releve } from './gps';
+
+/** Ce qu'il faut savoir du suivi pour le décrire. */
+export interface EtatSuivi {
+  actif: boolean;
+  hors: boolean;
+  ecart: number | null;
+  message: string;
+  releve: Releve | null;
+}
 
 export const POSITION_VIEILLE_MS = 90_000;
 
-export function texteSuivi({ actif, hors, ecart, message, releve }: Suivi, maintenant = Date.now()): string {
+export function texteSuivi({ actif, hors, ecart, message, releve }: EtatSuivi, maintenant = Date.now()): string {
   if (hors) return `⚠ Hors du tracé : ${Math.round(ecart ?? 0)} m`;
   if (message) return message;
   if (!actif) return 'GPS arrêté';

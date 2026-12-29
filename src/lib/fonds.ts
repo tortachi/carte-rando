@@ -1,6 +1,6 @@
+// Fonds de carte. L'IGN est le fond par défaut : il autorise la conservation hors ligne.
 import { ZOOMS } from './tiles';
 
-// Fonds de carte. L'IGN est le fond par défaut : il autorise la conservation hors ligne.
 export interface Fond {
   url: string;
   attribution: string;

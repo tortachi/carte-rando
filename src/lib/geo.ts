@@ -70,36 +70,67 @@ export function projeter(ligne: Position[], p: Position): { ecart: number; d: nu
   return meilleur;
 }
 
-/** Largeur, en mètres, de la recherche en avant de la dernière position connue. */
+/** Demi-largeur de la recherche autour de la dernière position connue, en mètres : autant en avant qu'en arrière. */
 const FENETRE = 1000;
+/** Deux passages dont les écarts diffèrent de moins que cela sont départagés par la continuité, pas par le GPS. */
+const TOLERANCE = 10;
+/** Un recul doit être plus court de tant qu'une avance pour être préféré : au bout d'un aller-retour, on repart. */
+const PRIX_DU_RECUL = 60;
 
-/** Meilleure position entre 50 m avant `avant` et `FENETRE` mètres après. */
-function projeterPres(ligne: Position[], d: number[], p: Position, avant: number): { ecart: number; d: number } | null {
-  const debut = Math.max(0, d.findIndex((x) => x >= avant - 50) - 1);
-  let fin = d.findIndex((x) => x > avant + FENETRE);
-  if (fin < 0) fin = d.length - 1;
-  if (fin - debut < 1) return null;
-  const suite = projeter(ligne.slice(debut, fin + 1), p);
-  return { ecart: suite.ecart, d: d[debut]! + suite.d };
+interface Situation {
+  ecart: number;
+  d: number;
 }
 
 /**
- * Position le long du tracé. Sur un aller-retour, deux passages se superposent :
- * on préfère celui qui suit la dernière position connue. Sans position connue, on prend le
- * premier passage : au départ d'une boucle, le point d'arrivée est au même endroit.
+ * Passages du tracé près de `p`, entre les distances `de` et `a` : un par suite de segments
+ * dont l'écart ne dépasse pas le meilleur de plus de `tolerance`. Calcul sur un plan local, exact à cette échelle.
  */
-export function situer(ligne: Position[], d: number[], p: Position, avant: number | null): { ecart: number; d: number } {
+function passages(ligne: Position[], d: number[], p: Position, de: number, a: number, tolerance: number): Situation[] {
+  const parLat = 111_195;
+  const parLon = parLat * Math.cos((p[1] * Math.PI) / 180);
+  const points: Situation[] = [];
+  for (let i = 0; i < ligne.length - 1; i++) {
+    const [d0, d1] = [d[i]!, d[i + 1]!];
+    if (d1 < de || d0 > a) continue;
+    const ax = (ligne[i]![0] - p[0]) * parLon;
+    const ay = (ligne[i]![1] - p[1]) * parLat;
+    const vx = (ligne[i + 1]![0] - ligne[i]![0]) * parLon;
+    const vy = (ligne[i + 1]![1] - ligne[i]![1]) * parLat;
+    const carre = vx * vx + vy * vy;
+    const t = carre ? borner(-(ax * vx + ay * vy) / carre, 0, 1) : 0;
+    points.push({ ecart: Math.hypot(ax + t * vx, ay + t * vy), d: d0 + t * (d1 - d0) });
+  }
+  const mini = points.reduce((m, x) => Math.min(m, x.ecart), Infinity);
+  const trouves: Situation[] = [];
+  let suite = false;
+  for (const x of points) {
+    if (x.ecart > mini + tolerance) {
+      suite = false;
+      continue;
+    }
+    // Au bout d'un aller-retour, les deux passages se suivent : la distance parcourue les sépare.
+    if (!suite || x.d - trouves.at(-1)!.d > 3 * TOLERANCE) trouves.push(x);
+    else if (x.ecart < trouves.at(-1)!.ecart) trouves[trouves.length - 1] = x;
+    suite = true;
+  }
+  return trouves;
+}
+
+/**
+ * Position le long du tracé. Quand le parcours repasse au même endroit (aller-retour, boucle), on garde
+ * le passage le plus proche de la dernière position connue, en avant ou en arrière (demi-tour).
+ * Sans position connue, on prend le premier : au départ d'une boucle, l'arrivée est au même endroit.
+ */
+export function situer(ligne: Position[], d: number[], p: Position, avant: number | null): Situation {
+  if (avant === null) return passages(ligne, d, p, 0, Infinity, 30)[0] ?? projeter(ligne, p);
+  const cout = (x: Situation) => (x.d >= avant ? x.d - avant : avant - x.d + PRIX_DU_RECUL);
+  const plusProche = (liste: Situation[]) => liste.reduce<Situation | null>((m, x) => (!m || cout(x) < cout(m) ? x : m), null);
   const global = projeter(ligne, p);
-  const convient = (r: { ecart: number; d: number } | null) => r !== null && r.ecart <= global.ecart + 30;
-  if (avant !== null) {
-    const suite = projeterPres(ligne, d, p, avant);
-    return convient(suite) ? suite! : global;
-  }
-  for (let de = 0; de < global.d; de += FENETRE) {
-    const passage = projeterPres(ligne, d, p, de);
-    if (convient(passage)) return passage!;
-  }
-  return global;
+  const pres = plusProche(passages(ligne, d, p, avant - FENETRE, avant + FENETRE, TOLERANCE));
+  // Hors de la fenêtre après une longue coupure du GPS : on cherche sur tout le parcours.
+  if (pres && pres.ecart <= global.ecart + 30) return pres;
+  return plusProche(passages(ligne, d, p, 0, Infinity, TOLERANCE)) ?? global;
 }
 
 /** Points espacés d'environ `pas` mètres, extrémités comprises. */

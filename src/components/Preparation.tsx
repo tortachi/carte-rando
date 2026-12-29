@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { Randonnee, Trace } from '../types';
 import { actualiser } from '../lib/actualiser';
 import { aujourdHui } from '../lib/dates';
-import { associerTuiles, enregistrerRandonnee, enregistrerTuile, lireRelief, modifierRandonnee, tuilePresente } from '../lib/db';
+import { associerTuiles, enregistrerRandonnee, enregistrerTuile, lireRelief, modifierRandonnee, supprimerCartes, tuilePresente } from '../lib/db';
 import { extraireProfil, profilDepuisAltitudes, profilIgn } from '../lib/elevation';
 import { FOND_HORS_LIGNE } from '../lib/fonds';
 import { proposerNuits } from '../lib/etapes';
@@ -339,6 +339,30 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
     }
   }
 
+  async function retirerCartes() {
+    if (!confirm('Supprimer les cartes hors ligne de cette rando ? La rando elle-même est gardée.')) return;
+    setCartes('Suppression…');
+    try {
+      await supprimerCartes(rando.id);
+      const maj = await modifierRandonnee(rando.id, ({ releves }) => ({ cartes: undefined, releves: { ...releves, cartes: undefined } }));
+      await surChangement();
+      if (maj) surRando(maj);
+      setCartes('');
+    } catch {
+      setCartes('Suppression impossible. Réessayez.');
+    }
+  }
+
+  // Place prise par l'appli : relue après chaque téléchargement ou suppression.
+  const [place, setPlace] = useState('');
+  useEffect(() => {
+    void navigator.storage?.estimate?.().then(({ usage, quota }) => {
+      if (usage === undefined || !quota) return;
+      const mo = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1).replace('.', ',')} Go` : `${Math.ceil(n / 1e6)} Mo`);
+      setPlace(`L’appli occupe ${mo(usage)} ; encore ${mo(Math.max(0, quota - usage))} au plus.`);
+    }).catch(() => {});
+  }, [arret, cartes, rando.cartes]);
+
   return (
     <>
       <button type="button" className="btn" onClick={() => surRando(null)} disabled={arret !== null}>← Mes randos</button>
@@ -350,12 +374,13 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
       <LienGr numero={rando.gr ?? numeroGr(rando.nom)} />
 
       <h3>Cartes hors ligne</h3>
-      <p>{tuiles.length} images, environ {Math.ceil((tuiles.length * OCTETS_PAR_TUILE) / 1e6)} Mo.{rando.cartes && ' ✓ Déjà sur le téléphone.'}</p>
+      <p>{tuiles.length} images, environ {Math.ceil((tuiles.length * OCTETS_PAR_TUILE) / 1e6)} Mo.{rando.cartes && ' ✓ Déjà sur le téléphone.'}{place && <small className="note"> {place}</small>}</p>
       {tuiles.length > MAX_TUILES ? (
         <p className="alerte">Trop grand (maximum {MAX_TUILES} images). Réduisez la portion.</p>
       ) : (
         <div className="ligne">
           <button type="button" className="btn main" onClick={telechargerCartes} disabled={arret !== null}>Télécharger les cartes</button>
+          {!arret && (rando.cartes !== undefined || cartes !== '') && <button type="button" className="btn" onClick={() => void retirerCartes()}>Supprimer les cartes</button>}
           {arret && <button type="button" className="btn" onClick={() => arret.abort()}>Arrêter</button>}
         </div>
       )}

@@ -1,3 +1,4 @@
+/* Styles de l'appli : couleurs claires et sombres, écrans étroits d'abord, impression de la fiche. */
 :root { --encre: #17251f; --gris: #55655d; --trait: #d6ddd3; --fond: #f4f6f1; --panneau: #fff; --foret: #1f5c45; --sur-foret: #fff; --alerte: #fdf0cf; }
 @media (prefers-color-scheme: dark) {
   :root { --encre: #e7eee9; --gris: #a5b5ac; --trait: #2e3d35; --fond: #101813; --panneau: #17211b; --foret: #6fc2a0; --sur-foret: #0b1a13; --alerte: #3d3315; }

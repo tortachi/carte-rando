@@ -1,3 +1,4 @@
+// Écran principal : bascule entre « Préparer » et « En rando », carte commune aux deux.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Carte from './components/Map';
 import CarnetRando from './components/CarnetRando';

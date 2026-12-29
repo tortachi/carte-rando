@@ -1,3 +1,4 @@
+// Point d'entrée : affiche l'appli et installe le service worker.
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';

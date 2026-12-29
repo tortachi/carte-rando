@@ -90,13 +90,19 @@ export async function associerTuiles(id: string, cles: string[]): Promise<void> 
   await (await ouvrir()).put('tuiles', { id, cles });
 }
 
-/** Retire la randonnée, sa trace réelle, ses photos et les tuiles qu'aucune autre n'utilise. */
-export async function supprimerRandonnee(id: string): Promise<void> {
+/** Libère les tuiles d'une rando, sauf celles qu'une autre utilise. */
+export async function supprimerCartes(id: string): Promise<void> {
   const db = await ouvrir();
   const tout = await db.getAll('tuiles');
   const gardees = new Set(tout.filter((t) => t.id !== id).flatMap((t) => t.cles));
   for (const cle of tout.find((t) => t.id === id)?.cles ?? []) if (!gardees.has(cle)) await removeTile(cle);
   await db.delete('tuiles', id);
+}
+
+/** Retire la randonnée, sa trace réelle, ses photos et les tuiles qu'aucune autre n'utilise. */
+export async function supprimerRandonnee(id: string): Promise<void> {
+  await supprimerCartes(id);
+  const db = await ouvrir();
   const randos = await db.getAll('randonnees');
   const reliefGarde = new Set(randos.filter((r) => r.id !== id).flatMap((r) => tuilesRelief(r.ligne)));
   for (const r of randos) if (r.id === id) for (const k of tuilesRelief(r.ligne)) if (!reliefGarde.has(k)) await db.delete('relief', k);

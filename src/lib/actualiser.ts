@@ -1,12 +1,11 @@
 // Avec réseau, avant de partir : refaire le relief manquant, les refuges et la météo.
 import type { Randonnee } from '../types';
 import { enregistrerRelief, lireRandonnee, modifierRandonnee, reliefPresent } from './db';
+import { calculerLieux, calculerSorties } from './calcul';
 import { profilIgn } from './elevation';
 import { pointsHauts, releverMeteo } from './meteo';
 import { telechargerRelief } from './relief';
-import { lieuxLeLong } from './sources/lieux';
 import { poisLeLong } from './sources/refuges';
-import { sortiesLeLong } from './sources/sorties';
 
 export interface Actualisation {
   rando: Randonnee;
@@ -24,8 +23,8 @@ export async function actualiser(id: string): Promise<Actualisation | null> {
   const [pois, meteo, lieux, sorties, terrain] = await Promise.allSettled([
     poisLeLong(avant.ligne),
     releverMeteo(pointsHauts(avant.ligne, relief ?? avant.profil)),
-    lieuxLeLong(avant.ligne),
-    sortiesLeLong(avant.ligne),
+    calculerLieux(avant.ligne),
+    calculerSorties(avant.ligne),
     telechargerRelief(avant.ligne, reliefPresent, enregistrerRelief),
   ]);
 

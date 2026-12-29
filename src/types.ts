@@ -102,7 +102,7 @@ export interface Releves {
   lieux?: number;
   sorties?: number;
   relief?: number;
-  cartes?: number;
+  cartes?: number | undefined;
 }
 
 export interface Trace {
@@ -136,7 +136,7 @@ export interface Randonnee {
   /** Données qui n'ont pas pu être obtenues à la création. */
   manques: string[];
   /** Vrai quand toutes les cartes du parcours sont sur le téléphone. */
-  cartes?: boolean;
+  cartes?: boolean | undefined;
   /** Jour du départ (AAAA-MM-JJ). */
   depart?: string;
   meteo?: Meteo;

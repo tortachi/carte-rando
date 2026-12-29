@@ -21,13 +21,13 @@ describe('distance point-polyligne', () => {
 });
 
 describe('détection de sortie de tracé', () => {
-  it('n’alerte qu’après trois relevés de suite, et une seule fois', () => {
+  it('n’alerte qu’après deux relevés de suite, et une seule fois', () => {
     const voir = creerDetecteur(30);
-    expect([50, 60, 70, 80].map((e) => voir(e, 8).alerte)).toEqual([false, false, true, false]);
+    expect([50, 60, 70, 80].map((e) => voir(e, 8).alerte)).toEqual([false, true, false, false]);
   });
   it('ignore un saut isolé du GPS', () => {
     const voir = creerDetecteur(30);
-    expect([10, 90, 12, 95, 90].map((e) => voir(e, 8).hors)).toEqual([false, false, false, false, false]);
+    expect([10, 90, 12, 95, 11].map((e) => voir(e, 8).hors)).toEqual([false, false, false, false, false]);
   });
   it('relève le seuil quand le GPS est imprécis', () => {
     const voir = creerDetecteur(30);
@@ -35,7 +35,7 @@ describe('détection de sortie de tracé', () => {
   });
   it('lève l’alerte au retour sur le tracé', () => {
     const voir = creerDetecteur(30);
-    [50, 50, 50].forEach((e) => voir(e, 8));
+    [50, 50].forEach((e) => voir(e, 8));
     expect([10, 10].map((e) => voir(e, 8).hors)).toEqual([true, false]);
   });
 });
