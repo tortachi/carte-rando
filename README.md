@@ -6,7 +6,8 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 
 **Préparer (avec réseau)**
 
-- Chercher un itinéraire à l'IGN ou parmi les GR d'OpenStreetMap, ou importer un GPX.
+- Chercher un itinéraire à l'IGN et parmi les GR d'OpenStreetMap à la fois (« GR 107 », « gr107 »), ou importer un GPX.
+- Choisir ses calques : fond (Plan IGN, photos aériennes, OpenTopoMap, IGN espagnol, carte de 1950), sentiers balisés, pentes, lieux.
 - Garder une portion (du km … au km …), dans un sens ou dans l'autre.
 - Voir le tracé sur le Plan IGN (courbes de niveau, relief) et son profil.
 - Choisir ses nuits parmi les refuges à moins de 500 m, ou les faire proposer selon ses heures de marche par jour,
@@ -94,7 +95,7 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Météo** : prévision à 16 jours au plus, au point le plus haut de l'étape ; elle vieillit. Ce n'est pas
   un bulletin d'avalanche.
 - **Temps** : sans les pauses ; vitesse à plat plus temps de montée. La descente n'est pas comptée.
-- **Itinéraires** : la base IGN est incomplète pour les GR ; la source OpenStreetMap ou un GPX prennent le relais.
+- **Itinéraires** : la base IGN contient peu de GR ; ils viennent surtout d'OpenStreetMap.
   Un tracé assemblé automatiquement se vérifie sur la carte.
 - **Repli** : l'abri le plus proche est cherché le long du tracé seulement.
 - **Échappatoires** : sentiers et routes de la BD TOPO à moins de 2,5 km environ du tracé, 2 h 30 de marche au plus. État du terrain, neige,
@@ -117,7 +118,8 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Aller-retour et boucles** : la position est cherchée à 1 km en avant et en arrière de la précédente. Faire demi-tour à moins de 30 m
   du bout du parcours est pris pour l'arrivée au bout. Un refuge longé deux fois n'est compté qu'à un seul passage.
 - **Refuges et eau** : refuges.info pour les refuges, plus l'IGN pour l'eau ; ouverture, débit et potabilité non garantis.
-- **Cartes** : France (IGN), niveaux 9 à 17, 12 000 images au plus.
+- **Cartes** : France (IGN), Espagne et Andorre (IGN espagnol). Seul ce plan marche hors ligne ; les autres fonds demandent du réseau.
+  Niveaux 9 à 17, 12 000 images au plus.
 - Le navigateur peut effacer les données d'un site peu utilisé ou si le téléphone manque de place.
 
 ## Fond de carte personnalisé
@@ -188,4 +190,4 @@ Ses randos préparées ne sont pas reprises par la v2 : il faut les recréer.
 ## Licence
 
 Code sous licence [MIT](LICENSE). Les données gardent la licence de leur producteur, indiquée ci-dessus :
-Licence Ouverte pour l'IGN, ODbL pour OpenStreetMap, CC BY-SA pour refuges.info, CC BY 4.0 pour Open-Meteo.
+Licence Ouverte pour l'IGN, ODbL pour OpenStreetMap, CC BY-SA pour refuges.info et OpenTopoMap, CC BY 4.0 pour l'IGN espagnol, CC BY 4.0 pour Open-Meteo.

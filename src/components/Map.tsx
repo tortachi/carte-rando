@@ -3,6 +3,8 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import { tileLayerOffline } from 'leaflet.offline';
 import 'leaflet/dist/leaflet.css';
+import { FONDS_EN_LIGNE, SENTIERS, type CalqueId, type ChoixCalques } from '../lib/calques';
+import { relaisEspagnol } from '../lib/espagne';
 import type { PhotoAffichee } from '../hooks/useCarnet';
 import { CALQUE_PENTES, type Fond } from '../lib/fonds';
 import { extraire } from '../lib/geo';
@@ -14,7 +16,11 @@ import { formaterDistance } from '../lib/temps';
 import type { CategorieLieu, Lieu, Pentes, PoiSurTrace, Position, Sortie, Zone } from '../types';
 
 interface Props {
+  /** Plan de l'appli, le seul gardé hors ligne. */
   fond: Fond;
+  choix: ChoixCalques;
+  /** Le fond choisi ne se charge pas : revenir au plan. */
+  surFondEnPanne: () => void;
   morceaux: Position[][];
   pois: PoiSurTrace[];
   lieux: Lieu[];
@@ -50,24 +56,26 @@ function bulle(p: { nom: string; detail: string; note?: string; lien?: string; t
   return boite;
 }
 
-export default function Carte({ fond, morceaux, pois, lieux, sorties, pentes, zones, photos, releve, suivre, surDeplacement, surAppui }: Props) {
+export default function Carte({ fond, choix, surFondEnPanne, morceaux, pois, lieux, sorties, pentes, zones, photos, releve, suivre, surDeplacement, surAppui }: Props) {
   const conteneur = useRef<HTMLDivElement>(null);
   const carte = useRef<L.Map | null>(null);
   const calques = useRef({ trace: L.layerGroup(), pois: L.layerGroup(), position: L.layerGroup(), photos: L.layerGroup() });
   const categories = useRef<Record<CategorieLieu | 'sorties' | 'pentes' | 'zones', L.LayerGroup>>({
     vue: L.layerGroup(), nature: L.layerGroup(), patrimoine: L.layerGroup(), passage: L.layerGroup(), eau: L.layerGroup(), sorties: L.layerGroup(), pentes: L.layerGroup(), zones: L.layerGroup(),
   });
-  const pentesIgn = useRef(L.tileLayer(CALQUE_PENTES.url, { opacity: 0.55, maxZoom: 19, maxNativeZoom: CALQUE_PENTES.zoomMax, zIndex: 5, attribution: 'Pentes © IGN' }));
-  const choix = useRef<L.Control.Layers | null>(null);
-  const actions = useRef({ surDeplacement, surAppui });
-  actions.current = { surDeplacement, surAppui };
+  const enLigne = useRef({
+    pentesIgn: L.tileLayer(CALQUE_PENTES.url, { opacity: 0.55, maxZoom: 19, maxNativeZoom: CALQUE_PENTES.zoomMax, zIndex: 5, attribution: 'Pentes © IGN' }),
+    sentiers: L.tileLayer(SENTIERS.url, { maxZoom: 19, maxNativeZoom: SENTIERS.zoomMax, zIndex: 6, attribution: SENTIERS.attribution }),
+  });
+  const actions = useRef({ surDeplacement, surAppui, surFondEnPanne });
+  actions.current = { surDeplacement, surAppui, surFondEnPanne };
 
   useEffect(() => {
     const m = L.map(conteneur.current!, { zoomControl: false }).setView([45.6, 3.5], 6);
     m.createPane('pentes').style.zIndex = '390'; // sous le tracé, au-dessus du fond
     L.control.zoom({ position: 'topright' }).addTo(m);
-    Object.values(calques.current).forEach((c) => c.addTo(m));
-    Object.values(categories.current).forEach((c) => c.addTo(m));
+    calques.current.trace.addTo(m);
+    calques.current.position.addTo(m);
     m.on('dragstart', () => actions.current.surDeplacement());
     m.on('click', (e: L.LeafletMouseEvent) => actions.current.surAppui?.([e.latlng.lng, e.latlng.lat]));
     carte.current = m;
@@ -80,7 +88,30 @@ export default function Carte({ fond, morceaux, pois, lieux, sorties, pentes, zo
     };
   }, []);
 
+  const autre = choix.fond === 'plan' ? null : choix.fond;
   useEffect(() => {
+    if (!autre) return;
+    const f = FONDS_EN_LIGNE[autre];
+    const couche = L.tileLayer(f.url, { attribution: f.attribution, maxZoom: 19, maxNativeZoom: f.zoomMax, ...(f.zoomMin ? { minNativeZoom: f.zoomMin } : {}) });
+    // Réseau perdu : une carte grise serait dangereuse, on revient au plan gardé sur le téléphone.
+    let chargees = 0;
+    let echecs = 0;
+    couche.on('tileload', () => chargees++);
+    couche.on('tileerror', () => {
+      if (++echecs >= 4 && (chargees === 0 || !navigator.onLine)) actions.current.surFondEnPanne();
+    });
+    const coupure = () => actions.current.surFondEnPanne();
+    window.addEventListener('offline', coupure);
+    if (navigator.onLine) couche.addTo(carte.current!);
+    else coupure();
+    return () => {
+      window.removeEventListener('offline', coupure);
+      couche.remove();
+    };
+  }, [autre]);
+
+  useEffect(() => {
+    if (autre) return;
     const couche = tileLayerOffline(fond.url, {
       attribution: fond.attribution,
       maxZoom: 19,
@@ -93,11 +124,26 @@ export default function Carte({ fond, morceaux, pois, lieux, sorties, pentes, zo
       const src = (e.tile as HTMLImageElement).src;
       if (src.startsWith('blob:')) URL.revokeObjectURL(src);
     });
+    // Hors de France, le Plan IGN n'a pas d'image : celle de l'IGN espagnol la remplace.
+    couche.on('tileerror', (e: L.TileErrorEvent) => {
+      const image = e.tile as HTMLImageElement;
+      const relais = relaisEspagnol(image.src);
+      if (relais) image.src = relais;
+    });
     couche.addTo(carte.current!);
     return () => {
       couche.remove();
     };
-  }, [fond]);
+  }, [fond, autre]);
+
+  // Ajoute ou retire chaque calque selon les cases cochées.
+  useEffect(() => {
+    const groupes: Record<CalqueId, L.Layer> = { ...categories.current, ...enLigne.current, refuges: calques.current.pois, photos: calques.current.photos };
+    for (const id of Object.keys(groupes) as CalqueId[]) {
+      if (choix.actifs[id]) groupes[id].addTo(carte.current!);
+      else groupes[id].remove();
+    }
+  }, [choix.actifs]);
 
   useEffect(() => {
     const groupe = calques.current.trace.clearLayers();
@@ -138,17 +184,6 @@ export default function Carte({ fond, morceaux, pois, lieux, sorties, pentes, zo
           .addTo(groupes.zones);
       }
     }
-    // Une case par catégorie présente, pour alléger la carte.
-    choix.current?.remove();
-    choix.current = null;
-    const cases: Record<string, L.Layer> = {};
-    for (const c of Object.keys(CATEGORIES) as CategorieLieu[]) if (lieux.some((l) => l.categorie === c)) cases[`${CATEGORIES[c].signe} ${CATEGORIES[c].titre}`] = groupes[c];
-    if (sorties.length) cases['↗ Échappatoires'] = groupes.sorties;
-    if (zones?.length) cases['🛡️ Zones réglementées'] = groupes.zones;
-    if (pentes?.passages.length) cases['⛰️ Pentes raides du parcours'] = groupes.pentes;
-    if (morceaux.length) cases['<span class="legende-pentes">Pentes IGN, avec réseau : <i>30°</i><i>35°</i><i>40°</i><i>45°</i></span>'] = pentesIgn.current;
-    else pentesIgn.current.remove();
-    if (Object.keys(cases).length) choix.current = L.control.layers(undefined, cases, { position: 'topright' }).addTo(carte.current!);
   }, [lieux, sorties, pentes, zones, morceaux]);
 
   useEffect(() => {

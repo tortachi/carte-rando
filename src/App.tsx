@@ -1,5 +1,6 @@
 // Écran principal : bascule entre « Préparer » et « En rando », carte commune aux deux.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import Calques from './components/Calques';
 import Carte from './components/Map';
 import CarnetRando from './components/CarnetRando';
 import Navigation from './components/Navigation';
@@ -7,6 +8,7 @@ import Preparation from './components/Preparation';
 import { useCarnet } from './hooks/useCarnet';
 import { useMiseAJour } from './hooks/useMiseAJour';
 import { useSuivi } from './hooks/useSuivi';
+import { CALQUES_PAR_DEFAUT, lireChoix, type CalqueId, type ChoixCalques } from './lib/calques';
 import * as db from './lib/db';
 import { FOND_EN_LIGNE, FOND_MARCHE } from './lib/fonds';
 import { REGLAGES_PAR_DEFAUT, type Lieu, type PoiSurTrace, type Position, type Randonnee, type Reglages, type Sortie, type Trace } from './types';
@@ -35,6 +37,8 @@ export default function App() {
   const [rando, setRando] = useState<Randonnee | null>(null);
   const [randos, setRandos] = useState<Randonnee[]>([]);
   const [reglages, setReglages] = useState<Reglages>(REGLAGES_PAR_DEFAUT);
+  const [calques, setCalques] = useState<ChoixCalques>(CALQUES_PAR_DEFAUT);
+  const [avisFond, setAvisFond] = useState(false);
   const [suivre, setSuivre] = useState(true);
   const [en3D, setEn3D] = useState(false);
   const [panne, setPanne] = useState(false);
@@ -49,6 +53,7 @@ export default function App() {
     void (async () => {
       await recharger();
       setReglages(await db.lireReglages());
+      setCalques(lireChoix(await db.lireValeur('calques')));
       const id = await db.lireValeur<string>('active');
       const active = id ? await db.lireRandonnee(id) : undefined;
       if (!active) return;
@@ -75,6 +80,26 @@ export default function App() {
     void db.ecrireValeur('reglages', r);
   };
 
+  const choisirCalques = (c: ChoixCalques) => {
+    setCalques(c);
+    setAvisFond(false);
+    void db.ecrireValeur('calques', c).catch(() => {});
+  };
+  // Retour provisoire : le choix gardé reste celui de l'utilisateur, pour la prochaine ouverture avec réseau.
+  const fondEnPanne = useCallback(() => {
+    setCalques((c) => ({ ...c, fond: 'plan' }));
+    setAvisFond(true);
+  }, []);
+  const presents = useMemo(() => {
+    const p = new Set<CalqueId>(rando?.lieux?.map((l) => l.categorie));
+    if (rando?.pois.length) p.add('refuges');
+    if (rando?.sorties?.length) p.add('sorties');
+    if (rando?.pentes?.passages.length) p.add('pentes');
+    if (rando?.zones?.length) p.add('zones');
+    if (carnet.photos.some((x) => x.position)) p.add('photos');
+    return p;
+  }, [rando, carnet.photos]);
+
   // Les références stables évitent que la carte se recadre à chaque rendu.
   const morceaux = useMemo(() => (rando ? [rando.ligne] : (trace?.morceaux ?? AUCUN_TRACE)), [rando?.id, trace]);
 
@@ -98,6 +123,8 @@ export default function App() {
         <div className="zone">
           <Carte
             fond={mode === 'marche' ? FOND_MARCHE : FOND_EN_LIGNE}
+            choix={calques}
+            surFondEnPanne={fondEnPanne}
             morceaux={morceaux}
             pois={rando?.pois ?? AUCUN_POI}
             lieux={rando?.lieux ?? AUCUN_LIEU}
@@ -110,7 +137,11 @@ export default function App() {
             surDeplacement={() => setSuivre(false)}
             surAppui={mode === 'marche' ? suivi.situerA : undefined}
           />
-          {rando && <button type="button" className="btn ouvrir3d" onClick={() => setEn3D(true)}>Vue 3D</button>}
+          <div className="surcarte">
+            {rando && <button type="button" className="btn" onClick={() => setEn3D(true)}>Vue 3D</button>}
+            <Calques choix={calques} surChoix={choisirCalques} presents={presents} />
+          </div>
+          {avisFond && <p className="avisfond" role="status">Ce fond ne répond pas : retour au Plan IGN. <button type="button" className="btn" onClick={() => setAvisFond(false)}>OK</button></p>}
         </div>
         <div className="panneau">
           {mode === 'marche' && rando && (

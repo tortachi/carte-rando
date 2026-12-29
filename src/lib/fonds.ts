@@ -14,7 +14,7 @@ export const IGN: Fond = {
   url:
     'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.PLANIGNV2' +
     '&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/png&TILEMATRIX={z}&TILECOL={x}&TILEROW={y}',
-  attribution: '© IGN',
+  attribution: '© IGN ; Espagne : © Instituto Geográfico Nacional (CC BY 4.0)',
   zoomMax: 18,
   telechargeable: true,
 };

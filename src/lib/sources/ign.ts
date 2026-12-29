@@ -12,6 +12,10 @@ export interface Resultat {
   nom: string;
   source: 'ign' | 'waymarked';
   detail: string;
+  /** « GR 107 », quand la source le donne à part du nom. */
+  ref?: string;
+  /** Itinéraire national ou international. */
+  grand?: boolean;
 }
 
 interface Entite {

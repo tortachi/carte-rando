@@ -13,9 +13,10 @@ import { numeroGr } from '../lib/gr';
 import { ecrirePartage, lirePartage } from '../lib/partage';
 import { chercherPentes } from '../lib/pentes';
 import type { Relief } from '../lib/relief';
-import { chercherIgn, traceIgn, type Resultat } from '../lib/sources/ign';
+import { chercherPartout } from '../lib/recherche';
+import { traceIgn, type Resultat } from '../lib/sources/ign';
 import { poisLeLong } from '../lib/sources/refuges';
-import { chercherWaymarked, traceWaymarked } from '../lib/sources/waymarked';
+import { traceWaymarked } from '../lib/sources/waymarked';
 import { denivele, formaterDistance } from '../lib/temps';
 import { cleTuile, creerPool, MAX_TUILES, OCTETS_PAR_TUILE, telecharger, tuilesCouloir, ZOOMS } from '../lib/tiles';
 import type { Reglages } from '../types';
@@ -47,7 +48,6 @@ interface Props {
 
 export default function Preparation(p: Props) {
   const [texte, setTexte] = useState('');
-  const [source, setSource] = useState<'ign' | 'waymarked'>('ign');
   const [resultats, setResultats] = useState<Resultat[]>([]);
   const [etat, setEtat] = useState('');
 
@@ -64,9 +64,10 @@ export default function Preparation(p: Props) {
     e.preventDefault();
     if (!texte.trim()) return;
     void essayer('Recherche…', 'La recherche n’a pas répondu. Réessayez.', async () => {
-      const liste = await (source === 'ign' ? chercherIgn : chercherWaymarked)(texte.trim());
+      const { resultats: liste, enPanne } = await chercherPartout(texte);
       setResultats(liste);
-      setEtat(liste.length ? `${liste.length} itinéraire${liste.length > 1 ? 's' : ''}` : 'Aucun itinéraire. Essayez l’autre source ou un fichier GPX.');
+      const panne = enPanne.length ? ` ${enPanne.join(' et ')} n’a pas répondu : réessayez pour une liste complète.` : '';
+      setEtat((liste.length ? `${liste.length} itinéraire${liste.length > 1 ? 's' : ''}.` : 'Aucun itinéraire. Essayez un autre nom, un numéro (« GR 107 ») ou un fichier GPX.') + panne);
     });
   };
 
@@ -101,14 +102,10 @@ export default function Preparation(p: Props) {
       ) : (
         <>
           <form className="ligne" role="search" onSubmit={chercher}>
-            <input type="search" value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Tour de la Vanoise…" aria-label="Nom d’une randonnée" />
+            <input type="search" value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="GR 107, Tour de la Vanoise…" aria-label="Nom d’une randonnée" />
             <button className="btn main">Chercher</button>
           </form>
           <div className="ligne">
-            <select value={source} onChange={(e) => setSource(e.target.value as 'ign' | 'waymarked')} aria-label="Source">
-              <option value="ign">IGN</option>
-              <option value="waymarked">OpenStreetMap (GR)</option>
-            </select>
             <label className="btn">
               Importer (GPX ou rando partagée)
               <input type="file" accept=".gpx,.json,application/gpx+xml,application/json" className="masque" onChange={(e) => {
@@ -393,7 +390,9 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
     <>
       <button type="button" className="btn" onClick={() => surRando(null)} disabled={arret !== null}>← Mes randos</button>
       <h2>{rando.nom}</h2>
-      <p>+ {plus} m · − {moins} m</p>
+      {rando.profil.some((x) => x.alt !== null)
+        ? <p>+ {plus} m · − {moins} m{rando.profil.some((x) => x.alt === null) && <span className="alerte"> Altitudes inconnues par endroits : dénivelé et durées sous-estimés.</span>}</p>
+        : <p className="alerte">Altitudes inconnues (hors de France, l’IGN n’en a pas) : les durées ne tiennent pas compte des montées.</p>}
       {rando.manques.length > 0 && <p className="alerte">Non obtenu : {rando.manques.join(', ')}. Touchez « Actualiser » avec du réseau.</p>}
       <button type="button" className="btn main" onClick={surPartir}>Partir : passer en mode En rando</button>
       <Profil profil={rando.profil} />

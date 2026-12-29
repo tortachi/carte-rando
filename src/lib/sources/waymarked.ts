@@ -15,14 +15,17 @@ interface Noeud {
 const json = <T>(url: string): Promise<T> => lireJson<T>(url, 'Waymarked Trails');
 
 export async function chercherWaymarked(texte: string): Promise<Resultat[]> {
-  const { results } = await json<{ results: { id: number; ref?: string; name?: string }[] }>(
-    `${API}/list/search?query=${encodeURIComponent(texte)}&limit=40`,
+  const { results } = await json<{ results: { id: number; ref?: string; name?: string; group?: string; itinerary?: string[] }[] }>(
+    `${API}/list/search?query=${encodeURIComponent(texte)}&limit=40&locale=fr`,
   );
   return results.map((r) => ({
     id: String(r.id),
-    nom: r.name ?? r.ref ?? `Itinéraire ${r.id}`,
+    // Le numéro d'abord : c'est lui que l'on cherche, et le nom est parfois dans une autre langue.
+    nom: r.name ? (r.ref && !r.name.includes(r.ref) ? `${r.ref} · ${r.name}` : r.name) : (r.ref ?? `Itinéraire ${r.id}`),
     source: 'waymarked',
-    detail: r.ref ? `${r.ref} · OpenStreetMap` : 'OpenStreetMap',
+    detail: [r.itinerary && r.itinerary.length > 1 ? `${r.itinerary[0]} → ${r.itinerary.at(-1)}` : '', 'OpenStreetMap'].filter(Boolean).join(' · '),
+    ...(r.ref ? { ref: r.ref } : {}),
+    grand: r.group === 'NAT' || r.group === 'INT',
   }));
 }
 
@@ -40,7 +43,7 @@ export function troncons(noeud: Noeud, sortie: Position[][] = []): Position[][] 
 }
 
 export async function traceWaymarked(id: string): Promise<Trace> {
-  const d = await json<{ name?: string; ref?: string; route: Noeud }>(`${API}/details/relation/${Number(id)}`);
+  const d = await json<{ name?: string; ref?: string; route: Noeud }>(`${API}/details/relation/${Number(id)}?locale=fr`);
   const morceaux = chainerDansLOrdre(troncons(d.route));
   if (!morceaux.length) throw new Error('Tracé vide.');
   return { nom: d.name ?? d.ref ?? `Itinéraire ${id}`, source: 'waymarked', morceaux, ...(d.ref ? { ref: d.ref } : {}) };
