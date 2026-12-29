@@ -10,7 +10,7 @@ interface Props {
 }
 
 const NOMS: [id: CalqueId, nom: string][] = [
-  ['refuges', '🏠 Refuges et eau (refuges.info)'], ['eau', '💧 Eau (IGN)'], ['vue', '👁 Points de vue'], ['nature', '🏞 Nature à voir'], ['patrimoine', '🏛 Patrimoine'],
+  ['refuges', '🏠 Refuges, gîtes, campings et eau'], ['eau', '💧 Eau (IGN)'], ['vue', '👁 Points de vue'], ['nature', '🏞 Nature à voir'], ['patrimoine', '🏛 Patrimoine'],
   ['passage', '⛰ Cols et sommets'], ['sorties', '↗ Échappatoires'], ['pentes', '⛰️ Pentes raides du parcours'], ['zones', '🛡️ Zones réglementées'], ['photos', '📷 Mes photos'],
 ];
 

@@ -1,6 +1,6 @@
 // Liste du sac, déduite de la rando : nuits, saison, altitude, météo et eau.
 import type { Randonnee, Reglages } from '../types';
-import { estGarde, etapesDe } from './etapes';
+import { estCamping, estGarde, etapesDe } from './etapes';
 import { pointsEau } from './lieux';
 import { aSurveiller } from './meteo';
 import { longueurPentes } from './pentes';
@@ -19,7 +19,7 @@ export interface Rayon {
 
 /** Plus long trajet sans eau connue ni refuge, entre deux ravitaillements ou les extrémités. */
 export function plusLongSansEau(rando: Randonnee, total: number): number {
-  const points = [0, ...pointsEau(rando.pois, rando.lieux).map((e) => e.d), ...rando.pois.filter(estGarde).map((p) => p.d), total].sort((a, b) => a - b);
+  const points = [0, ...pointsEau(rando.pois, rando.lieux).map((e) => e.d), ...rando.pois.filter((p) => estGarde(p) && p.ecart <= 300).map((p) => p.d), total].sort((a, b) => a - b);
   return points.slice(1).reduce((m, d, i) => Math.max(m, d - points[i]!), 0);
 }
 
@@ -87,6 +87,7 @@ export function preparerSac(rando: Randonnee, reglages: Reglages): { rayons: Ray
       affaires: liste(
         nuits.length > sansGardien.length && a('drap', 'Drap de sac', 'souvent demandé en refuge gardé'),
         nuits.length > sansGardien.length && a('bouchons', 'Bouchons d’oreilles'),
+        nuits.some(estCamping) && a('tente', 'Tente', `nuit au camping : ${nuits.filter(estCamping).map((p) => p.nom).join(', ')}`),
         sansGardien.length > 0 && a('couchage', 'Sac de couchage et matelas', 'nuit sans gardien'),
       ),
     },

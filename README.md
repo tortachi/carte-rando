@@ -122,7 +122,9 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Aller-retour et boucles** : la position est cherchée à 1 km en avant et en arrière de la précédente. Faire demi-tour à moins de 30 m
   du bout du parcours est pris pour l'arrivée au bout. Un refuge longé deux fois n'est compté qu'à un seul passage.
 - **Refuges et eau** : refuges.info pour les refuges, plus l'IGN pour l'eau ; ouverture, débit et potabilité non garantis.
-  Une fontaine signalée tarie est grisée sur la carte et ne compte plus. Gîtes et campings des villages : absents.
+  Une fontaine signalée tarie est grisée sur la carte et ne compte plus.
+- **Gîtes et campings** : IGN, à moins de 1 km, sans téléphone ni ouverture ; à appeler avant d'y compter. Les refuges non gardés connus du seul IGN
+  sont laissés de côté. Un camping n'est jamais proposé d'office ni donné comme abri de secours.
 - **Cartes** : France (IGN), Espagne et Andorre (IGN espagnol). Seul ce plan marche hors ligne ; les autres fonds demandent du réseau.
   Niveaux 9 à 17, 12 000 images au plus.
 - Le navigateur peut effacer les données d'un site peu utilisé ou si le téléphone manque de place.

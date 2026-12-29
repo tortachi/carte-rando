@@ -1,4 +1,5 @@
 // En cas de pépin, sans réseau de données : où se replier et quoi transmettre aux secours.
+import { estCamping } from './etapes';
 import type { PointProfil, PoiSurTrace, Position, Reglages } from '../types';
 import { formaterInstant } from './dates';
 import { tempsRestant, type Restant } from './temps';
@@ -19,7 +20,7 @@ export interface Repli extends Restant {
 
 /** L'abri le plus proche devant et derrière (à défaut l'arrivée et le départ), le plus rapide d'abord. */
 export function replis(pois: PoiSurTrace[], profil: PointProfil[], d: number, total: number, allure: Allure): Repli[] {
-  const abris = pois.filter((p) => p.type === 'refuge');
+  const abris = pois.filter((p) => p.type === 'refuge' && !estCamping(p));
   const devant = abris.find((p) => p.d >= d);
   const derriere = abris.findLast((p) => p.d < d);
   const choix: Repli[] = [

@@ -43,7 +43,10 @@ export function etapesDe(rando: Randonnee, reglages: Reglages): Etape[] {
 }
 
 /** Refuge gardé ou gîte : repas, couchage, et quelqu'un sur place. */
-export const estGarde = (p: Pick<PoiSurTrace, 'type' | 'detail'>): boolean => p.type === 'refuge' && /^(refuge gardé|gîte)/i.test(p.detail);
+export const estGarde = (p: Pick<PoiSurTrace, 'type' | 'detail'>): boolean => p.type === 'refuge' && /^(refuge gardé|gîte|auberge)/i.test(p.detail);
+
+/** Un emplacement pour une tente : ni un abri de secours, ni une nuit à proposer d'office. */
+export const estCamping = (p: Pick<PoiSurTrace, 'type' | 'detail'>): boolean => p.type === 'refuge' && p.detail.startsWith('camping');
 
 /** Coût d'un découpage, comparé terme à terme : heures en trop, nombre de jours, nuits sans gardien, inégalité des journées. */
 type Cout = [number, number, number, number];
@@ -67,7 +70,7 @@ export function proposerNuits(
   total: number,
   reglages: Reglages,
 ): { nuits: string[]; depasse: boolean } {
-  const refuges = candidats(pois, total);
+  const refuges = candidats(pois, total).filter((p) => !estCamping(p));
   const bornes = [0, ...refuges.map((r) => r.d), total];
   const couts: Cout[] = [[0, 0, 0, 0]];
   const depuis: number[] = [0];

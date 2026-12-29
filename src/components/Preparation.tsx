@@ -15,7 +15,7 @@ import { chercherPentes } from '../lib/pentes';
 import type { Relief } from '../lib/relief';
 import { chercherPartout, normaliser } from '../lib/recherche';
 import { traceIgn, type Resultat } from '../lib/sources/ign';
-import { poisLeLong } from '../lib/sources/refuges';
+import { hebergementsLeLong, vientDeLIgn } from '../lib/sources/logements';
 import { traceWaymarked } from '../lib/sources/waymarked';
 import { denivele, formaterDistance } from '../lib/temps';
 import { cleTuile, creerPool, MAX_TUILES, OCTETS_PAR_TUILE, telecharger, tuilesCouloir, ZOOMS } from '../lib/tiles';
@@ -186,7 +186,7 @@ function Apercu({ trace, surTrace, surRando, surChangement, setEtat }: Props & {
     const altitudes = trace.altitudes && extraireProfil(profilDepuisAltitudes(ligne, trace.altitudes), entiere ? 0 : debut, entiere ? total : fin, inverse);
     const [profil, pois] = await Promise.allSettled([
       altitudes ? Promise.resolve(altitudes) : profilIgn(portion),
-      poisLeLong(portion),
+      hebergementsLeLong(portion),
     ]);
     const rando: Randonnee = {
       id: Date.now().toString(36),
@@ -194,12 +194,12 @@ function Apercu({ trace, surTrace, surRando, surChangement, setEtat }: Props & {
       creeLe: Date.now(),
       ligne: portion,
       profil: profil.status === 'fulfilled' ? profil.value : [],
-      pois: pois.status === 'fulfilled' ? pois.value : [],
+      pois: pois.status === 'fulfilled' ? pois.value.pois : [],
       nuits: [],
-      manques: [profil.status === 'rejected' ? 'relief' : '', pois.status === 'rejected' ? 'refuges' : ''].filter(Boolean),
+      manques: [profil.status === 'rejected' ? 'relief' : '', pois.status === 'rejected' ? 'refuges' : pois.value.ignLu ? '' : 'gîtes et campings'].filter(Boolean),
       ...(gr ? { gr } : {}),
       origine: { source: trace.source, ...(trace.majLe ? { majLe: trace.majLe } : {}) },
-      releves: pois.status === 'fulfilled' ? { refuges: Date.now() } : {},
+      releves: pois.status === 'fulfilled' ? { refuges: Date.now(), ...(pois.value.ignLu ? { logements: Date.now() } : {}) } : {},
     };
     try {
       await enregistrerRandonnee(rando);
@@ -259,7 +259,7 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
   // Lieux, échappatoires et relief : lus une fois d'office, dès qu'il y a du réseau.
   const tente = useRef(false);
   useEffect(() => {
-    if (tente.current || !navigator.onLine || (rando.lieux && rando.sorties && rando.zones && rando.releves?.relief)) return;
+    if (tente.current || !navigator.onLine || (rando.lieux && rando.sorties && rando.zones && rando.releves?.logements && rando.releves.relief)) return;
     tente.current = true;
     void rafraichir();
   }, []);
@@ -311,9 +311,9 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
     modifier({ nuits });
     setProposition(
       depasse
-        ? `Les refuges connus ne permettent pas de rester sous ${h} h chaque jour : voir les étapes marquées.`
+        ? `Les refuges et gîtes connus ne permettent pas de rester sous ${h} h chaque jour : voir les étapes marquées.`
         : nuits.length
-          ? `${nuits.length} nuit(s) proposée(s), en refuge gardé si possible. Cochez ou décochez pour ajuster.`
+          ? `${nuits.length} nuit(s) proposée(s), en refuge gardé ou en gîte si possible (jamais en camping). Cochez ou décochez pour ajuster.`
           : `Faisable en une journée de moins de ${h} h.`,
     );
   }
@@ -440,12 +440,12 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
       {proposition && <p role="status">{proposition}</p>}
       {refuges.some((r) => !r.fiche) && <p className="note">Fiches pas encore enregistrées : touchez « Actualiser » plus bas.</p>}
       <ul className="liste">
-        {refuges.length === 0 && <li className="note">Aucun refuge à moins de 500 m.</li>}
+        {refuges.length === 0 && <li className="note">Aucun refuge à moins de 500 m, ni gîte ou camping à moins de 1 km.</li>}
         {refuges.map((r) => (
           <li key={r.id}>
             <label className="coche">
               <input type="checkbox" checked={rando.nuits.includes(r.id)} onChange={(e) => choisirNuit(r.id, e.target.checked)} />
-              <span><strong>{r.nom}</strong><small>km {(r.d / 1000).toFixed(1)} · {r.detail} · à {Math.round(r.ecart)} m</small></span>
+              <span><strong>{r.nom}</strong><small>km {(r.d / 1000).toFixed(1)} · {r.detail}{!vientDeLIgn(r) && ` · à ${Math.round(r.ecart)} m`}</small></span>
             </label>
             {rando.nuits.includes(r.id) && (
               <label className="sejour">

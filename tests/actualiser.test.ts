@@ -24,6 +24,6 @@ it('retire la nuit d’un refuge qui n’est plus proposé, et garde tout hors r
     url.includes('refuges.info') ? { ok: true, json: async () => ({ features: [] }) } : { ok: false, status: 500 }));
   const bilan = await actualiser('a');
   expect(bilan?.retirees).toEqual(['Refuge fermé depuis']);
-  expect(bilan?.echecs).toEqual(['météo', 'lieux à voir', 'échappatoires', 'relief 3D', 'zones réglementées']);
+  expect(bilan?.echecs).toEqual(['gîtes et campings', 'météo', 'lieux à voir', 'échappatoires', 'relief 3D', 'zones réglementées']);
   expect((await lireRandonnee('a'))?.nuits).toEqual([]);
 });

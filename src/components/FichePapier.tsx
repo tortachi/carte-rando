@@ -53,7 +53,7 @@ function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages
       </table>
       {refuges.length > 0 && (
         <>
-          <h2>Refuges</h2>
+          <h2>Refuges, gîtes et campings</h2>
           <ul className="deux">
             {refuges.map((r) => (
               <li key={r.id}>

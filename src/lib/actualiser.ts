@@ -5,7 +5,7 @@ import { calculerLieux, calculerSorties, calculerZones } from './calcul';
 import { profilIgn } from './elevation';
 import { pointsHauts, releverMeteo } from './meteo';
 import { telechargerRelief } from './relief';
-import { poisLeLong } from './sources/refuges';
+import { hebergementsLeLong } from './sources/logements';
 
 export interface Actualisation {
   rando: Randonnee;
@@ -21,7 +21,7 @@ export async function actualiser(id: string): Promise<Actualisation | null> {
   const reliefManquant = !avant.profil.some((p) => p.alt !== null);
   const relief = reliefManquant ? await profilIgn(avant.ligne).catch(() => null) : null;
   const [pois, meteo, lieux, sorties, terrain, zones] = await Promise.allSettled([
-    poisLeLong(avant.ligne),
+    hebergementsLeLong(avant.ligne, avant.pois),
     releverMeteo(pointsHauts(avant.ligne, relief ?? avant.profil)),
     calculerLieux(avant.ligne),
     calculerSorties(avant.ligne),
@@ -33,6 +33,7 @@ export async function actualiser(id: string): Promise<Actualisation | null> {
   let retirees: string[] = [];
   if (!relief && reliefManquant) echecs.push('relief');
   if (pois.status === 'rejected') echecs.push('refuges');
+  else if (!pois.value.ignLu) echecs.push('gîtes et campings');
   if (meteo.status === 'rejected') echecs.push('météo');
   if (lieux.status === 'rejected') echecs.push('lieux à voir');
   if (sorties.status === 'rejected') echecs.push('échappatoires');
@@ -47,12 +48,15 @@ export async function actualiser(id: string): Promise<Actualisation | null> {
     if (relief) change.profil = relief;
     if (meteo.status === 'fulfilled') change.meteo = meteo.value;
     if (pois.status === 'fulfilled') {
-      const restants = new Set(pois.value.map((p) => p.id));
+      const restants = new Set(pois.value.pois.map((p) => p.id));
       retirees = actuelle.pois.filter((p) => actuelle.nuits.includes(p.id) && !restants.has(p.id)).map((p) => p.nom);
-      change.pois = pois.value;
+      change.pois = pois.value.pois;
       change.nuits = actuelle.nuits.filter((n) => restants.has(n));
     }
-    if (pois.status === 'fulfilled') releves.refuges = lu;
+    if (pois.status === 'fulfilled') {
+      releves.refuges = lu;
+      if (pois.value.ignLu) releves.logements = lu;
+    }
     if (lieux.status === 'fulfilled') {
       change.lieux = lieux.value;
       releves.lieux = lu;

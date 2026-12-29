@@ -1,4 +1,5 @@
 // Relief du terrain autour du parcours (RGE ALTI, IGN), gardé sur le téléphone : vue 3D et ensoleillement.
+import { interroger } from './http';
 import type { Position } from '../types';
 import { degresLat, degresLon, parLots } from './sources/bdtopo';
 import { echantillonner } from './geo';
@@ -37,7 +38,7 @@ export async function demanderRelief(k: string): Promise<Uint16Array> {
     SERVICE: 'WMTS', REQUEST: 'GetTile', VERSION: '1.0.0', LAYER: 'ELEVATION.ELEVATIONGRIDCOVERAGE.HIGHRES', STYLE: 'normal',
     TILEMATRIXSET: 'WGS84G', FORMAT: 'image/x-bil;bits=32', TILEMATRIX: z!, TILECOL: x!, TILEROW: y!,
   });
-  const r = await fetch(`https://data.geopf.fr/wmts?${q}`, { signal: AbortSignal.timeout(45_000) });
+  const r = await interroger(`https://data.geopf.fr/wmts?${q}`);
   // Hors de la couverture de l'IGN (étranger, mer) : rien à attendre d'un nouvel essai.
   if (r.status === 400 || r.status === 404) return new Uint16Array(COTE * COTE).fill(INCONNU);
   if (!r.ok) throw new Error(`Relief IGN : ${r.status}`);

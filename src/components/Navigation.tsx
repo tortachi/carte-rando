@@ -6,7 +6,7 @@ import { adapterReglages, allureReelle, type Allure } from '../lib/allure';
 import { ajouterJours, aujourdHui, formaterInstant } from '../lib/dates';
 import { lireJournal } from '../lib/db';
 import { texteSuivi } from '../lib/etat';
-import { etapesDe } from '../lib/etapes';
+import { estCamping, etapesDe } from '../lib/etapes';
 import { longueur } from '../lib/geo';
 import { couperTrace, ecrireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
 import { CATEGORIES, echappatoires, pointsEau } from '../lib/lieux';
@@ -46,7 +46,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
   const total = useMemo(() => longueur(rando.ligne), [rando.ligne]);
   useAnnonces(rando, total, suivi, reglages);
   const devant = rando.pois.filter((p) => p.d > suivi.d + 50 && p.d < total - 50);
-  const refuge = devant.find((p) => p.type === 'refuge');
+  const refuge = devant.find((p) => p.type === 'refuge' && !estCamping(p));
   const jour = aujourdHui();
   // À l'étape du jour, ou en repos : la nuit de ce soir est ici, pas au refuge suivant.
   const etapes = useMemo(() => (rando.depart ? etapesDe(rando, reglages) : []), [rando, reglages]);

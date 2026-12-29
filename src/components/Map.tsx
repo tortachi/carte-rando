@@ -9,6 +9,7 @@ import type { PhotoAffichee } from '../hooks/useCarnet';
 import { CALQUE_PENTES, type Fond } from '../lib/fonds';
 import { extraire } from '../lib/geo';
 import type { Releve } from '../lib/gps';
+import { estCamping } from '../lib/etapes';
 import { CATEGORIES, nomRoute, provenance, tari } from '../lib/lieux';
 import { decrirePente } from '../lib/pentes';
 import { direRegles, reglesDe, titreZone } from '../lib/reglementation';
@@ -205,7 +206,7 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, pois, lie
         radius: p.type === 'eau' ? 6 : 8,
         color: '#fff',
         weight: 2,
-        fillColor: tari(p) ? '#8a8a8a' : p.type === 'eau' ? '#1668d9' : '#1f5c45',
+        fillColor: tari(p) ? '#8a8a8a' : p.type === 'eau' ? '#1668d9' : estCamping(p) ? '#9a5b00' : '#1f5c45',
         fillOpacity: 1,
       })
         .bindPopup(bulle(p))

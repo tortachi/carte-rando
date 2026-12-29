@@ -1,5 +1,6 @@
 // Annonces vocales : quoi dire, et à quel endroit du parcours. La voix est celle du téléphone, sans réseau.
 import type { PoiSurTrace, Randonnee, Reglages } from '../types';
+import { estCamping } from './etapes';
 import { pointsEau } from './lieux';
 import { montees } from './montee';
 import { reglesDe, titreZone } from './reglementation';
@@ -39,7 +40,7 @@ export function annoncesPrevues(rando: Randonnee, total: number, reglages: Pick<
     avant(p.id, p.d, [2000, 300], (m) =>
       `${p.nom}${nuit ? ', votre étape de ce soir,' : ''} dans ${parler(m)}${m >= 1000 ? `, environ ${direDuree(tempsRestant(rando.profil, p.d - m, p.d, reglages).heures)}` : ''}.`);
 
-  for (const p of rando.pois) if (p.type === 'refuge' && p.d < total - 50) but(p, rando.nuits.includes(p.id));
+  for (const p of rando.pois) if (p.type === 'refuge' && p.d < total - 50 && (!estCamping(p) || rando.nuits.includes(p.id))) but(p, rando.nuits.includes(p.id));
   but({ id: 'arrivee', nom: 'Arrivée', d: total }, false);
   for (const e of pointsEau(rando.pois, rando.lieux)) {
     // « Point d'eau Lac de Tignes » : ne pas dire deux fois « point d'eau ».

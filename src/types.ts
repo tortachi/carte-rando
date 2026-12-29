@@ -99,6 +99,8 @@ export interface Sortie {
 /** Moment où chaque donnée a été lue chez son producteur. */
 export interface Releves {
   refuges?: number;
+  /** Gîtes, campings et refuges gardés de l'IGN. */
+  logements?: number;
   lieux?: number;
   sorties?: number;
   relief?: number;

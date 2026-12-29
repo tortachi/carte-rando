@@ -70,8 +70,8 @@ export function versPoi(f: Fiche): Poi {
   };
 }
 
-/** Points situés à moins de `marge` mètres du tracé, dans l'ordre de marche. */
-export async function poisLeLong(ligne: Position[], marge = 500): Promise<PoiSurTrace[]> {
+/** Points situés à moins de `marge` mètres du tracé, dans l'ordre de marche ; `hors` : détruit ou fermé. */
+export async function fichesLeLong(ligne: Position[], marge: number): Promise<{ poi: PoiSurTrace; hors: boolean }[]> {
   const m = marge / 70_000;
   // Pas de Math.min(...points) : un long GPX dépasse le nombre d'arguments permis.
   const [ouest, sud, est, nord] = ligne.reduce(
@@ -86,11 +86,10 @@ export async function poisLeLong(ligne: Position[], marge = 500): Promise<PoiSur
     'refuges.info',
   );
   return features
-    .filter((f) => !horsService(f))
     .map((f) => {
       const poi = versPoi(f);
-      return { ...poi, ...projeter(ligne, poi.position) };
+      return { poi: { ...poi, ...projeter(ligne, poi.position) }, hors: horsService(f) };
     })
-    .filter((p) => p.ecart <= marge)
-    .sort((a, b) => a.d - b.d);
+    .filter(({ poi }) => poi.ecart <= marge)
+    .sort((a, b) => a.poi.d - b.poi.d);
 }
