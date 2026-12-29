@@ -19,6 +19,7 @@ import { denivele, formaterDistance } from '../lib/temps';
 import { cleTuile, creerPool, MAX_TUILES, OCTETS_PAR_TUILE, telecharger, tuilesCouloir, ZOOMS } from '../lib/tiles';
 import type { Reglages } from '../types';
 import Etapes from './Etapes';
+import FichePapier from './FichePapier';
 import FicheRefuge from './FicheRefuge';
 import LienGr from './LienGr';
 import Lieux from './Lieux';
@@ -392,9 +393,11 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
       {actu && <p role="status">{actu}</p>}
       <Etapes rando={rando} reglages={reglages} relief={relief} />
       <Sources rando={rando} />
+      <FichePapier rando={rando} reglages={reglages} />
       <p className="note">Temps sans les pauses. Réservez et vérifiez l’ouverture des refuges. En montagne enneigée, consultez le bulletin d’avalanche de Météo-France.</p>
       <div className="ligne">
         <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.gpx`, ecrireGpx(rando.nom, [rando.ligne]))}>Exporter en GPX</button>
+        <button type="button" className="btn" onClick={() => window.print()}>Imprimer la fiche</button>
         <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.rando.json`, ecrirePartage(rando), 'application/json')}>Partager (fichier)</button>
         <button type="button" className="btn" disabled={arret !== null} onClick={() => confirm('Retirer cette rando et ses cartes du téléphone ?') && void surSupprimer(rando.id)}>Retirer</button>
       </div>

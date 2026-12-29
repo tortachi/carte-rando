@@ -4,6 +4,7 @@ import type { Position, Randonnee, Reglages } from '../types';
 import { alerter, preparerSon } from '../lib/alertes';
 import { ajouterAuJournal, ecrireValeur, effacerSuivi, lireValeur } from '../lib/db';
 import { cumul, distance, situer } from '../lib/geo';
+import { preparerVoix } from '../lib/voix';
 import { creerDetecteur, distanceAuTrace, suivrePosition, type Releve } from '../lib/gps';
 
 const RAPPEL_MS = 60_000;
@@ -84,6 +85,7 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
   const demarrer = useCallback(() => {
     if (!rando || stop.current) return;
     preparerSon();
+    if (options.current.voix) preparerVoix();
     const detecter = creerDetecteur(options.current.seuilM);
     const distances = cumul(rando.ligne);
     setActif(true);

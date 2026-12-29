@@ -158,6 +158,8 @@ export interface Reglages {
   monteeMh: number;
   son: boolean;
   vibration: boolean;
+  /** Annonces parlées pendant la marche. */
+  voix: boolean;
   /** Durée de marche visée par jour, sans les pauses. */
   heuresParJour: number;
 }
@@ -168,5 +170,6 @@ export const REGLAGES_PAR_DEFAUT: Reglages = {
   monteeMh: 400,
   son: true,
   vibration: true,
+  voix: false,
   heuresParJour: 6,
 };

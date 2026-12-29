@@ -1,39 +1,31 @@
 // Les journées de marche, avec la nuit et la météo prévue de chacune.
 import { memo, useMemo } from 'react';
-import { ajouterJours, aujourdHui, formaterInstant, formaterJour } from '../lib/dates';
+import { formaterInstant, formaterJour } from '../lib/dates';
 import { ensoleillement } from '../lib/ensoleillement';
-import { longueur, positionA } from '../lib/geo';
+import { etapesDe } from '../lib/etapes';
+import { positionA } from '../lib/geo';
 import type { Relief } from '../lib/relief';
-import { meteoEtape } from '../lib/meteo';
-import { departLimite, formaterDistance, formaterDuree, formaterHeure, tempsRestant } from '../lib/temps';
+import { departLimite, formaterDistance, formaterDuree, formaterHeure } from '../lib/temps';
 import type { Randonnee, Reglages } from '../types';
 import LigneMeteo from './LigneMeteo';
 import Soleil from './Soleil';
 
 function Etapes({ rando, reglages, relief }: { rando: Randonnee; reglages: Reglages; relief: Relief | null }) {
-  const total = longueur(rando.ligne);
-  const nuits = rando.pois.filter((p) => rando.nuits.includes(p.id) && p.d > 100 && p.d < total - 100);
-  const bornes = [{ id: 'depart', nom: 'Départ', d: 0 }, ...nuits, { id: 'arrivee', nom: 'Arrivée', d: total }];
-  const depart = rando.depart ?? aujourdHui();
+  const etapes = useMemo(() => etapesDe(rando, reglages), [rando, reglages]);
   const heure = rando.heureDepart ?? '08:00';
   const soleils = useMemo(
-    () => bornes.slice(1).map((fin, i) => relief && ensoleillement(relief, rando.ligne, rando.profil, bornes[i]!.d, fin.d, new Date(`${ajouterJours(depart, i)}T${heure}:00`), reglages)),
-    // Les bornes ne dépendent que des nuits et des refuges.
-    [relief, rando.ligne, rando.profil, rando.pois, rando.nuits, depart, heure, reglages],
+    () => etapes.map((e) => relief && ensoleillement(relief, rando.ligne, rando.profil, e.de, e.a, new Date(`${e.date}T${heure}:00`), reglages)),
+    [relief, etapes, heure],
   );
 
   return (
     <>
       <ol className="etapes">
-        {bornes.slice(1).map((fin, i) => {
-          const de = bornes[i]!.d;
-          const t = tempsRestant(rando.profil, de, fin.d, reglages);
-          const date = ajouterJours(depart, i);
-          const limite = departLimite(positionA(rando.ligne, fin.d), date, t.heures);
-          const prevision = meteoEtape(rando.meteo, date, de, fin.d);
+        {etapes.map(({ id, nom, date, a, temps: t, prevision }, i) => {
+          const limite = departLimite(positionA(rando.ligne, a), date, t.heures);
           return (
-            <li key={fin.id}>
-              <strong>{formaterJour(date)} · {fin.id === 'arrivee' ? 'Arrivée' : `nuit : ${fin.nom}`}</strong>
+            <li key={id}>
+              <strong>{formaterJour(date)} · {id === 'arrivee' ? nom : `nuit : ${nom}`}</strong>
               <span>{formaterDistance(t.metres)} · + {t.plus} m · − {t.moins} m · environ {formaterDuree(t.heures)}</span>
               {t.heures > reglages.heuresParJour + 0.01 && <span className="trop">⚠ Plus de {reglages.heuresParJour} h de marche.</span>}
               {limite && (

@@ -1,0 +1,83 @@
+// Fiche d'une page à imprimer : l'essentiel de la rando si le téléphone tombe en panne.
+import { memo } from 'react';
+import { createPortal } from 'react-dom';
+import { formaterInstant, formaterJour } from '../lib/dates';
+import { etapesDe } from '../lib/etapes';
+import { nomRoute, pointsEau } from '../lib/lieux';
+import { aSurveiller, decrireTemps } from '../lib/meteo';
+import { coordonnees } from '../lib/secours';
+import { departLimite, formaterDistance, formaterDuree, formaterHeure } from '../lib/temps';
+import type { Randonnee, Reglages } from '../types';
+import { positionA } from '../lib/geo';
+import Profil from './Profil';
+
+const km = (d: number) => (d / 1000).toFixed(1).replace('.', ',');
+const MAX_LIGNES = 14;
+
+function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages }) {
+  const etapes = etapesDe(rando, reglages);
+  // Tous les refuges de nuit d'abord : si la liste est longue, ce ne sont pas eux qu'on perd.
+  const refuges = rando.pois
+    .filter((p) => p.type === 'refuge')
+    .sort((a, b) => Number(rando.nuits.includes(b.id)) - Number(rando.nuits.includes(a.id)))
+    .slice(0, MAX_LIGNES)
+    .sort((a, b) => a.d - b.d);
+  const eaux = pointsEau(rando.pois, rando.lieux);
+  const sorties = (rando.sorties ?? []).slice(0, MAX_LIGNES * 2);
+  return createPortal(
+    <article className="papier" aria-hidden="true">
+      <h1>{rando.nom}</h1>
+      <p>
+        Départ {coordonnees(rando.ligne[0]!)} · arrivée {coordonnees(rando.ligne.at(-1)!)} (latitude, longitude)
+        <br /><strong>Urgence : 112</strong> · SMS 114
+      </p>
+      <Profil profil={rando.profil} reperes={etapes.slice(0, -1).map((e) => e.a)} />
+      <table>
+        <thead><tr><th>Étape</th><th>Distance</th><th>Dénivelé</th><th>Marche</th><th>Partir avant</th><th>Météo prévue</th></tr></thead>
+        <tbody>
+          {etapes.map((e) => {
+            const limite = departLimite(positionA(rando.ligne, e.a), e.date, e.temps.heures);
+            const j = e.prevision?.jour;
+            return (
+              <tr key={e.id}>
+                <td><strong>{formaterJour(e.date)}</strong><br />→ {e.nom}</td>
+                <td>{formaterDistance(e.temps.metres)}</td>
+                <td>+ {e.temps.plus} m<br />− {e.temps.moins} m</td>
+                <td>{formaterDuree(e.temps.heures)}</td>
+                <td>{limite ? (limite.deNuit ? 'jour trop court' : formaterHeure(limite.limite)) : '–'}</td>
+                <td>{j ? <>{decrireTemps(j.code)} {Math.round(j.tmin ?? 0)} à {Math.round(j.tmax ?? 0)} °C{aSurveiller(j).length > 0 && ` (${aSurveiller(j).join(', ')})`}</> : '–'}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      {refuges.length > 0 && (
+        <>
+          <h2>Refuges</h2>
+          <ul className="deux">
+            {refuges.map((r) => (
+              <li key={r.id}>
+                {rando.nuits.includes(r.id) && '🌙 '}<strong>km {km(r.d)} {r.nom}</strong> {r.detail}
+                {r.fiche?.telephones.length ? <strong> ☎ {r.fiche.telephones.join(', ')}</strong> : ''}
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {eaux.length > 0 && <><h2>Eau (potabilité et débit non garantis)</h2><p>{eaux.slice(0, 30).map((e) => `km ${km(e.d)} ${e.nom}`).join(' · ')}</p></>}
+      {sorties.length > 0 && (
+        <>
+          <h2>Quitter le parcours vers une route</h2>
+          <p>{sorties.map((s) => `km ${km(s.d)} ${nomRoute(s)}${s.metres ? ` (${formaterDistance(s.metres)}, + ${s.plus} m)` : ''}`).join(' · ')}</p>
+        </>
+      )}
+      <p className="pied">
+        Temps sans les pauses, à {String(reglages.vitesseKmh).replace('.', ',')} km/h et {reglages.monteeMh} m de montée par heure ; « partir avant » compte 15 min de pause par heure.
+        {rando.meteo && ` Météo du ${formaterInstant(rando.meteo.releveLe)} (Open-Meteo).`} Sources : IGN, refuges.info, OpenStreetMap. Ne remplace pas une carte papier.
+      </p>
+    </article>,
+    document.body,
+  );
+}
+
+export default memo(FichePapier);

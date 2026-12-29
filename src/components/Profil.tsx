@@ -1,7 +1,7 @@
 // Profil altimétrique en SVG.
 import type { PointProfil } from '../types';
 
-export default function Profil({ profil, position }: { profil: PointProfil[]; position?: number | undefined }) {
+export default function Profil({ profil, position, reperes = [] }: { profil: PointProfil[]; position?: number | undefined; reperes?: number[] }) {
   const connus = profil.filter((p): p is { d: number; alt: number } => p.alt !== null);
   if (connus.length < 2) return <p className="note">Profil indisponible.</p>;
   const total = profil.at(-1)!.d || 1;
@@ -14,10 +14,11 @@ export default function Profil({ profil, position }: { profil: PointProfil[]; po
     <figure className="profil">
       <svg viewBox="0 0 1000 150" preserveAspectRatio="none" role="img" aria-label={`Profil de ${Math.round(bas)} à ${Math.round(haut)} mètres`}>
         <polygon points={`${x(connus[0]!.d)},150 ${points} ${x(connus.at(-1)!.d)},150`} />
+        {reperes.map((d) => <line key={d} className="nuit" x1={x(d)} x2={x(d)} y1="0" y2="150" />)}
         {position !== undefined && <line x1={x(position)} x2={x(position)} y1="0" y2="150" />}
       </svg>
       <figcaption>
-        Altitude de {Math.round(bas)} à {Math.round(haut)} m
+        Altitude de {Math.round(bas)} à {Math.round(haut)} m{reperes.length > 0 && ' · traits : nuits'}
       </figcaption>
     </figure>
   );

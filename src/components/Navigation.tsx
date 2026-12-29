@@ -1,6 +1,7 @@
 // En rando, sans réseau : alerte hors tracé, temps restant, position.
 import { useEffect, useMemo, useState } from 'react';
 import type { Suivi } from '../hooks/useSuivi';
+import { useAnnonces } from '../hooks/useAnnonces';
 import { adapterReglages, allureReelle, type Allure } from '../lib/allure';
 import { ajouterJours, aujourdHui, formaterInstant } from '../lib/dates';
 import { lireJournal } from '../lib/db';
@@ -13,6 +14,7 @@ import { montees, monteeSuivante } from '../lib/montee';
 import { replis } from '../lib/secours';
 import { coucherSoleil, formaterDistance, formaterDuree, formaterHeure, tempsRestant } from '../lib/temps';
 import type { PoiSurTrace, Randonnee, Reglages } from '../types';
+import { dire, taire, voixDisponible } from '../lib/voix';
 import FicheRefuge from './FicheRefuge';
 import LigneMeteo from './LigneMeteo';
 import ModePoche from './ModePoche';
@@ -39,6 +41,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, suivre
   }, []);
 
   const total = useMemo(() => longueur(rando.ligne), [rando.ligne]);
+  useAnnonces(rando, total, suivi, reglages);
   const devant = rando.pois.filter((p) => p.d > suivi.d + 50 && p.d < total - 50);
   const refuge = devant.find((p) => p.type === 'refuge');
   const soir = devant.find((p) => rando.nuits.includes(p.id));
@@ -117,6 +120,14 @@ export default function Navigation({ rando, suivi, reglages, surReglages, suivre
         </button>
         {suivi.actif && !suivre && <button type="button" className="btn" onClick={surRecentrer}>Recentrer</button>}
         <button type="button" className="btn" onClick={() => { if (!suivi.actif) suivi.demarrer(); setPoche(true); }}>Mode poche</button>
+        {voixDisponible() && (
+          <button type="button" className="btn" aria-pressed={reglages.voix} onClick={() => {
+            surReglages({ ...reglages, voix: !reglages.voix });
+            // Dit tout de suite : on entend la voix et le volume avant de ranger le téléphone.
+            if (reglages.voix) taire();
+            else dire('Annonces vocales activées.', true);
+          }}>{reglages.voix ? '🔊 Voix activée' : '🔇 Activer la voix'}</button>
+        )}
       </div>
       {poche && <ModePoche suivi={suivi} but={{ nom: prochain?.nom ?? 'Arrivée', ...enPoche }} surSortir={() => setPoche(false)} />}
 

@@ -1,6 +1,37 @@
 // Proposition des nuits selon la durée de marche visée par jour.
-import type { PointProfil, PoiSurTrace, Reglages } from '../types';
-import { tempsRestant } from './temps';
+import type { MeteoJour, PointProfil, PoiSurTrace, Randonnee, Reglages } from '../types';
+import { ajouterJours, aujourdHui } from './dates';
+import { longueur } from './geo';
+import { meteoEtape } from './meteo';
+import { tempsRestant, type Restant } from './temps';
+
+export interface Etape {
+  id: string;
+  nom: string;
+  date: string;
+  de: number;
+  a: number;
+  temps: Restant;
+  prevision: { alt: number; jour: MeteoJour } | null;
+}
+
+/** Les journées de marche, découpées aux nuits choisies. */
+export function etapesDe(rando: Randonnee, reglages: Reglages): Etape[] {
+  const total = longueur(rando.ligne);
+  const nuits = candidats(rando.pois, total).filter((p) => rando.nuits.includes(p.id));
+  const depart = rando.depart ?? aujourdHui();
+  let de = 0;
+  return [...nuits, { id: 'arrivee', nom: 'Arrivée', d: total }].map((fin, i) => {
+    const date = ajouterJours(depart, i);
+    const etape = {
+      id: fin.id, nom: fin.nom, date, de, a: fin.d,
+      temps: tempsRestant(rando.profil, de, fin.d, reglages),
+      prevision: meteoEtape(rando.meteo, date, de, fin.d),
+    };
+    de = fin.d;
+    return etape;
+  });
+}
 
 /** Coût d'un découpage, comparé terme à terme : heures en trop, nombre de jours, inégalité des journées. */
 type Cout = [number, number, number];

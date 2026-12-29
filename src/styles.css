@@ -105,3 +105,23 @@ input[type='date'], input[type='time'] { display: block; min-height: 44px; font:
 .sources dt { font-weight: 600; }
 .sources dd { margin: 0; }
 .sources small { display: block; color: var(--gris); }
+.profil line.nuit { stroke: #1d2b4a; stroke-width: 2; stroke-dasharray: 4 3; }
+.papier { display: none; }
+@media print {
+  @page { size: A4; margin: 10mm; }
+  html, body { height: auto; background: #fff; }
+  #racine { display: none; }
+  .papier { display: block; color: #000; font: 9.5pt/1.3 system-ui, sans-serif; }
+  .papier h1 { font-size: 15pt; }
+  .papier h2 { margin: 7pt 0 2pt; font-size: 11pt; break-after: avoid; }
+  .papier p { margin: 3pt 0; }
+  .papier table { width: 100%; border-collapse: collapse; }
+  .papier th, .papier td { padding: 2pt 4pt; border: 1px solid #999; text-align: left; vertical-align: top; }
+  .papier tr, .papier li { break-inside: avoid; }
+  .papier ul { margin: 0; padding: 0; list-style: none; }
+  .papier .deux { columns: 2; column-gap: 12pt; }
+  .papier .profil { margin: 6pt 0; }
+  .papier .profil svg { height: 70pt; }
+  .papier .profil polygon { fill: #ddd; stroke: #000; }
+  .papier .profil figcaption, .papier .pied { font-size: 8pt; color: #333; }
+}

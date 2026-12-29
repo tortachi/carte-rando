@@ -17,6 +17,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Savoir quand chaque étape est au soleil ou à l'ombre des montagnes, et jusqu'à quelle heure au bout de l'étape.
 - Consulter la source et la date de chaque donnée.
 - Voir, pour chaque étape, l'heure limite de départ pour arriver de jour, pauses comprises.
+- Imprimer une fiche A4 (ou l'enregistrer en PDF) : étapes, téléphones des refuges, eau, routes proches, profil.
 - Partager une rando préparée par fichier (sans les cartes, à retélécharger sur l'autre téléphone).
 - Télécharger les cartes du parcours, avec le nombre d'images et la taille estimée.
 
@@ -32,6 +33,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Allure du jour comparée aux temps prévus, hors pauses, pour corriger les réglages en un appui.
 - Trace réellement marchée, exportable en GPX avec les heures, coupée là où le suivi s'est interrompu.
 - Profil avec « vous êtes ici », fiches refuges et dernière météo enregistrée.
+- Annonces vocales, à activer : refuge, eau, montée, lieu à voir, sortie de tracé. Avec le mode poche, le téléphone reste rangé.
 - Mode poche : écran noir et appuis bloqués, GPS actif ; maintenir puis relâcher pour sortir.
 
 ## Prérequis
@@ -89,6 +91,8 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Repli** : l'abri le plus proche est cherché le long du tracé seulement.
 - **Échappatoires** : sentiers et routes de la BD TOPO à moins de 2,5 km environ du tracé, 2 h 30 de marche au plus. État du terrain, neige,
   fermetures et difficulté inconnus.
+- **Voix** : celle du téléphone ; sans réseau, il faut une voix française installée. Le volume et le mode silencieux s'appliquent.
+- **Fiche à imprimer** : sur une très longue rando, les listes sont raccourcies ou passent sur une deuxième page.
 - **Soleil** : ombre du relief seulement, à 35 m près ; ni nuages, ni forêt, ni bâtiments.
 - **Lieux IGN** : France seulement ; beaucoup de fiches datent de 2018-2019. La photo aérienne en 3D demande du réseau.
 - **Secours** : appels et SMS demandent du réseau mobile. Sans GPS actif, la position est estimée d'après l'avancement.
@@ -113,7 +117,7 @@ src/
   App.tsx, main.tsx, styles.css, types.ts
   sw.js               service worker (liste des fichiers injectée à la construction)
   components/         Map, Preparation, Navigation, Profil, Etapes, FicheRefuge, LigneMeteo, LienGr, ModePoche, Secours, Barriere,
-                      Lieux, Soleil, Sources, Vue3D (MapLibre, chargée à la demande)
+                      Lieux, Soleil, Sources, FichePapier, Vue3D (MapLibre, chargée à la demande)
   hooks/useSuivi.ts   GPS, alerte, avancement, écran allumé
   lib/
     db.ts             IndexedDB (idb) et tuiles de leaflet.offline
@@ -125,6 +129,7 @@ src/
     allure.ts         allure réelle
     partage.ts        rando partagée par fichier
     relief.ts, ensoleillement.ts   relief IGN gardé sur le téléphone, soleil et ombre
+    annonces.ts, voix.ts  annonces vocales
     montee.ts, lieux.ts   montées, présentation des lieux, eau et échappatoires
     etat.ts, http.ts, demander.ts
     etapes.ts         nuits proposées selon les heures de marche
