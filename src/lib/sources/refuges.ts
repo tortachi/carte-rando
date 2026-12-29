@@ -15,6 +15,9 @@ interface Fiche {
   };
 }
 
+/** Détruit ou fermé : à ne jamais proposer pour la nuit ni pour l'eau. */
+export const horsService = (f: Fiche): boolean => /^(détruit|fermé)/i.test(f.properties.etat?.valeur ?? '');
+
 export function versPoi(f: Fiche): Poi {
   const p = f.properties;
   const valeur = p.type?.valeur ?? 'abri';
@@ -45,6 +48,7 @@ export async function poisLeLong(ligne: Position[], marge = 500): Promise<PoiSur
   if (!reponse.ok) throw new Error(`refuges.info : ${reponse.status}`);
   const { features } = (await reponse.json()) as { features: Fiche[] };
   return features
+    .filter((f) => !horsService(f))
     .map((f) => {
       const poi = versPoi(f);
       return { ...poi, ...projeter(ligne, poi.position) };
