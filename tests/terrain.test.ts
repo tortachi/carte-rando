@@ -107,7 +107,7 @@ describe('lieux de l’IGN', () => {
     expect(l.ecart).toBeCloseTo(334, -1);
   });
   it('réunit l’eau des deux sources sans doublon', () => {
-    const poi = { id: '1', nom: 'Source A', type: 'eau', d: 1000, fiche: { equipements: [], telephones: [], majLe: '2024-08-10' } } as PoiSurTrace;
+    const poi = { id: '1', nom: 'Source A', type: 'eau', detail: '', position: [6.9, 45.4], ecart: 0, d: 1000, fiche: { equipements: [], telephones: [], majLe: '2024-08-10' } } satisfies PoiSurTrace;
     const eau = (id: string, d: number) => ({ id, nom: id, categorie: 'eau', d }) as Lieu;
     expect(pointsEau([poi], [eau('double', 1030), eau('autre', 500)]).map((p) => p.nom)).toEqual(['autre', 'Source A']);
     expect(pointsEau([poi])[0]!.source).toMatch(/^refuges\.info, fiche modifiée le .*2024$/);
