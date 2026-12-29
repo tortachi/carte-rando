@@ -145,12 +145,30 @@ export interface Randonnee {
   lieux?: Lieu[];
   sorties?: Sortie[];
   releves?: Releves;
+  /** Calculées sur le téléphone, d'après son relief. */
+  pentes?: Pentes;
   origine?: { source: Trace['source']; majLe?: string };
   /** Heure de départ de chaque étape (HH:MM). */
   heureDepart?: string;
   /** Affaires déjà dans le sac, et celles ajoutées à la main. */
   sac?: string[];
   sacPerso?: string[];
+}
+
+export interface Pente {
+  /** Sur une pente raide, ou au pied. */
+  type: 'sur' | 'dessous';
+  de: number;
+  a: number;
+  /** Inclinaison la plus forte, et azimut vers lequel elle descend, en degrés. */
+  degres: number;
+  versant: number;
+}
+
+export interface Pentes {
+  passages: Pente[];
+  /** Part du parcours dont le relief est connu, de 0 à 1. */
+  couverture: number;
 }
 
 export interface Reglages {

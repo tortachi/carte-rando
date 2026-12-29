@@ -6,7 +6,6 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 
 - Journée de repli : que devient la suite si l'on dort un refuge plus tôt ou plus tard.
 - Zones réglementées (parc national, réserves) : prévenir avant d'entrer, bivouac et chiens.
-- Pentes raides : passages à plus de 30° sur ou au-dessus du tracé, d'après le relief gardé.
 - Aller-retour : compter un refuge à chacun de ses passages.
 - Photos et commentaires récents des refuges.
 
@@ -33,3 +32,4 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 - Annonces vocales en marche, fiche A4 à imprimer.
 - Sac à cocher, carnet de photos, nuits en refuge gardé de préférence.
 - Sauvegarde complète dans un fichier, et restauration sans écrasement.
+- Pentes raides sur le parcours ou au-dessus, calque des pentes de l'IGN.

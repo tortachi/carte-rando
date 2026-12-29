@@ -5,7 +5,7 @@ import { longueur } from './geo';
 const FORMAT = 'carte-rando';
 
 /** La rando sans rien qui dise que ses cartes ou son relief sont là : l'autre téléphone les téléchargera. */
-export const sansCartes = ({ cartes: _cartes, releves, ...rando }: Randonnee): Randonnee => {
+export const sansCartes = ({ cartes: _cartes, pentes: _pentes, releves, ...rando }: Randonnee): Randonnee => {
   const { cartes: _c, relief: _r, ...dates } = releves ?? {};
   return { ...rando, ...(releves ? { releves: dates } : {}) };
 };

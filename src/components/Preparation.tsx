@@ -11,6 +11,7 @@ import { extraire, longueur } from '../lib/geo';
 import { ecrireGpx, lireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
 import { numeroGr } from '../lib/gr';
 import { ecrirePartage, lirePartage } from '../lib/partage';
+import { chercherPentes } from '../lib/pentes';
 import type { Relief } from '../lib/relief';
 import { chercherIgn, traceIgn, type Resultat } from '../lib/sources/ign';
 import { poisLeLong } from '../lib/sources/refuges';
@@ -23,6 +24,7 @@ import FichePapier from './FichePapier';
 import FicheRefuge from './FicheRefuge';
 import LienGr from './LienGr';
 import Lieux from './Lieux';
+import PentesRaides from './PentesRaides';
 import Profil from './Profil';
 import Sac from './Sac';
 import Sauvegarde from './Sauvegarde';
@@ -256,6 +258,23 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
     };
   }, [rando.id, rando.releves?.relief]);
 
+  // Pentes : calculées une fois le relief complet, sans réseau.
+  const actuelle = useRef(rando);
+  actuelle.current = rando;
+  useEffect(() => {
+    if (!relief || !rando.releves?.relief || rando.pentes) return;
+    let abandonne = false;
+    void chercherPentes(relief, rando.ligne).then(async (pentes) => {
+      if (abandonne) return;
+      surRando({ ...actuelle.current, pentes });
+      await modifierRandonnee(rando.id, () => ({ pentes }));
+      await surChangement();
+    }).catch(() => {});
+    return () => {
+      abandonne = true;
+    };
+  }, [relief, rando.id, rando.releves?.relief, rando.pentes]);
+
   function modifier(changement: Partial<Randonnee>) {
     surRando({ ...rando, ...changement }); // tout de suite : une case contrôlée par React reviendrait sinon en arrière
     void modifierRandonnee(rando.id, () => changement).then(surChangement).catch(() => setActu('Enregistrement impossible : le téléphone manque peut-être de place.'));
@@ -421,6 +440,7 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
       </div>
       {actu && <p role="status">{actu}</p>}
       <Etapes rando={rando} reglages={reglages} relief={relief} />
+      {rando.pentes && <PentesRaides pentes={rando.pentes} />}
       <Sac rando={rando} reglages={reglages} surModifier={modifier} />
       <Sources rando={rando} />
       <FichePapier rando={rando} reglages={reglages} />

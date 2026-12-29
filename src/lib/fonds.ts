@@ -39,3 +39,9 @@ export const FOND_MARCHE: Fond = {
   zoomMin: ZOOMS[0]!,
   zoomMax: Math.min(FOND_HORS_LIGNE.zoomMax, ZOOMS.at(-1)!),
 };
+
+/** Carte officielle des pentes, à voir par-dessus le fond quand il y a du réseau. */
+export const CALQUE_PENTES = {
+  url: 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.SLOPES.MOUNTAIN&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM_0_16&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',
+  zoomMax: 16,
+};

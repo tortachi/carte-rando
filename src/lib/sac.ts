@@ -3,6 +3,7 @@ import type { Randonnee, Reglages } from '../types';
 import { estGarde, etapesDe } from './etapes';
 import { pointsEau } from './lieux';
 import { aSurveiller } from './meteo';
+import { longueurPentes } from './pentes';
 import { formaterDistance } from './temps';
 
 export interface Affaire {
@@ -40,6 +41,7 @@ export function preparerSac(rando: Randonnee, reglages: Reglages): { rayons: Ray
   const froid = risques.has('gel') || neige || (!meteoConnue && (froidSaison || haut > 2200));
   const pluie = jours.some((j) => (j.pluie ?? 0) >= 2 || (j.proba ?? 0) >= 50);
   const chaud = jours.some((j) => (j.tmax ?? 0) >= 22) || (!meteoConnue && mois >= 6 && mois <= 9);
+  const raide = rando.pentes ? longueurPentes(rando.pentes, 'sur') + longueurPentes(rando.pentes, 'dessous') : 0;
   const sec = plusLongSansEau(rando, total);
 
   const liste = (...x: (Affaire | false)[]) => x.filter((a): a is Affaire => a !== false);
@@ -53,7 +55,7 @@ export function preparerSac(rando: Randonnee, reglages: Reglages): { rayons: Ray
         a('secours', 'Trousse de secours et pansements'),
         a('survie', 'Couverture de survie et sifflet'),
         a('lampe', 'Lampe frontale'),
-        neige && a('avalanche', 'Détecteur (DVA), pelle et sonde, si le terrain est enneigé', risques.has('neige') ? 'neige annoncée' : `neige possible à ${Math.round(haut)} m en cette saison`),
+        neige && a('avalanche', 'Détecteur (DVA), pelle et sonde, si le terrain est enneigé', `${risques.has('neige') ? 'neige annoncée' : `neige possible à ${Math.round(haut)} m en cette saison`}${raide > 0 ? `, ${formaterDistance(raide)} sur ou sous des pentes raides` : ''}`),
         neige && a('crampons', 'Raquettes ou crampons, bâtons'),
       ),
     },

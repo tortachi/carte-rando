@@ -102,6 +102,7 @@ export default function App() {
             pois={rando?.pois ?? AUCUN_POI}
             lieux={rando?.lieux ?? AUCUN_LIEU}
             sorties={rando?.sorties ?? AUCUNE_SORTIE}
+            pentes={rando?.pentes}
             photos={carnet.photos}
             releve={suivi.releve}
             suivre={suivre}
