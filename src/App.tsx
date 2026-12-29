@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import Carte from './components/Map';
 import Navigation from './components/Navigation';
 import Preparation from './components/Preparation';
+import { useMiseAJour } from './hooks/useMiseAJour';
 import { useSuivi } from './hooks/useSuivi';
 import * as db from './lib/db';
 import { FOND_EN_LIGNE, FOND_HORS_LIGNE } from './lib/fonds';
@@ -19,6 +20,7 @@ export default function App() {
   const [reglages, setReglages] = useState<Reglages>(REGLAGES_PAR_DEFAUT);
   const [suivre, setSuivre] = useState(true);
   const suivi = useSuivi(rando, reglages);
+  const miseAJour = useMiseAJour();
 
   const recharger = useCallback(async () => setRandos(await db.listerRandonnees()), []);
 
@@ -60,6 +62,12 @@ export default function App() {
           <button type="button" aria-pressed={mode === 'marche'} disabled={!rando} onClick={() => choisirMode('marche')}>En rando</button>
         </nav>
       </header>
+      {miseAJour && (
+        <p className="maj" role="status">
+          Nouvelle version prête.
+          <button type="button" className="btn" onClick={() => location.reload()}>Recharger</button>
+        </p>
+      )}
       <main>
         <div className="zone">
           <Carte

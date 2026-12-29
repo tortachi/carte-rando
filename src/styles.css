@@ -34,6 +34,8 @@ input[type='number'] { display: block; width: 130px; }
 label.btn:focus-within { outline: 2px solid var(--encre); outline-offset: 2px; }
 .coche { display: flex; gap: 10px; align-items: center; min-height: 44px; }
 .coche input { width: 22px; height: 22px; flex: none; }
+.maj { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin: 0; padding: 6px 14px; background: var(--alerte); }
+.version { font-size: 13px; }
 .alerte { background: var(--alerte); padding: 8px 10px; border-radius: 6px; }
 .note { color: var(--gris); }
 progress { width: 100%; }

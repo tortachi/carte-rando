@@ -1,4 +1,5 @@
 /// <reference types="vitest/config" />
+import { execSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -47,12 +48,23 @@ function securite(origineTuiles: string): Plugin {
   };
 }
 
+/** « 2026-12-29 · a1b2c3d » : date et commit, pour savoir quelle version tourne sur le téléphone. */
+function versionAppli(): string {
+  if (process.env.VERSION_APPLI) return process.env.VERSION_APPLI;
+  try {
+    return execSync('git log -1 --format="%cs · %h"', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+  } catch {
+    return 'locale';
+  }
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd());
   const perso = env.VITE_TUILES_URL ? new URL(env.VITE_TUILES_URL.replace('{s}', 'a').replace('{r}', '')) : null;
   return {
     // Chemins relatifs : fonctionne à la racine comme sous https://compte.github.io/depot/.
     base: './',
+    define: { __VERSION_APPLI__: JSON.stringify(versionAppli()) },
     plugins: [react(), securite(perso?.origin ?? ''), serviceWorker(perso?.hostname ?? 'data.geopf.fr')],
     test: { environment: 'jsdom', include: ['tests/**/*.test.{ts,tsx}'] },
   };

@@ -107,6 +107,7 @@ export default function Preparation(p: Props) {
               </li>
             ))}
           </ul>
+          <p className="note version">Version {__VERSION_APPLI__}</p>
         </>
       )}
     </div>

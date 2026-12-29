@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 
+declare const __VERSION_APPLI__: string;
+
 interface ImportMetaEnv {
   readonly VITE_TUILES_URL?: string;
   readonly VITE_TUILES_ATTRIBUTION?: string;
