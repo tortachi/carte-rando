@@ -1,6 +1,11 @@
 // Recherche d'un itinéraire dans les deux bases à la fois, avec les façons courantes d'écrire « GR 107 ».
+import type { DureeCherchee } from '../types';
 import { chercherIgn, type Resultat } from './sources/ign';
 import { chercherWaymarked } from './sources/waymarked';
+
+/** Itinéraires de la durée voulue ; ceux dont on ne sait rien restent montrés. */
+export const deDuree = (liste: Resultat[], duree: DureeCherchee): Resultat[] =>
+  duree === 'toutes' ? liste : liste.filter((r) => (r.duree ?? duree) === duree);
 
 /** « gr107 », « GR®-107 », « gr n° 107 » → « GR 107 ». */
 export const normaliser = (texte: string): string =>

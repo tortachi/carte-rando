@@ -1,7 +1,8 @@
 // Changement de plan en route : on dort ailleurs que prévu ce soir, que devient la suite ?
 import type { PoiSurTrace, Randonnee, Reglages } from '../types';
 import { ajouterJours } from './dates';
-import { candidats, estGarde, etapesDe, nuitsPrevues, proposerNuits, type Etape } from './etapes';
+import { preferenceTente } from './bivouac';
+import { candidats, estBivouac, estGarde, etapesDe, nuitsPrevues, proposerNuits, type Etape } from './etapes';
 import { longueur } from './geo';
 import { tempsRestant } from './temps';
 
@@ -29,8 +30,9 @@ export function nuitsPossibles(rando: Randonnee, reglages: Reglages, d: number):
   const ici = refugeIci(rando, d);
   const marche = [...candidats(rando.pois, total).filter((p) => p.d > d - DERRIERE_M), { id: ARRIVEE, nom: 'Arrivée : finir aujourd’hui', d: total }]
     .map((p) => ({ id: p.id, nom: p.nom, heures: tempsRestant(rando.profil, Math.min(d, p.d), p.d, reglages).heures }))
-    .filter((c) => c.heures <= HEURES_MAX);
-  return ici ? [...marche, { id: REPOS + ici.id, nom: `Jour de repos à ${ici.nom}`, heures: 0 }] : marche;
+    // Un bivouac tous les kilomètres : ceux d'une journée normale suffisent.
+    .filter((c) => c.heures <= (estBivouac(c) ? reglages.heuresParJour + 2 : HEURES_MAX));
+  return ici && !estBivouac(ici) ? [...marche, { id: REPOS + ici.id, nom: `Jour de repos à ${ici.nom}`, heures: 0 }] : marche;
 }
 
 export interface Reservation {
@@ -105,7 +107,7 @@ export function changerPlan(rando: Randonnee, reglages: Reglages, d: number, soi
   const reste = proposerNuits(
     rando.profil.filter((p) => p.d >= ici).map((p) => ({ ...p, d: p.d - ici })),
     refuges.filter((p) => p.d > ici).map((p) => ({ ...p, d: p.d - ici })),
-    total - ici, reglages,
+    total - ici, reglages, reglages.tente ? preferenceTente(rando, reglages) : undefined,
   ).nuits;
   const plans = [
     construire('Reprendre le plan prévu', suite.filter(({ i }) => i >= surPlace).map(({ p }) => p.id)),

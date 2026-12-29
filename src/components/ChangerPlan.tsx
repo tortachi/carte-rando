@@ -1,10 +1,15 @@
 // En route : choisir où dormir ce soir, comparer les suites possibles et adopter l'une d'elles.
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { creerBivouac, emplacements, garderBivouacs } from '../lib/bivouac';
+import { lireRelief } from '../lib/db';
 import { aujourdHui, formaterJour } from '../lib/dates';
-import { positionA } from '../lib/geo';
+import { estBivouac } from '../lib/etapes';
+import { longueur, positionA } from '../lib/geo';
 import { ARRIVEE, changerPlan, nuitsPossibles, type Plan, type Reservation } from '../lib/plan';
 import { coucherSoleil, departLimite, formaterDistance, formaterDuree, formaterHeure } from '../lib/temps';
+import type { Relief } from '../lib/relief';
 import type { Randonnee, Reglages } from '../types';
+import { AvisBivouac } from './Bivouac';
 import LigneMeteo from './LigneMeteo';
 
 interface Props {
@@ -32,7 +37,7 @@ function Appel({ r }: { r: Reservation }) {
   );
 }
 
-export default function ChangerPlan({ rando, reglages, d, surModifier }: Props) {
+export default function ChangerPlan({ rando: preparee, reglages, d, surModifier }: Props) {
   const [ouvert, setOuvert] = useState(false);
   const [soir, setSoir] = useState('');
   /** Plan d'avant, pour revenir en arrière, et appels à passer après le changement. */
@@ -40,12 +45,27 @@ export default function ChangerPlan({ rando, reglages, d, surModifier }: Props) 
   const jour = aujourdHui();
   // Le GPS bouge chaque seconde : un calcul tous les 100 m suffit.
   const ici = Math.round(d / 100) * 100;
+  const [relief, setRelief] = useState<Relief | null>(null);
+  useEffect(() => {
+    if (ouvert && reglages.tente) void lireRelief(preparee.ligne).then(setRelief).catch(() => {});
+  }, [ouvert, reglages.tente, preparee.id]);
+  // Sous la tente, on peut aussi s'arrêter hors des refuges, y compris ici même.
+  const libres = useMemo(() => (ouvert && reglages.tente ? emplacements(preparee, reglages, relief) : []), [ouvert, preparee, reglages, relief]);
+  const rando = useMemo(() => {
+    if (!ouvert || !reglages.tente) return preparee;
+    const total = longueur(preparee.ligne);
+    const surPlace = ici > 100 && ici < total - 100 ? [creerBivouac(preparee, ici)] : [];
+    const deja = new Set(preparee.pois.map((p) => p.id));
+    const pois = [...preparee.pois, ...[...libres, ...surPlace].filter((p, i, l) => !deja.has(p.id) && l.findIndex((q) => q.id === p.id) === i)];
+    return { ...preparee, pois: pois.sort((a, b) => a.d - b.d) };
+  }, [ouvert, preparee, reglages.tente, libres, ici]);
   const choix = useMemo(() => (ouvert ? nuitsPossibles(rando, reglages, ici) : []), [ouvert, rando, reglages, ici]);
   const plans = useMemo(() => (ouvert && choix.some((c) => c.id === soir) ? changerPlan(rando, reglages, ici, soir, jour) : []), [ouvert, choix, rando, reglages, ici, soir, jour]);
 
+  const tentes = rando.pois.some(estBivouac);
   const adopter = (p: Plan) => {
-    setFait({ avant: { nuits: rando.nuits, depart: rando.depart }, reservations: p.reservations });
-    surModifier({ nuits: p.nuits, depart: p.depart });
+    setFait({ avant: { nuits: preparee.nuits, depart: preparee.depart, ...(tentes ? { pois: preparee.pois } : {}) }, reservations: p.reservations });
+    surModifier({ nuits: p.nuits, depart: p.depart, ...(tentes ? { pois: garderBivouacs(preparee.pois, rando.pois, p.nuits) } : {}) });
     setSoir('');
   };
   const coucher = coucherSoleil(rando.ligne[0]!);
@@ -92,6 +112,7 @@ export default function ChangerPlan({ rando, reglages, d, surModifier }: Props) 
                   {n === 0 && coucher && arrivee > coucher && e.temps.heures > 0.05 && <span className="trop">⚠ Arrivée après le coucher du soleil ({formaterHeure(coucher)}).</span>}
                   {e.temps.heures > reglages.heuresParJour + 0.01 && <span className="trop">⚠ Plus de {reglages.heuresParJour} h de marche.</span>}
                   {limite && <span className={limite.deNuit ? 'trop' : 'note'}>{limite.deNuit ? '⚠ Le jour est trop court pour cette étape.' : `Partir avant ${formaterHeure(limite.limite)}, pauses comprises.`}</span>}
+                  {estBivouac(e) && <AvisBivouac rando={rando} d={e.a} reglages={reglages} />}
                   {e.prevision && <LigneMeteo prevision={e.prevision} />}
                 </li>
               );

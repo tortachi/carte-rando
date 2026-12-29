@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import { tileLayerOffline } from 'leaflet.offline';
 import 'leaflet/dist/leaflet.css';
-import { FONDS_EN_LIGNE, SENTIERS, type CalqueId, type ChoixCalques } from '../lib/calques';
+import { FONDS_EN_LIGNE, SENTIERS, SIGNES_TRANSPORT, type CalqueId, type ChoixCalques } from '../lib/calques';
 import { dessinerPour } from '../lib/demander';
 import { relaisEspagnol } from '../lib/espagne';
 import type { PhotoAffichee } from '../hooks/useCarnet';
@@ -16,7 +16,7 @@ import { decrirePente } from '../lib/pentes';
 import { direHoraires, SIGNES } from '../lib/ravitaillement';
 import { direRegles, reglesDe, titreZone } from '../lib/reglementation';
 import { formaterDistance } from '../lib/temps';
-import type { CategorieLieu, Commerce, Lieu, Pentes, PoiSurTrace, Position, Sortie, Zone } from '../types';
+import type { CategorieLieu, Commerce, Lieu, Pentes, PoiSurTrace, Position, Sortie, Transport, Zone } from '../types';
 
 interface Props {
   /** Plan de l'appli, le seul gardé hors ligne. */
@@ -28,6 +28,7 @@ interface Props {
   pois: PoiSurTrace[];
   lieux: Lieu[];
   commerces?: Commerce[] | undefined;
+  transports?: Transport[] | undefined;
   sorties: Sortie[];
   pentes: Pentes | undefined;
   zones: Zone[] | undefined;
@@ -60,12 +61,12 @@ function bulle(p: { nom: string; detail: string; note?: string; lien?: string; t
   return boite;
 }
 
-export default function Carte({ fond, choix, surFondEnPanne, morceaux, pois, lieux, commerces, sorties, pentes, zones, photos, releve, suivre, surDeplacement, surAppui }: Props) {
+export default function Carte({ fond, choix, surFondEnPanne, morceaux, pois, lieux, commerces, transports, sorties, pentes, zones, photos, releve, suivre, surDeplacement, surAppui }: Props) {
   const conteneur = useRef<HTMLDivElement>(null);
   const carte = useRef<L.Map | null>(null);
   const calques = useRef({ trace: L.layerGroup(), pois: L.layerGroup(), position: L.layerGroup(), photos: L.layerGroup() });
-  const categories = useRef<Record<CategorieLieu | 'commerces' | 'sorties' | 'pentes' | 'zones', L.LayerGroup>>({
-    vue: L.layerGroup(), nature: L.layerGroup(), patrimoine: L.layerGroup(), passage: L.layerGroup(), eau: L.layerGroup(), commerces: L.layerGroup(), sorties: L.layerGroup(), pentes: L.layerGroup(), zones: L.layerGroup(),
+  const categories = useRef<Record<CategorieLieu | 'commerces' | 'transports' | 'sorties' | 'pentes' | 'zones', L.LayerGroup>>({
+    vue: L.layerGroup(), nature: L.layerGroup(), patrimoine: L.layerGroup(), passage: L.layerGroup(), eau: L.layerGroup(), commerces: L.layerGroup(), transports: L.layerGroup(), sorties: L.layerGroup(), pentes: L.layerGroup(), zones: L.layerGroup(),
   });
   const enLigne = useRef({
     pentesIgn: L.tileLayer(CALQUE_PENTES.url, { opacity: 0.55, maxZoom: 19, maxNativeZoom: CALQUE_PENTES.zoomMax, zIndex: 5, attribution: 'Pentes © IGN' }),
@@ -185,6 +186,11 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, pois, lie
         .bindPopup(bulle({ nom: c.nom, detail: `${c.nature} · à ${Math.round(c.ecart / 10) * 10} m du parcours`, note: `${c.horaires ? direHoraires(c.horaires) : 'Horaires inconnus'}${c.tel ? ` · ${c.tel}` : ''} · OpenStreetMap` }))
         .addTo(groupes.commerces);
     }
+    for (const t of transports ?? []) {
+      L.marker(latlng(t.position), { icon: L.divIcon({ className: 'repere', html: SIGNES_TRANSPORT[t.type], iconSize: [28, 28] }), title: t.nom, alt: t.nom })
+        .bindPopup(bulle({ nom: t.nom, detail: `${{ train: 'gare', car: 'car', bateau: 'embarcadère' }[t.type]} · à ${formaterDistance(t.ecart)} du parcours`, note: `Horaires à vérifier · ${t.id.startsWith('osm-') ? 'OpenStreetMap' : 'IGN'}` }))
+        .addTo(groupes.transports);
+    }
     for (const s of sorties) {
       const texte = bulle({ nom: `Échappatoire vers ${nomRoute(s)}`, detail: s.metres ? `${formaterDistance(s.metres)} · + ${s.plus} m · − ${s.moins} m` : 'Le parcours touche la route ici.', note: 'Calculée sur les sentiers IGN : vérifiez sur la carte.' });
       if (s.trace.length > 1) L.polyline(s.trace.map(latlng), { color: '#6b21a8', weight: 4, dashArray: '6 8' }).bindPopup(texte).addTo(groupes.sorties);
@@ -202,7 +208,7 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, pois, lie
           .addTo(groupes.zones);
       }
     }
-  }, [lieux, commerces, sorties, pentes, zones, morceaux]);
+  }, [lieux, commerces, transports, sorties, pentes, zones, morceaux]);
 
   useEffect(() => {
     const groupe = calques.current.photos.clearLayers();

@@ -2,7 +2,8 @@
 import { memo } from 'react';
 import { createPortal } from 'react-dom';
 import { formaterInstant, formaterJour } from '../lib/dates';
-import { etapesDe } from '../lib/etapes';
+import { avisBivouac, TITRES_AVIS } from '../lib/bivouac';
+import { estBivouac, etapesDe } from '../lib/etapes';
 import { nomRoute, pointsEau } from '../lib/lieux';
 import { aSurveiller, decrireTemps } from '../lib/meteo';
 import { coordonnees } from '../lib/secours';
@@ -26,6 +27,7 @@ function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages
     .sort((a, b) => a.d - b.d);
   const eaux = pointsEau(rando.pois, rando.lieux);
   const magasins = encoreLa(rando.commerces, rando.signalements).filter((c) => c.type !== 'repas');
+  const gares = [...(rando.gares ?? []), ...(rando.arrets ?? []).filter((a) => a.type !== 'car')].slice(0, MAX_LIGNES);
   const sorties = (rando.sorties ?? []).slice(0, MAX_LIGNES * 2);
   return createPortal(
     <article className="papier" aria-hidden="true">
@@ -60,7 +62,7 @@ function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages
           <ul className="deux">
             {refuges.map((r) => (
               <li key={r.id}>
-                {rando.nuits.includes(r.id) && '🌙 '}<strong>km {km(r.d)} {r.nom}</strong> {r.detail}
+                {rando.nuits.includes(r.id) && '🌙 '}<strong>km {km(r.d)} {r.nom}</strong> {r.detail}{estBivouac(r) && ` · ${TITRES_AVIS[avisBivouac(rando, r.d, reglages).etat]}`}
                 {r.fiche?.telephones.length ? <strong> ☎ {r.fiche.telephones.join(', ')}</strong> : ''}
               </li>
             ))}
@@ -68,6 +70,7 @@ function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages
         </>
       )}
       {eaux.length > 0 && <><h2>Eau (potabilité et débit non garantis)</h2><p>{eaux.slice(0, 30).map((e) => `km ${km(e.d)} ${e.nom}`).join(' · ')}</p></>}
+      {gares.length > 0 && <><h2>Gares et cars (horaires à vérifier)</h2><p>{gares.map((g) => `km ${km(g.d)} ${g.nom}${g.depart ? ' (départ)' : g.arrivee ? ' (arrivée)' : ` à ${formaterDistance(g.ecart)}`}`).join(' · ')}</p></>}
       {magasins.length > 0 && <><h2>Magasins (horaires à vérifier)</h2><p>{magasins.slice(0, 20).map((c) => `km ${km(c.d)} ${c.nom}${c.nom.toLowerCase() === c.nature ? '' : ` (${c.nature})`}${c.tel ? ` ☎ ${c.tel}` : ''}`).join(' · ')}</p></>}
       {sorties.length > 0 && (
         <>

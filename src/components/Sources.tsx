@@ -18,9 +18,10 @@ export default function Sources({ rando }: { rando: Randonnee }) {
     ...(rando.cartes ? [['Cartes', monde ? ATTRIBUTION_MONDE : 'IGN, Plan IGN', jour(releves.cartes)] as [string, string, string]] : []),
     ...(rando.pois.length ? [['Refuges et gîtes', `refuges.info (CC BY-SA)${releves.logements && !monde ? ', IGN BD TOPO' : ''}${osm ? ', OpenStreetMap (ODbL)' : ''}`, `${jour(releves.refuges)} ; date de chaque fiche dans la fiche`] as [string, string, string]] : []),
     ...(rando.commerces ? [['Ravitaillement', 'OpenStreetMap (ODbL), par Overpass', `${jour(releves.commerces)} ; date de chaque fiche dans la liste`] as [string, string, string]] : []),
+    ...(rando.gares || rando.arrets ? [['Gares et cars', [monde ? '' : 'IGN BD TOPO', rando.arrets ? 'OpenStreetMap (ODbL)' : ''].filter(Boolean).join(', '), jour(releves.gares)] as [string, string, string]] : []),
     ...(rando.lieux ? [['Lieux et eau', `${monde ? '' : 'IGN BD TOPO'}${osm ? `${monde ? '' : ', '}OpenStreetMap (ODbL)` : ''}` || 'aucune', `${jour(releves.lieux)} ; date de chaque lieu dans la liste`] as [string, string, string]] : []),
     ...(rando.sorties ? [['Échappatoires', 'calcul de l’appli sur les sentiers et routes IGN BD TOPO', jour(releves.sorties)] as [string, string, string]] : []),
-    ...(rando.zones ? [['Zones réglementées', 'Patrinat (OFB, MNHN), par l’IGN ; règles : sites des parcs nationaux', jour(releves.zones)] as [string, string, string]] : []),
+    ...(rando.zones ? [['Zones réglementées', 'Patrinat (OFB, MNHN), par l’IGN ; règles : parcs et arrêtés, lien sous chacune', jour(releves.zones)] as [string, string, string]] : []),
     ...(releves.relief ? [['Relief 3D et soleil', `${monde ? 'Terrain Tiles (Mapzen), EU-DEM, SRTM' : 'IGN RGE ALTI'} ; ombres calculées par l’appli`, jour(releves.relief)] as [string, string, string]] : []),
     ...(rando.meteo ? [['Météo', 'Open-Meteo (CC BY 4.0)', jour(rando.meteo.releveLe)] as [string, string, string]] : []),
   ];

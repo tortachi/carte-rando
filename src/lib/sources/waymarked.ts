@@ -25,6 +25,8 @@ export async function chercherWaymarked(texte: string): Promise<Resultat[]> {
     source: 'waymarked',
     detail: [r.itinerary && r.itinerary.length > 1 ? `${r.itinerary[0]} → ${r.itinerary.at(-1)}` : '', 'OpenStreetMap'].filter(Boolean).join(' · '),
     ...(r.ref ? { ref: r.ref } : {}),
+    // Balisage national ou régional (GR, GRP) : des itinéraires de plusieurs jours ; local : le plus souvent une journée.
+    duree: /^(INT|NAT|REG)$/.test(r.group ?? '') ? 'longue' : 'courte',
     grand: r.group === 'NAT' || r.group === 'INT',
     // Le dessin du balisage diffère : « empty_white-upper_red-lower » pour les GR français. Comparé à la position réelle sur 22 numéros.
     // Outre-mer (GR R1, GR G1…), le balisage est décrit de la même façon qu'en Espagne.

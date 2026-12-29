@@ -103,6 +103,22 @@ export interface Commerce {
   verifieLe?: number;
 }
 
+/** Gare, arrêt de car ou embarcadère. */
+export interface Transport {
+  id: string;
+  nom: string;
+  type: 'train' | 'car' | 'bateau';
+  position: Position;
+  d: number;
+  ecart: number;
+  /** Parmi les plus proches d'un bout du parcours : à vol d'oiseau, et à pied si c'est possible, en mètres. */
+  depart?: { vol: number; pied?: number };
+  arrivee?: { vol: number; pied?: number };
+  /** Desservi en saison seulement. */
+  saisonnier?: boolean;
+  majLe?: string;
+}
+
 export type Motif = 'ferme' | 'horaires' | 'absent' | 'autre';
 
 /** Erreur constatée sur place, à partager avec OpenStreetMap. */
@@ -141,6 +157,7 @@ export interface Releves {
   relief?: number;
   cartes?: number | undefined;
   zones?: number;
+  gares?: number;
 }
 
 export interface Trace {
@@ -189,6 +206,9 @@ export interface Randonnee {
   zones?: Zone[];
   commerces?: Commerce[];
   signalements?: Signalement[];
+  /** Gares et embarcadères de l'IGN ; arrêts d'OpenStreetMap, lus avec les commerces. */
+  gares?: Transport[];
+  arrets?: Transport[];
   origine?: { source: Trace['source']; majLe?: string };
   /** Heure de départ de chaque étape (HH:MM). */
   heureDepart?: string;
@@ -224,6 +244,9 @@ export interface Pentes {
   couverture: number;
 }
 
+/** Plusieurs jours, une journée, ou tout. */
+export type DureeCherchee = 'longue' | 'courte' | 'toutes';
+
 export interface Reglages {
   /** Écart au tracé à partir duquel on alerte, en mètres. */
   seuilM: number;
@@ -236,6 +259,10 @@ export interface Reglages {
   voix: boolean;
   /** Durée de marche visée par jour, sans les pauses. */
   heuresParJour: number;
+  /** Dormir sous la tente : campings et bivouacs proposés avant les refuges. */
+  tente: boolean;
+  /** Randos montrées par la recherche. */
+  duree: DureeCherchee;
 }
 
 export const REGLAGES_PAR_DEFAUT: Reglages = {
@@ -246,4 +273,6 @@ export const REGLAGES_PAR_DEFAUT: Reglages = {
   vibration: true,
   voix: false,
   heuresParJour: 6,
+  tente: false,
+  duree: 'longue',
 };

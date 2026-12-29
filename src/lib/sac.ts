@@ -90,7 +90,7 @@ export function preparerSac(rando: Randonnee, reglages: Reglages): { rayons: Ray
       affaires: liste(
         nuits.length > sansGardien.length && a('drap', 'Drap de sac', 'souvent demandé en refuge gardé'),
         nuits.length > sansGardien.length && a('bouchons', 'Bouchons d’oreilles'),
-        nuits.some(estCamping) && a('tente', 'Tente', `nuit au camping : ${nuits.filter(estCamping).map((p) => p.nom).join(', ')}`),
+        nuits.some(estCamping) && a('tente', 'Tente', `nuit sous la tente : ${nuits.filter(estCamping).map((p) => p.nom).join(', ')}`),
         sansGardien.length > 0 && a('couchage', 'Sac de couchage et matelas', 'nuit sans gardien'),
       ),
     },

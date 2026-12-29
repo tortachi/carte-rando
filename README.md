@@ -127,6 +127,12 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
   Les serveurs publics (Overpass) sont souvent débordés : l'appli réessaie, puis garde l'ancienne liste.
   « Revérifier ici » relit un seul village, une fois par jour au plus. « Signaler une erreur » garde la remarque hors ligne,
   puis ouvre la page de signalement d'OpenStreetMap : l'appli n'envoie rien elle-même.
+- **Sous la tente** : campings et bivouacs proposés d'abord (`src/lib/bivouac.ts`), hors interdictions, villages et pentes,
+  et près de l'eau si possible. Règles relevées dans les textes officiels (`src/lib/reglementation.ts`), à relire chaque année.
+  Les sites classés, captages d'eau et arrêtés communaux ne sont pas connus : l'appli le dit et ne promet jamais une autorisation.
+- **Venir en train** : gares de l'IGN près des deux bouts, distance à pied par le calcul d'itinéraire de la Géoplateforme,
+  arrêts de car d'OpenStreetMap. Pas d'horaires.
+- **Durée** : la recherche montre d'abord les randos sur plusieurs jours, d'après leur balisage.
 - **Loin de la France** (île de Skye) : l'appli dessine la carte avec les données d'OpenFreeMap (3 000 tuiles au plus par
   téléchargement, conservation hors ligne permise) et le relief Terrain Tiles (AWS). Altitudes à 30 m près environ.
   Hébergements, eau et lieux à voir : OpenStreetMap. Ni échappatoires, ni zones réglementées.

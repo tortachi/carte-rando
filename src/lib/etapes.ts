@@ -46,9 +46,13 @@ export function etapesDe(rando: Randonnee, reglages: Reglages): Etape[] {
 export const estGarde = (p: Pick<PoiSurTrace, 'type' | 'detail'>): boolean => p.type === 'refuge' && /^(refuge gardé|gîte|auberge|hôtel)/i.test(p.detail);
 
 /** Un emplacement pour une tente : ni un abri de secours, ni une nuit à proposer d'office. */
-export const estCamping = (p: Pick<PoiSurTrace, 'type' | 'detail'>): boolean => p.type === 'refuge' && p.detail.startsWith('camping');
+export const estCamping = (p: Pick<PoiSurTrace, 'type' | 'detail'>): boolean => p.type === 'refuge' && /^(camping|bivouac)/.test(p.detail);
 
-/** Coût d'un découpage, comparé terme à terme : heures en trop, nombre de jours, nuits sans gardien, inégalité des journées. */
+/** Endroit choisi au bord du parcours, sans rien ni personne sur place. */
+export const PREFIXE_BIVOUAC = 'biv-';
+export const estBivouac = (p: Pick<PoiSurTrace, 'id'>): boolean => p.id.startsWith(PREFIXE_BIVOUAC);
+
+/** Coût d'un découpage, comparé terme à terme : heures en trop, nombre de jours, nuits moins bien placées, inégalité des journées. */
 type Cout = [number, number, number, number];
 
 const meilleur = (a: Cout, b: Cout): boolean => {
@@ -62,25 +66,30 @@ export const candidats = (pois: PoiSurTrace[], total: number): PoiSurTrace[] =>
 
 /**
  * Choisit les nuits : le moins de dépassement possible, puis le moins de jours,
- * puis les refuges gardés, puis les journées les plus égales. `depasse` signale qu'une journée reste trop longue.
+ * puis les nuits préférées (refuges gardés, sauf avis contraire), puis les journées les plus égales. `depasse` signale qu'une journée reste trop longue.
  */
 export function proposerNuits(
   profil: PointProfil[],
   pois: PoiSurTrace[],
   total: number,
   reglages: Reglages,
+  /** Sous la tente : tous les `pois` comptent, du mieux (0) au moins bien placé. */
+  preference?: (p: PoiSurTrace) => number,
 ): { nuits: string[]; depasse: boolean } {
-  const refuges = candidats(pois, total).filter((p) => !estCamping(p));
+  const refuges = candidats(pois, total).filter((p) => preference || !estCamping(p));
+  const malus = refuges.map(preference ?? ((p) => (estGarde(p) ? 0 : 1)));
   const bornes = [0, ...refuges.map((r) => r.d), total];
   const couts: Cout[] = [[0, 0, 0, 0]];
   const depuis: number[] = [0];
   for (let j = 1; j < bornes.length; j++) {
-    for (let i = 0; i < j; i++) {
+    for (let i = j - 1; i >= 0; i--) {
       const h = tempsRestant(profil, bornes[i]!, bornes[j]!, reglages).heures;
+      // En reculant, la journée ne fait que s'allonger : elle dépasse déjà plus que le meilleur découpage trouvé.
+      if (couts[j] && h - reglages.heuresParJour > couts[j]![0] + 1e-9) break;
       const c: Cout = [
         couts[i]![0] + Math.max(0, h - reglages.heuresParJour),
         couts[i]![1] + 1,
-        couts[i]![2] + (j <= refuges.length && !estGarde(refuges[j - 1]!) ? 1 : 0),
+        couts[i]![2] + (malus[j - 1] ?? 0),
         couts[i]![3] + h * h,
       ];
       if (!couts[j] || meilleur(c, couts[j]!)) {

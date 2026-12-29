@@ -1,8 +1,9 @@
 // Ce que la carte montre : un fond au choix et des calques à cocher. Choix gardé sur le téléphone.
+import type { Transport } from '../types';
 import type { Fond } from './fonds';
 
 export type FondId = 'plan' | 'photos' | 'topo' | 'espagne' | 'ancienne';
-export type CalqueId = 'sentiers' | 'pentesIgn' | 'refuges' | 'commerces' | 'eau' | 'vue' | 'nature' | 'patrimoine' | 'passage' | 'sorties' | 'pentes' | 'zones' | 'photos';
+export type CalqueId = 'sentiers' | 'pentesIgn' | 'refuges' | 'commerces' | 'transports' | 'eau' | 'vue' | 'nature' | 'patrimoine' | 'passage' | 'sorties' | 'pentes' | 'zones' | 'photos';
 
 export interface ChoixCalques {
   fond: FondId;
@@ -28,11 +29,13 @@ export const NOMS_FONDS: Record<FondId, { nom: string; detail: string }> = {
   ancienne: { nom: 'Carte de 1950', detail: 'IGN, France' },
 };
 
+export const SIGNES_TRANSPORT: Record<Transport['type'], string> = { train: '🚆', car: '🚌', bateau: '⛴️' };
+
 export const SENTIERS = { url: 'https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png', attribution: 'Sentiers © Waymarked Trails, OpenStreetMap', zoomMax: 18 };
 
 export const CALQUES_PAR_DEFAUT: ChoixCalques = {
   fond: 'plan',
-  actifs: { sentiers: false, pentesIgn: false, refuges: true, commerces: true, eau: true, vue: true, nature: true, patrimoine: true, passage: true, sorties: true, pentes: true, zones: true, photos: true },
+  actifs: { sentiers: false, pentesIgn: false, refuges: true, commerces: true, transports: true, eau: true, vue: true, nature: true, patrimoine: true, passage: true, sorties: true, pentes: true, zones: true, photos: true },
 };
 
 /** Relit le choix gardé : un calque ajouté depuis, ou un fond disparu, prend sa valeur d'origine. */

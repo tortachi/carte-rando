@@ -1,8 +1,9 @@
 // Épiceries, boulangeries, restaurants et cafés d'OpenStreetMap (ODbL), lus par l'API Overpass : l'IGN ne les recense pas.
-import type { Commerce, Lieu, PoiSurTrace, Position } from '../../types';
+import type { Commerce, Lieu, PoiSurTrace, Position, Transport } from '../../types';
 import { creerProche } from './bdtopo';
 import { criteresEtranger, trierEtranger } from './etranger';
 import { ficheLe, idOsm, interrogerOverpass, lieuDe, telephoneDe, type Element } from './overpass';
+import { criteresArrets, trierArrets } from './transports';
 
 /** À vol d'oiseau. */
 const MARGE = 1000;
@@ -40,9 +41,15 @@ export function versCommerce(e: Element, proche: ReturnType<typeof creerProche>)
 /** Critères de recherche dans un cadre « sud,ouest,nord,est ». */
 const criteres = (cadre: string): string[] => [`nwr[shop${choix(MAGASINS)}](${cadre});`, `nwr[amenity${choix(REPAS)}](${cadre});`];
 
-/** Tout le parcours, ou seulement une `portion` : la demande est alors bien plus légère. */
+/** Les commerces seuls, de tout le parcours ou d'une `portion` : la demande est alors bien plus légère. */
 export async function commercesLeLong(ligne: Position[], portion?: { de: number; a: number }): Promise<Commerce[]> {
   return trierCommerces(await interrogerOverpass(ligne, MARGE, criteres, portion), ligne);
+}
+
+/** Commerces et arrêts de car de tout le parcours, en une seule demande. */
+export async function achatsEtArrets(ligne: Position[]): Promise<{ commerces: Commerce[]; arrets: Transport[] }> {
+  const elements = await interrogerOverpass(ligne, MARGE, (cadre) => [...criteres(cadre), ...criteresArrets(cadre)]);
+  return { commerces: trierCommerces(elements, ligne), arrets: trierArrets(elements, ligne) };
 }
 
 export function trierCommerces(elements: Element[], ligne: Position[]): Commerce[] {
@@ -56,7 +63,7 @@ export function trierCommerces(elements: Element[], ligne: Position[]): Commerce
 }
 
 /** À l'étranger, tout est lu en une seule demande : commerces, hébergements, eau et lieux à voir. */
-export async function toutLeLong(ligne: Position[]): Promise<{ commerces: Commerce[]; pois: PoiSurTrace[]; lieux: Lieu[] }> {
-  const elements = await interrogerOverpass(ligne, MARGE, (cadre) => [...criteres(cadre), ...criteresEtranger(cadre)]);
-  return { commerces: trierCommerces(elements, ligne), ...trierEtranger(elements, ligne) };
+export async function toutLeLong(ligne: Position[]): Promise<{ commerces: Commerce[]; pois: PoiSurTrace[]; lieux: Lieu[]; arrets: Transport[] }> {
+  const elements = await interrogerOverpass(ligne, MARGE, (cadre) => [...criteres(cadre), ...criteresEtranger(cadre), ...criteresArrets(cadre, true)]);
+  return { commerces: trierCommerces(elements, ligne), arrets: trierArrets(elements, ligne), ...trierEtranger(elements, ligne) };
 }

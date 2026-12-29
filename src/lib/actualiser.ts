@@ -1,13 +1,14 @@
 // Avec réseau, avant de partir : refaire le relief manquant, les refuges et la météo.
 import type { Randonnee } from '../types';
 import { enregistrerRelief, lireRandonnee, modifierRandonnee, reliefPresent } from './db';
-import { calculerLieux, calculerSorties, calculerZones } from './calcul';
+import { calculerGares, calculerLieux, calculerSorties, calculerZones } from './calcul';
+import { estBivouac } from './etapes';
 import { horsDeFrance, profilIgn } from './elevation';
 import { pointsHauts, releverMeteo } from './meteo';
 import { telechargerRelief } from './relief';
 import { distance, longueur } from './geo';
 import { direChangements, fusionner, portionDe, type Halte } from './ravitaillement';
-import { commercesLeLong, toutLeLong } from './sources/commerces';
+import { achatsEtArrets, commercesLeLong, toutLeLong } from './sources/commerces';
 import { vientDOsm } from './sources/overpass';
 import { hebergementsLeLong } from './sources/logements';
 
@@ -24,13 +25,14 @@ export async function actualiser(id: string): Promise<Actualisation | null> {
   if (!avant) return null;
   const reliefManquant = !avant.profil.some((p) => p.alt !== null);
   const relief = reliefManquant ? await profilIgn(avant.ligne).catch(() => null) : null;
-  const [pois, meteo, lieux, sorties, terrain, zones] = await Promise.allSettled([
+  const [pois, meteo, lieux, sorties, terrain, zones, gares] = await Promise.allSettled([
     hebergementsLeLong(avant.ligne, avant.pois),
     releverMeteo(pointsHauts(avant.ligne, relief ?? avant.profil)),
     calculerLieux(avant.ligne),
     calculerSorties(avant.ligne),
     telechargerRelief(avant.ligne, reliefPresent, enregistrerRelief),
     calculerZones(avant.ligne),
+    calculerGares(avant.ligne),
   ]);
 
   const echecs: string[] = [];
@@ -43,6 +45,7 @@ export async function actualiser(id: string): Promise<Actualisation | null> {
   if (sorties.status === 'rejected') echecs.push('échappatoires');
   if (terrain.status === 'rejected') echecs.push('relief 3D');
   if (zones.status === 'rejected') echecs.push('zones réglementées');
+  if (gares.status === 'rejected') echecs.push('gares');
 
   // Relue dans la même opération : les nuits ont pu changer pendant les requêtes.
   const rando = await modifierRandonnee(id, (actuelle) => {
@@ -52,8 +55,8 @@ export async function actualiser(id: string): Promise<Actualisation | null> {
     if (relief) change.profil = relief;
     if (meteo.status === 'fulfilled') change.meteo = meteo.value;
     if (pois.status === 'fulfilled') {
-      // Ceux d'OpenStreetMap sont lus à part, avec les commerces.
-      const tous = [...pois.value.pois, ...actuelle.pois.filter(vientDOsm)].sort((a, b) => a.d - b.d);
+      // Ceux d'OpenStreetMap sont lus à part, avec les commerces ; les bivouacs viennent de l'utilisateur.
+      const tous = [...pois.value.pois, ...actuelle.pois.filter((p) => vientDOsm(p) || estBivouac(p))].sort((a, b) => a.d - b.d);
       const restants = new Set(tous.map((p) => p.id));
       retirees = actuelle.pois.filter((p) => actuelle.nuits.includes(p.id) && !restants.has(p.id)).map((p) => p.nom);
       change.pois = tous;
@@ -75,6 +78,10 @@ export async function actualiser(id: string): Promise<Actualisation | null> {
       change.zones = zones.value;
       releves.zones = lu;
     }
+    if (gares.status === 'fulfilled') {
+      change.gares = gares.value;
+      releves.gares = lu;
+    }
     // Le terrain ne change pas : on garde la date du premier téléchargement.
     if (terrain.status === 'fulfilled') releves.relief ??= lu;
     change.releves = releves;
@@ -87,19 +94,19 @@ export async function actualiser(id: string): Promise<Actualisation | null> {
 export async function actualiserCommerces(id: string): Promise<Randonnee | null> {
   const avant = await lireRandonnee(id);
   if (!avant) return null;
-  // Dans le doute, la demande la plus légère : les commerces seuls.
+  // Dans le doute, la demande la plus légère : commerces et arrêts de car.
   if (!(await horsDeFrance(avant.ligne).catch(() => false))) {
-    const commerces = await commercesLeLong(avant.ligne);
-    return (await modifierRandonnee(id, ({ releves }) => ({ commerces, releves: { ...releves, commerces: Date.now() } }))) ?? null;
+    const { commerces, arrets } = await achatsEtArrets(avant.ligne);
+    return (await modifierRandonnee(id, ({ releves }) => ({ commerces, arrets, releves: { ...releves, commerces: Date.now() } }))) ?? null;
   }
   const lu = await toutLeLong(avant.ligne);
   return (await modifierRandonnee(id, (r) => {
     const autres = r.pois.filter((p) => !vientDOsm(p));
     // Le même refuge que celui de refuges.info, mieux décrit là-bas.
-    const pois = [...autres, ...lu.pois.filter((p) => !autres.some((x) => x.type === 'refuge' && distance(x.position, p.position) < 200))].sort((a, b) => a.d - b.d);
+    const pois = [...autres, ...lu.pois.filter((p) => !autres.some((x) => x.type === 'refuge' && !estBivouac(x) && distance(x.position, p.position) < 200))].sort((a, b) => a.d - b.d);
     const restants = new Set(pois.map((p) => p.id));
     return {
-      commerces: lu.commerces, pois, nuits: r.nuits.filter((n) => restants.has(n)),
+      commerces: lu.commerces, arrets: lu.arrets, pois, nuits: r.nuits.filter((n) => restants.has(n)),
       lieux: [...(r.lieux ?? []).filter((l) => !vientDOsm(l)), ...lu.lieux].sort((a, b) => a.d - b.d),
       releves: { ...r.releves, commerces: Date.now() },
     };

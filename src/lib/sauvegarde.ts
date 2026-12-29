@@ -29,7 +29,8 @@ function lireReglages(v: unknown): Reglages {
     const x = lus[cle];
     return [cle, typeof x === typeof defaut && (typeof x !== 'number' || (Number.isFinite(x) && x > 0)) ? x : defaut];
   });
-  return Object.fromEntries(garder) as Reglages;
+  const reglages = Object.fromEntries(garder) as Reglages;
+  return { ...reglages, duree: ['longue', 'courte', 'toutes'].includes(reglages.duree) ? reglages.duree : REGLAGES_PAR_DEFAUT.duree };
 }
 
 /** Relit et vérifie tout le fichier avant que quoi que ce soit ne soit enregistré. */

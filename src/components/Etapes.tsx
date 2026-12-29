@@ -1,13 +1,15 @@
 // Les journées de marche, avec la nuit et la météo prévue de chacune.
 import { memo, useMemo } from 'react';
+import { REGLE_FRANCE } from '../lib/bivouac';
 import { formaterInstant, formaterJour, instantA } from '../lib/dates';
 import { ensoleillement } from '../lib/ensoleillement';
-import { etapesDe } from '../lib/etapes';
+import { estBivouac, etapesDe } from '../lib/etapes';
 import { positionA } from '../lib/geo';
 import type { Relief } from '../lib/relief';
 import { fuseauDe } from '../lib/territoires';
 import { departLimite, formaterDistance, formaterDuree, formaterHeure } from '../lib/temps';
 import type { Randonnee, Reglages } from '../types';
+import { AvisBivouac } from './Bivouac';
 import LigneMeteo from './LigneMeteo';
 import Soleil from './Soleil';
 
@@ -37,12 +39,14 @@ function Etapes({ rando, reglages, relief }: { rando: Randonnee; reglages: Regla
                   {limite.deNuit ? '⚠ Le jour est trop court pour cette étape, pauses comprises.' : `Partez avant ${formaterHeure(limite.limite, fuseau)} pour arriver de jour, pauses comprises.`}
                 </span>
               )}
+              {estBivouac({ id }) && <AvisBivouac rando={rando} d={a} reglages={reglages} bref />}
               {soleils[i] && <Soleil e={soleils[i]!} fuseau={fuseau} />}
               {prevision ? <LigneMeteo prevision={prevision} /> : rando.meteo && <span className="note">Pas de prévision pour ce jour (16 jours au plus).</span>}
             </li>
           );
         })}
       </ol>
+      {etapes.some(estBivouac) && <p className="note">⛺ {REGLE_FRANCE} Une seule nuit, du soir au matin, sans feu ni trace.</p>}
       {decale && <p className="note">🕗 Heures données à l’heure du parcours, pas à celle de ce téléphone.</p>}
       {rando.meteo && (
         <p className="note">

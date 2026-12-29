@@ -1,12 +1,13 @@
 // Préparation, avec réseau : chercher ou importer un tracé, choisir la portion et les nuits.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import type { Randonnee, Trace } from '../types';
+import type { DureeCherchee, Randonnee, Trace } from '../types';
 import { actualiser, actualiserCommerces, revoirVillage } from '../lib/actualiser';
 import { aujourdHui } from '../lib/dates';
 import { associerTuiles, enregistrerRandonnee, enregistrerTuile, lireRelief, modifierRandonnee, supprimerCartes, tuilePresente } from '../lib/db';
 import { extraireProfil, profilDepuisAltitudes, profilIgn } from '../lib/elevation';
 import { FOND_HORS_LIGNE, fondPour } from '../lib/fonds';
-import { MAX_NUITS_SUR_PLACE, proposerNuits } from '../lib/etapes';
+import { garderBivouacs, proposerTente } from '../lib/bivouac';
+import { estBivouac, MAX_NUITS_SUR_PLACE, PREFIXE_BIVOUAC, proposerNuits } from '../lib/etapes';
 import { extraire, longueur } from '../lib/geo';
 import { ecrireGpx, lireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
 import { numeroGr } from '../lib/gr';
@@ -16,13 +17,15 @@ import { chercherPentes } from '../lib/pentes';
 import { perimes } from '../lib/ravitaillement';
 import type { Relief } from '../lib/relief';
 import { MASSIFS, massifDe } from '../lib/massifs';
-import { chercherPartout, normaliser } from '../lib/recherche';
+import { chercherPartout, deDuree, normaliser } from '../lib/recherche';
 import { traceIgn, type Resultat } from '../lib/sources/ign';
 import { hebergementsLeLong, vientDeLIgn } from '../lib/sources/logements';
 import { traceWaymarked } from '../lib/sources/waymarked';
 import { denivele, formaterDistance } from '../lib/temps';
 import { cleTuile, creerPool, MAX_TUILES, OCTETS_PAR_TUILE, telecharger, tuilesCouloir, ZOOMS } from '../lib/tiles';
 import type { Reglages } from '../types';
+import Acces from './Acces';
+import { AjouterBivouac, AvisBivouac } from './Bivouac';
 import Etapes from './Etapes';
 import FichePapier from './FichePapier';
 import FicheRefuge from './FicheRefuge';
@@ -102,8 +105,12 @@ export default function Preparation(p: Props) {
       }
     }, false);
 
-  const enFrance = resultats.filter((r) => !r.etranger);
-  const aLetranger = resultats.filter((r) => r.etranger);
+  const { duree } = p.reglages;
+  // Un numéro de GR désigne un itinéraire précis : rien à trier.
+  const montres = grCherche ? resultats : deDuree(resultats, duree);
+  const caches = resultats.length - montres.length;
+  const enFrance = montres.filter((r) => !r.etranger);
+  const aLetranger = montres.filter((r) => r.etranger);
   const ligneResultat = (r: Resultat) => (
     <li key={`${r.source}-${r.id}`}>
       <button type="button" className="choix" onClick={() => ouvrir(r)}>
@@ -127,6 +134,15 @@ export default function Preparation(p: Props) {
             <button className="btn main">Chercher</button>
           </form>
           <div className="ligne">
+            <label>Montrer{' '}
+              <select value={duree} onChange={(e) => p.surReglages({ ...p.reglages, duree: e.target.value as DureeCherchee })}>
+                <option value="longue">les randos sur plusieurs jours</option>
+                <option value="courte">les randos à la journée</option>
+                <option value="toutes">toutes les randos</option>
+              </select>
+            </label>
+          </div>
+          <div className="ligne">
             <label className="btn">
               Importer (GPX ou rando partagée)
               <input type="file" accept=".gpx,.json,application/gpx+xml,application/json" className="masque" onChange={(e) => {
@@ -143,6 +159,7 @@ export default function Preparation(p: Props) {
               <ul className="liste">{aLetranger.map(ligneResultat)}</ul>
             </details>
           )}
+          {caches > 0 && <p className="note">{caches} autre{caches > 1 ? 's' : ''} masqué{caches > 1 ? 's' : ''} par le choix de durée, d’après leur balisage. <button type="button" className="btn" onClick={() => p.surReglages({ ...p.reglages, duree: 'toutes' })}>Tout montrer</button></p>}
           {grCherche && (
             <div className="note">
               <LienGr numero={grCherche} />
@@ -280,7 +297,7 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
   // Lieux, échappatoires et relief : lus une fois d'office, dès qu'il y a du réseau.
   const tente = useRef(false);
   useEffect(() => {
-    if (tente.current || !navigator.onLine || (rando.lieux && rando.sorties && rando.zones && rando.releves?.logements && rando.releves.relief)) return;
+    if (tente.current || !navigator.onLine || (rando.lieux && rando.sorties && rando.zones && rando.gares && rando.releves?.logements && rando.releves.relief)) return;
     tente.current = true;
     void rafraichir();
   }, []);
@@ -336,8 +353,10 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
     void modifierRandonnee(rando.id, () => changement).then(surChangement).catch(() => setActu('Enregistrement impossible : le téléphone manque peut-être de place.'));
   }
 
-  const choisirNuit = (id: string, oui: boolean) =>
-    modifier({ nuits: oui ? [...rando.nuits, id] : rando.nuits.filter((x) => x !== id) });
+  const choisirNuit = (id: string, oui: boolean) => {
+    const nuits = oui ? [...rando.nuits, id] : rando.nuits.filter((x) => x !== id);
+    modifier(id.startsWith(PREFIXE_BIVOUAC) ? { nuits, pois: garderBivouacs(rando.pois, [], nuits) } : { nuits });
+  };
 
   const compterNuits = (id: string, n: number) =>
     modifier({ nuits: [...rando.nuits.filter((x) => x !== id), ...Array<string>(n).fill(id)] });
@@ -348,6 +367,18 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
     const choix = { ...reglages, heuresParJour: h };
     surReglages(choix);
     if (rando.nuits.length && !confirm('Remplacer les nuits déjà cochées ?')) return;
+    if (choix.tente) {
+      const { nuits, depasse, pois } = proposerTente(rando, choix, relief);
+      modifier({ nuits, pois });
+      const bivouacs = nuits.filter((n) => n.startsWith(PREFIXE_BIVOUAC)).length;
+      return setProposition(
+        [
+          nuits.length ? `${nuits.length} nuit(s) proposée(s), dont ${bivouacs} en bivouac. Un point sur la carte n’est pas une place réservée : cherchez un endroit plat à côté, et lisez la règle sous chaque étape.` : `Faisable en une journée de moins de ${h} h.`,
+          depasse ? `Impossible de rester sous ${h} h chaque jour : voir les étapes marquées.` : '',
+          relief ? '' : 'Relief pas encore lu : l’appli n’a pas pu écarter les pentes.',
+        ].filter(Boolean).join(' '),
+      );
+    }
     const { nuits, depasse } = proposerNuits(rando.profil, rando.pois, total, choix);
     modifier({ nuits });
     setProposition(
@@ -361,7 +392,7 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
 
   async function rafraichir() {
     setEnCours(true);
-    setActu('Lecture des refuges, lieux, échappatoires, zones réglementées, relief et météo…');
+    setActu('Lecture des refuges, lieux, échappatoires, zones réglementées, gares, relief et météo…');
     try {
       const bilan = await actualiser(rando.id);
       if (!bilan) return;
@@ -370,7 +401,7 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
       surRando(bilan.rando);
       setActu(
         [
-          bilan.echecs.length ? `Non mis à jour : ${bilan.echecs.join(', ')}. Réessayez plus tard, avec du réseau.` : '✓ Refuges, lieux, échappatoires, zones réglementées, relief et météo enregistrés sur le téléphone.',
+          bilan.echecs.length ? `Non mis à jour : ${bilan.echecs.join(', ')}. Réessayez plus tard, avec du réseau.` : '✓ Refuges, lieux, échappatoires, zones réglementées, gares, relief et météo enregistrés sur le téléphone.',
           bilan.retirees.length ? `Nuit retirée, refuge fermé ou supprimé : ${bilan.retirees.join(', ')}.` : '',
         ].join(' ').trim(),
       );
@@ -476,19 +507,21 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
       <h3>Mes nuits</h3>
       <div className="ligne">
         <label>Marche par jour (h)<input type="number" min="2" max="14" step="0.5" value={heures} onChange={(e) => setHeures(e.target.value)} /></label>
-        <button type="button" className="btn main" onClick={proposer} disabled={refuges.length === 0}>Proposer mes nuits</button>
+        <button type="button" className="btn main" onClick={proposer} disabled={!reglages.tente && refuges.length === 0}>Proposer mes nuits</button>
       </div>
+      <label className="coche"><input type="checkbox" checked={reglages.tente} onChange={(e) => { surReglages({ ...reglages, tente: e.target.checked }); setProposition(''); }} /><span>⛺ Je dors sous la tente<small className="note"> campings et bivouacs d’abord, refuge en dernier recours</small></span></label>
       {proposition && <p role="status">{proposition}</p>}
-      {refuges.some((r) => !r.fiche) && <p className="note">Fiches pas encore enregistrées : touchez « Actualiser » plus bas.</p>}
+      {reglages.tente && <AjouterBivouac rando={rando} reglages={reglages} total={total} surAjouter={(b) => modifier({ nuits: [...rando.nuits.filter((n) => n !== b.id), b.id], pois: garderBivouacs(rando.pois, [b], [...rando.nuits, b.id]) })} />}
+      {refuges.some((r) => !r.fiche && !estBivouac(r)) && <p className="note">Fiches pas encore enregistrées : touchez « Actualiser » plus bas.</p>}
       <ul className="liste">
         {refuges.length === 0 && <li className="note">Aucun refuge à moins de 500 m, ni gîte ou camping à moins de 1 km.</li>}
         {refuges.map((r) => (
           <li key={r.id}>
             <label className="coche">
               <input type="checkbox" checked={rando.nuits.includes(r.id)} onChange={(e) => choisirNuit(r.id, e.target.checked)} />
-              <span><strong>{r.nom}</strong><small>km {(r.d / 1000).toFixed(1)} · {r.detail}{!vientDeLIgn(r) && ` · à ${Math.round(r.ecart)} m`}</small></span>
+              <span><strong>{r.nom}</strong><small>km {(r.d / 1000).toFixed(1)} · {r.detail}{!vientDeLIgn(r) && !estBivouac(r) && ` · à ${Math.round(r.ecart)} m`}</small></span>
             </label>
-            {rando.nuits.includes(r.id) && (
+            {rando.nuits.includes(r.id) && !estBivouac(r) && (
               <label className="sejour">
                 Sur place{' '}
                 <select value={rando.nuits.filter((x) => x === r.id).length} onChange={(e) => compterNuits(r.id, Number(e.target.value))} aria-label={`Nuits à ${r.nom}`}>
@@ -496,7 +529,7 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
                 </select>
               </label>
             )}
-            <FicheRefuge poi={r} />
+            {estBivouac(r) ? <p><AvisBivouac rando={rando} d={r.d} reglages={reglages} /></p> : <FicheRefuge poi={r} />}
           </li>
         ))}
       </ul>
@@ -505,7 +538,7 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
       <div className="ligne">
         <label>Départ à<input type="time" value={rando.heureDepart ?? '08:00'} onChange={(e) => e.target.value && modifier({ heureDepart: e.target.value })} /></label>
         <label>Départ le<input type="date" value={rando.depart ?? aujourdHui()} onChange={(e) => e.target.value && modifier({ depart: e.target.value })} /></label>
-        <button type="button" className="btn" onClick={() => { void rafraichir(); if (achats !== 'lecture' && (!rando.commerces || perimes(rando.releves?.commerces))) void lireCommerces(); }} disabled={enCours || arret !== null}>Actualiser les données</button>
+        <button type="button" className="btn" onClick={() => { void rafraichir(); if (achats !== 'lecture' && (!rando.commerces || !rando.arrets || perimes(rando.releves?.commerces))) void lireCommerces(); }} disabled={enCours || arret !== null}>Actualiser les données</button>
       </div>
       {actu && <p role="status">{actu}</p>}
       <Etapes rando={rando} reglages={reglages} relief={relief} />
@@ -521,13 +554,14 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
           }}
         />
       )}
-      {achats === 'lecture' && <p className="note" role="status">🛒 Lecture des commerces : jusqu’à une minute, le service est souvent débordé…</p>}
+      {achats === 'lecture' && <p className="note" role="status">🛒 Lecture des commerces et des arrêts de car : jusqu’à une minute, le service est souvent débordé…</p>}
       {achats === 'echec' && (
         <p className="note" role="status">
           🛒 Commerces non lus : le service d’OpenStreetMap ne répond pas.{rando.commerces ? ' L’ancienne liste est gardée.' : ''}{' '}
           <button type="button" className="btn" onClick={() => void lireCommerces()}>Réessayer</button>
         </p>
       )}
+      <Acces rando={rando} reglages={reglages} total={total} />
       {rando.zones && <Zones zones={rando.zones} />}
       {rando.pentes && <PentesRaides pentes={rando.pentes} />}
       <Sac rando={rando} reglages={reglages} surModifier={modifier} />

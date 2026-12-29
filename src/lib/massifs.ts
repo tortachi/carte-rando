@@ -9,7 +9,7 @@ export interface Massif {
   itineraires: Resultat[];
 }
 
-const osm = (id: number, nom: string, detail: string): Resultat => ({ id: String(id), nom, source: 'waymarked', detail: `${detail} · OpenStreetMap`, grand: true });
+const osm = (id: number, nom: string, detail: string): Resultat => ({ id: String(id), nom, source: 'waymarked', detail: `${detail} · OpenStreetMap`, grand: true, duree: 'longue' });
 
 export const MASSIFS: Massif[] = [
   { nom: 'Écrins', alias: ['ecrin', 'oisans'], itineraires: [osm(2909096, 'GR 54 · Tour de l’Oisans et des Écrins', '192 km, boucle'), osm(11097196, 'GR 50 · Tour du Parc national des Écrins', '373 km, boucle')] },

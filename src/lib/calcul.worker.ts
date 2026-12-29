@@ -2,9 +2,10 @@
 import type { Position } from '../types';
 import { lieuxLeLong } from './sources/lieux';
 import { sortiesLeLong } from './sources/sorties';
+import { garesLeLong } from './sources/transports';
 import { zonesLeLong } from './sources/zones';
 
-const TACHES = { lieux: lieuxLeLong, sorties: sortiesLeLong, zones: zonesLeLong };
+const TACHES = { lieux: lieuxLeLong, sorties: sortiesLeLong, zones: zonesLeLong, gares: garesLeLong };
 
 self.onmessage = async ({ data }: MessageEvent<{ tache: keyof typeof TACHES; ligne: Position[] }>) => {
   try {

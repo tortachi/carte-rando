@@ -90,16 +90,18 @@ export default function App() {
     setCalques((c) => ({ ...c, fond: 'plan' }));
     setAvisFond(true);
   }, []);
+  const transports = useMemo(() => [...(rando?.gares ?? []), ...(rando?.arrets ?? [])], [rando?.gares, rando?.arrets]);
   const presents = useMemo(() => {
     const p = new Set<CalqueId>(rando?.lieux?.map((l) => l.categorie));
     if (rando?.pois.length) p.add('refuges');
     if (rando?.commerces?.length) p.add('commerces');
+    if (transports.length) p.add('transports');
     if (rando?.sorties?.length) p.add('sorties');
     if (rando?.pentes?.passages.length) p.add('pentes');
     if (rando?.zones?.length) p.add('zones');
     if (carnet.photos.some((x) => x.position)) p.add('photos');
     return p;
-  }, [rando, carnet.photos]);
+  }, [rando, transports, carnet.photos]);
 
   // Les références stables évitent que la carte se recadre à chaque rendu.
   const morceaux = useMemo(() => (rando ? [rando.ligne] : (trace?.morceaux ?? AUCUN_TRACE)), [rando?.id, trace]);
@@ -130,6 +132,7 @@ export default function App() {
             pois={rando?.pois ?? AUCUN_POI}
             lieux={rando?.lieux ?? AUCUN_LIEU}
             commerces={rando?.commerces}
+            transports={transports}
             sorties={rando?.sorties ?? AUCUNE_SORTIE}
             pentes={rando?.pentes}
             zones={rando?.zones}

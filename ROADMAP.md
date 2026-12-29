@@ -41,3 +41,4 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 - Ravitaillement d'OpenStreetMap : magasins, boulangeries, repas, et plus long trajet sans magasin.
 - Idées par massif, « Revérifier ici », « Signaler une erreur », heures du parcours.
 - Hors de France : carte dessinée par l'appli, altitudes mondiales (côté espagnol compris), hébergements et lieux d'OpenStreetMap.
+- Nuits sous la tente avec les règles de bivouac, gares et arrêts de car, choix de durée dans la recherche.

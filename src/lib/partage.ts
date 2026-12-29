@@ -1,5 +1,5 @@
 // Partage d'une rando préparée, par fichier : tout sauf les cartes, trop lourdes, à retélécharger.
-import type { Commerce, CategorieLieu, Motif, Signalement, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Sortie, Trace, Zone } from '../types';
+import type { Commerce, CategorieLieu, Motif, Signalement, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Sortie, Trace, Transport, Zone } from '../types';
 import { longueur } from './geo';
 
 const FORMAT = 'carte-rando';
@@ -104,6 +104,14 @@ const commerce = (v: unknown): Commerce => {
     ...option('horaires', c.horaires, chaine), ...option('tel', c.tel, chaine), ...option('majLe', c.majLe, date), ...option('verifieLe', c.verifieLe, nombre),
   };
 };
+const transport = (v: unknown): Transport => {
+  const t = objet(v);
+  const bout = (x: unknown) => ({ vol: nombre(objet(x).vol), ...option('pied', objet(x).pied, nombre) });
+  return {
+    id: chaine(t.id), nom: chaine(t.nom), type: parmi<Transport['type']>('train', 'car', 'bateau')(t.type), position: position(t.position), d: nombre(t.d), ecart: nombre(t.ecart),
+    ...option('depart', t.depart, bout), ...option('arrivee', t.arrivee, bout), ...(t.saisonnier === true ? { saisonnier: true } : {}), ...option('majLe', t.majLe, date),
+  };
+};
 export const signalement = (v: unknown): Signalement => {
   const s = objet(v);
   return {
@@ -122,7 +130,7 @@ const zone = (v: unknown): Zone => {
 };
 const releves = (v: unknown): Releves => {
   const r = objet(v);
-  return { ...option('refuges', r.refuges, nombre), ...option('logements', r.logements, nombre), ...option('commerces', r.commerces, nombre), ...option('lieux', r.lieux, nombre), ...option('sorties', r.sorties, nombre), ...option('zones', r.zones, nombre) };
+  return { ...option('refuges', r.refuges, nombre), ...option('logements', r.logements, nombre), ...option('commerces', r.commerces, nombre), ...option('lieux', r.lieux, nombre), ...option('sorties', r.sorties, nombre), ...option('zones', r.zones, nombre), ...option('gares', r.gares, nombre) };
 };
 const origine = (v: unknown): NonNullable<Randonnee['origine']> => {
   const o = objet(v);
@@ -164,6 +172,8 @@ export function lireRando(r: Objet, id: string, creeLe: number): Randonnee {
     ...option('sorties', r.sorties, (v) => liste(v).map(sortie)),
     ...option('zones', r.zones, (v) => liste(v).map(zone)),
     ...option('commerces', r.commerces, (v) => liste(v).map(commerce)),
+    ...option('gares', r.gares, (v) => liste(v).map(transport)),
+    ...option('arrets', r.arrets, (v) => liste(v).map(transport)),
     ...option('releves', r.releves, releves),
     ...option('origine', r.origine, origine),
     ...option('heureDepart', r.heureDepart, heure),
