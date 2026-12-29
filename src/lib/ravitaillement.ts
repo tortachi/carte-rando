@@ -49,3 +49,31 @@ export const direHoraires = (h: string): string => {
     .replace(/\b0?(\d{1,2}):(\d{2})/g, (_, a: string, b: string) => `${a}h${b === '00' ? '' : b}`)
     .replace(/\s*;\s*/g, ' ; ').replace(/,(?=\S)/g, ', ');
 };
+
+const JOUR_MS = 86_400_000;
+/** Un village se relit une fois par jour au plus : les serveurs sont gratuits et débordés, et leurs données changent peu. */
+export const peutRevoir = (luLe: number, maintenant = Date.now()): boolean => maintenant - luLe > JOUR_MS;
+/** « Actualiser les données » ne redemande tout le parcours qu'au bout d'un mois. */
+export const perimes = (luLe: number | undefined, maintenant = Date.now()): boolean => luLe === undefined || maintenant - luLe > 30 * JOUR_MS;
+
+/** Morceau de parcours à relire pour un village, commerces compris. */
+export const portionDe = (h: Pick<Halte, 'de' | 'a'>, total: number): { de: number; a: number } => ({ de: Math.max(0, h.de - 500), a: Math.min(total, h.a + 500) });
+
+/** Remplace les commerces d'une portion par ceux qui viennent d'être lus. */
+export function fusionner(anciens: Commerce[], lus: Commerce[], de: number, a: number, le: number): Commerce[] {
+  const nouveaux = new Set(lus.map((c) => c.id));
+  return [...anciens.filter((c) => !nouveaux.has(c.id) && (c.d < de || c.d > a)), ...lus.map((c) => ({ ...c, verifieLe: le }))].sort((x, y) => x.d - y.d);
+}
+
+/** Ce qui a changé, en clair. */
+export function direChangements(avant: Commerce[], apres: Commerce[]): string {
+  const cle = (c: Commerce) => JSON.stringify([c.nom, c.nature, c.horaires, c.tel]);
+  const vieux = new Map(avant.map((c) => [c.id, c]));
+  const ids = new Set(apres.map((c) => c.id));
+  const noms = (l: Commerce[], titre: string) => (l.length ? `${titre} : ${l.map((c) => c.nom).join(', ')}.` : '');
+  return [
+    noms(apres.filter((c) => !vieux.has(c.id)), 'Nouveau'),
+    noms(avant.filter((c) => !ids.has(c.id)), 'Disparu'),
+    noms(apres.filter((c) => vieux.has(c.id) && cle(vieux.get(c.id)!) !== cle(c)), 'Modifié'),
+  ].filter(Boolean).join(' ') || '✓ Rien n’a changé.';
+}

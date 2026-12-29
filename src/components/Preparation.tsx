@@ -1,7 +1,7 @@
 // Préparation, avec réseau : chercher ou importer un tracé, choisir la portion et les nuits.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { Randonnee, Trace } from '../types';
-import { actualiser, actualiserCommerces } from '../lib/actualiser';
+import { actualiser, actualiserCommerces, revoirVillage } from '../lib/actualiser';
 import { aujourdHui } from '../lib/dates';
 import { associerTuiles, enregistrerRandonnee, enregistrerTuile, lireRelief, modifierRandonnee, supprimerCartes, tuilePresente } from '../lib/db';
 import { extraireProfil, profilDepuisAltitudes, profilIgn } from '../lib/elevation';
@@ -12,7 +12,9 @@ import { ecrireGpx, lireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
 import { numeroGr } from '../lib/gr';
 import { ecrirePartage, lirePartage } from '../lib/partage';
 import { chercherPentes } from '../lib/pentes';
+import { perimes } from '../lib/ravitaillement';
 import type { Relief } from '../lib/relief';
+import { MASSIFS, massifDe } from '../lib/massifs';
 import { chercherPartout, normaliser } from '../lib/recherche';
 import { traceIgn, type Resultat } from '../lib/sources/ign';
 import { hebergementsLeLong, vientDeLIgn } from '../lib/sources/logements';
@@ -68,7 +70,10 @@ export default function Preparation(p: Props) {
     if (!texte.trim()) return;
     setGrCherche(numeroGr(normaliser(texte)));
     void essayer('Recherche…', 'La recherche n’a pas répondu. Réessayez.', async () => {
-      const { resultats: liste, enPanne } = await chercherPartout(texte);
+      const { resultats: trouves, enPanne } = await chercherPartout(texte);
+      // Le massif nommé d'abord ; ses itinéraires ne sont pas montrés deux fois.
+      const idees = massifDe(texte)?.itineraires ?? [];
+      const liste = [...idees, ...trouves.filter((r) => !idees.some((i) => i.id === r.id && i.source === r.source))];
       setResultats(liste);
       const panne = enPanne.length ? ` ${enPanne.join(' et ')} n’a pas répondu : réessayez pour une liste complète.` : '';
       setEtat((liste.length ? `${liste.length} itinéraire${liste.length > 1 ? 's' : ''}.` : 'Aucun itinéraire. Essayez un autre nom, un numéro (« GR 107 ») ou un fichier GPX.') + panne);
@@ -142,6 +147,17 @@ export default function Preparation(p: Props) {
               <LienGr numero={grCherche} />
               <p>Description et trace GPX. Téléchargez la trace sur leur page, puis touchez « Importer » ici. Leurs contenus sont réservés à l’usage privé.</p>
             </div>
+          )}
+          {resultats.length === 0 && (
+            <details className="fiche">
+              <summary>🏔️ Idées par massif</summary>
+              {MASSIFS.map((m) => (
+                <details key={m.nom} className="fiche">
+                  <summary>{m.nom}</summary>
+                  <ul className="liste">{m.itineraires.map(ligneResultat)}</ul>
+                </details>
+              ))}
+            </details>
           )}
           <h2>Mes randos</h2>
           <ul className="liste">
@@ -485,11 +501,22 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
       <div className="ligne">
         <label>Départ à<input type="time" value={rando.heureDepart ?? '08:00'} onChange={(e) => e.target.value && modifier({ heureDepart: e.target.value })} /></label>
         <label>Départ le<input type="date" value={rando.depart ?? aujourdHui()} onChange={(e) => e.target.value && modifier({ depart: e.target.value })} /></label>
-        <button type="button" className="btn" onClick={() => { void rafraichir(); if (achats !== 'lecture') void lireCommerces(); }} disabled={enCours || arret !== null}>Actualiser les données</button>
+        <button type="button" className="btn" onClick={() => { void rafraichir(); if (achats !== 'lecture' && (!rando.commerces || perimes(rando.releves?.commerces))) void lireCommerces(); }} disabled={enCours || arret !== null}>Actualiser les données</button>
       </div>
       {actu && <p role="status">{actu}</p>}
       <Etapes rando={rando} reglages={reglages} relief={relief} />
-      {rando.commerces && <Ravitaillement commerces={rando.commerces} total={total} />}
+      {rando.commerces && (
+        <Ravitaillement
+          commerces={rando.commerces} signalements={rando.signalements} luLe={rando.releves?.commerces} total={total}
+          surSignalements={(signalements) => modifier({ signalements })}
+          surRevoir={async (h) => {
+            const r = await revoirVillage(rando.id, h);
+            await surChangement();
+            if (r && affichee.current) surRando(r.rando);
+            return r?.texte ?? '';
+          }}
+        />
+      )}
       {achats === 'lecture' && <p className="note" role="status">🛒 Lecture des commerces : jusqu’à une minute, le service est souvent débordé…</p>}
       {achats === 'echec' && (
         <p className="note" role="status">

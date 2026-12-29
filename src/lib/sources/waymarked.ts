@@ -27,7 +27,8 @@ export async function chercherWaymarked(texte: string): Promise<Resultat[]> {
     ...(r.ref ? { ref: r.ref } : {}),
     grand: r.group === 'NAT' || r.group === 'INT',
     // Le dessin du balisage diffère : « empty_white-upper_red-lower » pour les GR français. Comparé à la position réelle sur 22 numéros.
-    etranger: /^osmc_[A-Z]+_white_red-lower/.test(r.symbol_id ?? ''),
+    // Outre-mer (GR R1, GR G1…), le balisage est décrit de la même façon qu'en Espagne.
+    etranger: /^osmc_[A-Z]+_white_red-lower/.test(r.symbol_id ?? '') && !/^GR ?[RG]\d/i.test(r.ref ?? ''),
   }));
 }
 

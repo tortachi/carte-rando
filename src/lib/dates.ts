@@ -15,3 +15,14 @@ export const formaterJour = (date: string): string =>
 
 export const formaterInstant = (t: number): string =>
   new Date(t).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+
+/** L'instant où il est `heure` le `date` à un endroit, quelle que soit l'heure du téléphone. */
+export function instantA(date: string, heure: string, fuseau?: string | undefined): Date {
+  if (!fuseau) return new Date(`${date}T${heure}:00`);
+  const utc = Date.parse(`${date}T${heure}:00Z`);
+  const decalage = (t: number): number => {
+    const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: fuseau, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(t).map((x) => [x.type, x.value]));
+    return Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`) - t;
+  };
+  return new Date(utc - decalage(utc - decalage(utc)));
+}

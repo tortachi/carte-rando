@@ -6,6 +6,8 @@ import { etapesDe } from '../lib/etapes';
 import { nomRoute, pointsEau } from '../lib/lieux';
 import { aSurveiller, decrireTemps } from '../lib/meteo';
 import { coordonnees } from '../lib/secours';
+import { encoreLa } from '../lib/signalements';
+import { fuseauDe } from '../lib/territoires';
 import { departLimite, formaterDistance, formaterDuree, formaterHeure } from '../lib/temps';
 import type { Randonnee, Reglages } from '../types';
 import { positionA } from '../lib/geo';
@@ -23,7 +25,7 @@ function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages
     .slice(0, MAX_LIGNES)
     .sort((a, b) => a.d - b.d);
   const eaux = pointsEau(rando.pois, rando.lieux);
-  const magasins = (rando.commerces ?? []).filter((c) => c.type !== 'repas');
+  const magasins = encoreLa(rando.commerces, rando.signalements).filter((c) => c.type !== 'repas');
   const sorties = (rando.sorties ?? []).slice(0, MAX_LIGNES * 2);
   return createPortal(
     <article className="papier" aria-hidden="true">
@@ -45,7 +47,7 @@ function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages
                 <td>{e.repos ? '–' : formaterDistance(e.temps.metres)}</td>
                 <td>{e.repos ? '–' : <>+ {e.temps.plus} m<br />− {e.temps.moins} m</>}</td>
                 <td>{e.repos ? '–' : formaterDuree(e.temps.heures)}</td>
-                <td>{limite ? (limite.deNuit ? 'jour trop court' : formaterHeure(limite.limite)) : '–'}</td>
+                <td>{limite ? (limite.deNuit ? 'jour trop court' : formaterHeure(limite.limite, fuseauDe(rando.ligne[0]!))) : '–'}</td>
                 <td>{j ? <>{decrireTemps(j.code)} {Math.round(j.tmin ?? 0)} à {Math.round(j.tmax ?? 0)} °C{aSurveiller(j).length > 0 && ` (${aSurveiller(j).join(', ')})`}</> : '–'}</td>
               </tr>
             );

@@ -92,4 +92,4 @@ export function departLimite(p: [number, number], date: string, heures: number):
   return { limite, deNuit: limite < s.lever };
 }
 
-export const formaterHeure = (d: Date): string => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+export const formaterHeure = (d: Date, fuseau?: string | undefined): string => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit', ...(fuseau ? { timeZone: fuseau } : {}) });

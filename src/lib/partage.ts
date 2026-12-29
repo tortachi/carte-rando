@@ -1,5 +1,5 @@
 // Partage d'une rando préparée, par fichier : tout sauf les cartes, trop lourdes, à retélécharger.
-import type { Commerce, CategorieLieu, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Sortie, Trace, Zone } from '../types';
+import type { Commerce, CategorieLieu, Motif, Signalement, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Sortie, Trace, Zone } from '../types';
 import { longueur } from './geo';
 
 const FORMAT = 'carte-rando';
@@ -11,7 +11,7 @@ export const sansCartes = ({ cartes: _cartes, pentes: _pentes, releves, ...rando
 };
 
 export const ecrirePartage = (r: Randonnee): string => {
-  const { sac: _sac, sacPerso: _perso, ...rando } = sansCartes(r); // le sac est personnel
+  const { sac: _sac, sacPerso: _perso, signalements: _s, ...rando } = sansCartes(r); // le sac et les signalements sont personnels
   return JSON.stringify({ format: FORMAT, version: 1, rando });
 };
 
@@ -101,7 +101,14 @@ const commerce = (v: unknown): Commerce => {
   return {
     id: chaine(c.id), nom: chaine(c.nom), type: parmi<Commerce['type']>('courses', 'pain', 'repas')(c.type), nature: chaine(c.nature),
     position: position(c.position), d: nombre(c.d), ecart: nombre(c.ecart),
-    ...option('horaires', c.horaires, chaine), ...option('tel', c.tel, chaine), ...option('majLe', c.majLe, date),
+    ...option('horaires', c.horaires, chaine), ...option('tel', c.tel, chaine), ...option('majLe', c.majLe, date), ...option('verifieLe', c.verifieLe, nombre),
+  };
+};
+export const signalement = (v: unknown): Signalement => {
+  const s = objet(v);
+  return {
+    commerce: chaine(s.commerce), nom: chaine(s.nom), nature: chaine(s.nature), position: position(s.position), le: date(s.le),
+    motif: parmi<Motif>('ferme', 'horaires', 'absent', 'autre')(s.motif), ...option('texte', s.texte, chaine), ...(s.envoye === true ? { envoye: true } : {}),
   };
 };
 const zone = (v: unknown): Zone => {

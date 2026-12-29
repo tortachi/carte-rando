@@ -1,10 +1,11 @@
 // Les journées de marche, avec la nuit et la météo prévue de chacune.
 import { memo, useMemo } from 'react';
-import { formaterInstant, formaterJour } from '../lib/dates';
+import { formaterInstant, formaterJour, instantA } from '../lib/dates';
 import { ensoleillement } from '../lib/ensoleillement';
 import { etapesDe } from '../lib/etapes';
 import { positionA } from '../lib/geo';
 import type { Relief } from '../lib/relief';
+import { fuseauDe } from '../lib/territoires';
 import { departLimite, formaterDistance, formaterDuree, formaterHeure } from '../lib/temps';
 import type { Randonnee, Reglages } from '../types';
 import LigneMeteo from './LigneMeteo';
@@ -13,8 +14,11 @@ import Soleil from './Soleil';
 function Etapes({ rando, reglages, relief }: { rando: Randonnee; reglages: Reglages; relief: Relief | null }) {
   const etapes = useMemo(() => etapesDe(rando, reglages), [rando.ligne, rando.profil, rando.pois, rando.nuits, rando.depart, rando.meteo, reglages]);
   const heure = rando.heureDepart ?? '08:00';
+  // L'heure du parcours, pas celle du téléphone : on prépare souvent La Réunion depuis la métropole.
+  const fuseau = fuseauDe(rando.ligne[0]!);
+  const decale = fuseau !== undefined && etapes[0] !== undefined && instantA(etapes[0].date, heure, fuseau).getTime() !== instantA(etapes[0].date, heure).getTime();
   const soleils = useMemo(
-    () => etapes.map((e) => relief && ensoleillement(relief, rando.ligne, rando.profil, e.de, e.a, new Date(`${e.date}T${heure}:00`), reglages)),
+    () => etapes.map((e) => relief && ensoleillement(relief, rando.ligne, rando.profil, e.de, e.a, instantA(e.date, heure, fuseau), reglages)),
     [relief, etapes, heure],
   );
 
@@ -30,15 +34,16 @@ function Etapes({ rando, reglages, relief }: { rando: Randonnee; reglages: Regla
               {t.heures > reglages.heuresParJour + 0.01 && <span className="trop">⚠ Plus de {reglages.heuresParJour} h de marche.</span>}
               {limite && (
                 <span className={limite.deNuit ? 'trop' : 'note'}>
-                  {limite.deNuit ? '⚠ Le jour est trop court pour cette étape, pauses comprises.' : `Partez avant ${formaterHeure(limite.limite)} pour arriver de jour, pauses comprises.`}
+                  {limite.deNuit ? '⚠ Le jour est trop court pour cette étape, pauses comprises.' : `Partez avant ${formaterHeure(limite.limite, fuseau)} pour arriver de jour, pauses comprises.`}
                 </span>
               )}
-              {soleils[i] && <Soleil e={soleils[i]!} />}
+              {soleils[i] && <Soleil e={soleils[i]!} fuseau={fuseau} />}
               {prevision ? <LigneMeteo prevision={prevision} /> : rando.meteo && <span className="note">Pas de prévision pour ce jour (16 jours au plus).</span>}
             </li>
           );
         })}
       </ol>
+      {decale && <p className="note">🕗 Heures données à l’heure du parcours, pas à celle de ce téléphone.</p>}
       {rando.meteo && (
         <p className="note">
           Prévision relevée le {formaterInstant(rando.meteo.releveLe)}, au point le plus haut de l’étape.{' '}

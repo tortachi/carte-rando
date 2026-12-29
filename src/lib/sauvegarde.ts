@@ -3,7 +3,7 @@
 // Les images restent telles quelles : pas de conversion, qui saturerait la mémoire d'un téléphone.
 import { REGLAGES_PAR_DEFAUT, type Randonnee, type Reglages } from '../types';
 import * as db from './db';
-import { chaine, invalide, liste, lireRando, nombre, objet, option, position, sansCartes } from './partage';
+import { chaine, invalide, liste, lireRando, nombre, objet, option, position, sansCartes, signalement } from './partage';
 
 const FORMAT = 'carte-rando-sauvegarde';
 
@@ -52,6 +52,7 @@ export async function lireSauvegarde(fichier: Blob): Promise<{ contenu: Contenu;
       ...lireRando(r, id, nombre(r.creeLe)),
       ...option('sac', r.sac, (s) => liste(s).map(chaine)),
       ...option('sacPerso', r.sacPerso, (s) => liste(s).map(chaine)),
+      ...option('signalements', r.signalements, (s) => liste(s).map(signalement)),
     };
     const journal = liste(x.journal, 2_000_000).map((v): db.PointJournal => {
       const p = objet(v);

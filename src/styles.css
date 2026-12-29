@@ -150,3 +150,4 @@ input[type='text'] { flex: 1; min-width: 0; min-height: 44px; font: 16px system-
 .etranger summary { color: var(--foret); font-weight: 600; }
 .etranger summary::before { content: '▸'; margin-right: 8px; }
 .etranger[open] summary::before { content: '▾'; }
+.apercu-note { white-space: pre-line; overflow-wrap: anywhere; margin: 0 0 6px; }

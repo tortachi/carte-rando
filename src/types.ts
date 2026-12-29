@@ -99,6 +99,23 @@ export interface Commerce {
   tel?: string;
   /** Dernier contrôle ou dernière modification (AAAA-MM-JJ). */
   majLe?: string;
+  /** Relu à part, avec son village, après la lecture de tout le parcours. */
+  verifieLe?: number;
+}
+
+export type Motif = 'ferme' | 'horaires' | 'absent' | 'autre';
+
+/** Erreur constatée sur place, à partager avec OpenStreetMap. */
+export interface Signalement {
+  /** Identifiant du commerce. */
+  commerce: string;
+  nom: string;
+  nature: string;
+  position: Position;
+  motif: Motif;
+  texte?: string;
+  le: string;
+  envoye?: boolean;
 }
 
 /** Chemin le plus rapide pour quitter le parcours et rejoindre une route. */
@@ -171,6 +188,7 @@ export interface Randonnee {
   pentes?: Pentes;
   zones?: Zone[];
   commerces?: Commerce[];
+  signalements?: Signalement[];
   origine?: { source: Trace['source']; majLe?: string };
   /** Heure de départ de chaque étape (HH:MM). */
   heureDepart?: string;

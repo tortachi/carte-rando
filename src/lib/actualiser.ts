@@ -5,6 +5,8 @@ import { calculerLieux, calculerSorties, calculerZones } from './calcul';
 import { profilIgn } from './elevation';
 import { pointsHauts, releverMeteo } from './meteo';
 import { telechargerRelief } from './relief';
+import { longueur } from './geo';
+import { direChangements, fusionner, portionDe, type Halte } from './ravitaillement';
 import { commercesLeLong } from './sources/commerces';
 import { hebergementsLeLong } from './sources/logements';
 
@@ -84,4 +86,14 @@ export async function actualiserCommerces(id: string): Promise<Randonnee | null>
   if (!avant) return null;
   const commerces = await commercesLeLong(avant.ligne);
   return (await modifierRandonnee(id, ({ releves }) => ({ commerces, releves: { ...releves, commerces: Date.now() } }))) ?? null;
+}
+
+/** Relit les commerces d'un seul village. */
+export async function revoirVillage(id: string, h: Halte): Promise<{ rando: Randonnee; texte: string } | null> {
+  const avant = await lireRandonnee(id);
+  if (!avant) return null;
+  const { de, a } = portionDe(h, longueur(avant.ligne));
+  const lus = await commercesLeLong(avant.ligne, { de, a });
+  const rando = await modifierRandonnee(id, ({ commerces = [] }) => ({ commerces: fusionner(commerces, lus, de, a, Date.now()) }));
+  return rando ? { rando, texte: direChangements(avant.commerces?.filter((c) => (c.d >= de && c.d <= a) || lus.some((l) => l.id === c.id)) ?? [], lus) } : null;
 }

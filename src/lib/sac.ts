@@ -3,6 +3,7 @@ import type { Randonnee, Reglages } from '../types';
 import { estCamping, estGarde, etapesDe } from './etapes';
 import { pointsEau } from './lieux';
 import { plusLongSansCourses } from './ravitaillement';
+import { encoreLa } from './signalements';
 import { aSurveiller } from './meteo';
 import { longueurPentes } from './pentes';
 import { formaterDistance } from './temps';
@@ -28,7 +29,7 @@ export function preparerSac(rando: Randonnee, reglages: Reglages): { rayons: Ray
   const etapes = etapesDe(rando, reglages);
   const total = etapes.at(-1)!.a;
   const nuits = rando.pois.filter((p) => rando.nuits.includes(p.id) && p.type === 'refuge');
-  const sansCourses = rando.commerces && plusLongSansCourses(rando.commerces, total);
+  const sansCourses = rando.commerces && plusLongSansCourses(encoreLa(rando.commerces, rando.signalements), total);
   const sansGardien = nuits.filter((p) => !estGarde(p));
   const jours = etapes.flatMap((e) => (e.prevision ? [e.prevision.jour] : []));
   const mois = Number(etapes[0]!.date.slice(5, 7));

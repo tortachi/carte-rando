@@ -1,5 +1,6 @@
 // Épiceries, boulangeries, restaurants et cafés d'OpenStreetMap (ODbL), lus par l'API Overpass : l'IGN ne les recense pas.
 import type { Commerce, Position } from '../../types';
+import { extraire } from '../geo';
 import { patienter } from '../http';
 import { creerProche, emprises, jourDe, type Emprise } from './bdtopo';
 
@@ -80,9 +81,10 @@ async function interrogerOverpass(texte: string): Promise<Element[]> {
   throw erreur;
 }
 
-export async function commercesLeLong(ligne: Position[]): Promise<Commerce[]> {
+/** Tout le parcours, ou seulement une `portion` : la demande est alors bien plus légère. */
+export async function commercesLeLong(ligne: Position[], portion?: { de: number; a: number }): Promise<Commerce[]> {
   const proche = creerProche(ligne, MARGE);
-  const elements = await interrogerOverpass(demande(emprises(ligne, MARGE, 10_000)));
+  const elements = await interrogerOverpass(demande(emprises(portion ? extraire(ligne, portion.de, portion.a) : ligne, MARGE, 10_000)));
   const gardes = new Map<string, Commerce>();
   for (const e of elements) {
     const c = versCommerce(e, proche);
