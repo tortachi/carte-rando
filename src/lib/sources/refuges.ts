@@ -1,5 +1,5 @@
 // Refuges, gîtes, cabanes et points d'eau de refuges.info (CC BY-SA).
-import type { Poi, PoiSurTrace, Position } from '../../types';
+import type { Fiche as Details, Poi, PoiSurTrace, Position } from '../../types';
 import { projeter } from '../geo';
 
 interface Fiche {
@@ -12,11 +12,45 @@ interface Fiche {
     coord?: { alt?: number };
     places?: { valeur?: number };
     etat?: { valeur?: string };
+    acces?: Texte;
+    remarque?: Texte;
+    proprio?: Texte;
+    info_comp?: Record<string, { nom?: string; valeur?: string | number | null }>;
+    date?: { derniere_modif?: string };
   };
+}
+
+interface Texte {
+  valeur?: string | null;
 }
 
 /** Détruit ou fermé : à ne jamais proposer pour la nuit ni pour l'eau. */
 export const horsService = (f: Fiche): boolean => /^(détruit|fermé)/i.test(f.properties.etat?.valeur ?? '');
+
+/** Texte d'une rubrique ; les fiches non remplies contiennent parfois « ? ». */
+const texte = (t?: Texte): string | undefined => {
+  const v = t?.valeur?.replace(/\r/g, '').trim();
+  return v && v !== '?' ? v : undefined;
+};
+
+export function versFiche(f: Fiche): Details {
+  const p = f.properties;
+  const acces = texte(p.acces);
+  const remarque = texte(p.remarque);
+  const contact = texte(p.proprio);
+  const numeros = `${contact ?? ''}\n${remarque ?? ''}`.match(/(?:\+33 ?|0)[1-9](?:[ .-]?\d{2}){4}/g) ?? [];
+  return {
+    ...(acces ? { acces } : {}),
+    ...(remarque ? { remarque } : {}),
+    ...(contact ? { contact } : {}),
+    equipements: Object.entries(p.info_comp ?? {})
+      // Les places sont déjà dans le résumé ; « manque un mur : non » n'apprend rien.
+      .filter(([cle, v]) => cle !== 'places' && v.nom && v.valeur && !(cle === 'manque_un_mur' && v.valeur === 'Non'))
+      .map(([, v]) => `${v.nom} : ${v.valeur}`),
+    telephones: [...new Set(numeros)],
+    ...(p.date?.derniere_modif ? { majLe: p.date.derniere_modif.slice(0, 10) } : {}),
+  };
+}
 
 export function versPoi(f: Fiche): Poi {
   const p = f.properties;
@@ -30,6 +64,7 @@ export function versPoi(f: Fiche): Poi {
       .filter(Boolean)
       .join(' · '),
     position: f.geometry.coordinates,
+    fiche: versFiche(f),
     ...(p.lien?.startsWith('https://www.refuges.info/') ? { lien: p.lien } : {}),
   };
 }
@@ -43,7 +78,7 @@ export async function poisLeLong(ligne: Position[], marge = 500): Promise<PoiSur
     .map((v) => v.toFixed(4))
     .join(',');
   const reponse = await fetch(
-    `https://www.refuges.info/api/bbox?bbox=${bbox}&type_points=cabane,refuge,gite,pt_eau&nb_points=all&detail=simple&format=geojson`,
+    `https://www.refuges.info/api/bbox?bbox=${bbox}&type_points=cabane,refuge,gite,pt_eau&nb_points=all&detail=complet&format=geojson&format_texte=texte`,
   );
   if (!reponse.ok) throw new Error(`refuges.info : ${reponse.status}`);
   const { features } = (await reponse.json()) as { features: Fiche[] };

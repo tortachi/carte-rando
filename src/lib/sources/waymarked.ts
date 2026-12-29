@@ -46,5 +46,5 @@ export async function traceWaymarked(id: string): Promise<Trace> {
   const d = await json<{ name?: string; ref?: string; route: Noeud }>(`${API}/details/relation/${Number(id)}`);
   const morceaux = chainerDansLOrdre(troncons(d.route));
   if (!morceaux.length) throw new Error('Tracé vide.');
-  return { nom: d.name ?? d.ref ?? `Itinéraire ${id}`, source: 'waymarked', morceaux };
+  return { nom: d.name ?? d.ref ?? `Itinéraire ${id}`, source: 'waymarked', morceaux, ...(d.ref ? { ref: d.ref } : {}) };
 }

@@ -1,11 +1,17 @@
 // En rando, sans réseau : alerte hors tracé, temps restant, position.
 import { useEffect, useMemo, useState } from 'react';
 import type { Suivi } from '../hooks/useSuivi';
+import { ajouterJours, aujourdHui, formaterInstant } from '../lib/dates';
 import { lireJournal } from '../lib/db';
 import { longueur } from '../lib/geo';
 import { ecrireGpx, telechargerFichier } from '../lib/gpx';
+import { meteoEtape } from '../lib/meteo';
 import { coucherSoleil, formaterDistance, formaterDuree, tempsRestant } from '../lib/temps';
-import type { Randonnee, Reglages } from '../types';
+import type { PoiSurTrace, Randonnee, Reglages } from '../types';
+import FicheRefuge from './FicheRefuge';
+import LigneMeteo from './LigneMeteo';
+import ModePoche from './ModePoche';
+import Profil from './Profil';
 
 interface Props {
   rando: Randonnee;
@@ -21,8 +27,9 @@ const heure = (d: Date) => d.toLocaleTimeString('fr-FR', { hour: '2-digit', minu
 export default function Navigation({ rando, suivi, reglages, surReglages, suivre, surRecentrer }: Props) {
   // Les heures d'arrivée avancent même sans nouveau relevé.
   const [, setTic] = useState(0);
+  const [poche, setPoche] = useState(false);
   useEffect(() => {
-    const minuterie = setInterval(() => setTic((n) => n + 1), 60_000);
+    const minuterie = setInterval(() => setTic((n) => n + 1), 20_000);
     return () => clearInterval(minuterie);
   }, []);
 
@@ -32,10 +39,21 @@ export default function Navigation({ rando, suivi, reglages, surReglages, suivre
   const soir = devant.find((p) => rando.nuits.includes(p.id));
   const eau = devant.find((p) => p.type === 'eau');
   const buts = [
-    refuge && { titre: 'Prochain refuge', nom: refuge.nom, d: refuge.d },
-    soir && soir !== refuge && { titre: 'Ce soir', nom: soir.nom, d: soir.d },
-    { titre: 'Fin de la rando', nom: 'Arrivée', d: total },
-  ].filter((b): b is { titre: string; nom: string; d: number } => Boolean(b));
+    refuge && { titre: 'Prochain refuge', nom: refuge.nom, d: refuge.d, poi: refuge },
+    soir && soir !== refuge && { titre: 'Ce soir', nom: soir.nom, d: soir.d, poi: soir },
+    { titre: 'Fin de la rando', nom: 'Arrivée', d: total, poi: undefined },
+  ].filter((b): b is { titre: string; nom: string; d: number; poi: PoiSurTrace | undefined } => Boolean(b));
+
+  // Météo de ce qui reste à marcher aujourd'hui, puis de l'étape de demain.
+  const jour = aujourdHui();
+  const apres = devant.filter((p) => rando.nuits.includes(p.id))[1];
+  const meteo = [
+    { titre: 'Aujourd’hui', prevision: meteoEtape(rando.meteo, jour, suivi.d, soir?.d ?? total) },
+    ...(soir ? [{ titre: 'Demain', prevision: meteoEtape(rando.meteo, ajouterJours(jour, 1), soir.d, apres?.d ?? total) }] : []),
+  ];
+
+  const prochain = soir ?? refuge;
+  const enPoche = tempsRestant(rando.profil, suivi.d, prochain?.d ?? total, reglages);
 
   const bandeau = suivi.hors
     ? `⚠ Hors du tracé : ${Math.round(suivi.ecart ?? 0)} m`
@@ -63,7 +81,9 @@ export default function Navigation({ rando, suivi, reglages, surReglages, suivre
           {suivi.actif ? 'Arrêter le GPS' : 'Démarrer le GPS'}
         </button>
         {suivi.actif && !suivre && <button type="button" className="btn" onClick={surRecentrer}>Recentrer</button>}
+        <button type="button" className="btn" onClick={() => { if (!suivi.actif) suivi.demarrer(); setPoche(true); }}>Mode poche</button>
       </div>
+      {poche && <ModePoche suivi={suivi} but={{ nom: prochain?.nom ?? 'Arrivée', ...enPoche }} surSortir={() => setPoche(false)} />}
 
       {buts.map((b) => {
         const t = tempsRestant(rando.profil, suivi.d, b.d, reglages);
@@ -78,10 +98,30 @@ export default function Navigation({ rando, suivi, reglages, surReglages, suivre
             <p className="temps">{formaterDuree(t.heures)} <span>{longue ? 'sur plusieurs jours' : `arrivée vers ${heure(arrivee)}`}</span></p>
             <p>{formaterDistance(t.metres)}{t.reliefConnu ? ` · + ${t.plus} m · − ${t.moins} m` : ' · relief inconnu'}</p>
             {tard && <p>⚠ Après le coucher du soleil ({heure(coucher)}).</p>}
+            {b.poi && <FicheRefuge poi={b.poi} />}
           </section>
         );
       })}
-      {eau && <p>💧 {eau.nom} dans {formaterDistance(eau.d - suivi.d)} (débit non garanti).</p>}
+      {eau && (
+        <>
+          <p>💧 {eau.nom} dans {formaterDistance(eau.d - suivi.d)} (débit non garanti).</p>
+          <FicheRefuge poi={eau} />
+        </>
+      )}
+      <Profil profil={rando.profil} position={suivi.d} />
+      {rando.meteo ? (
+        <section className="but" aria-label="Météo">
+          {meteo.map((m) => (
+            <div key={m.titre}>
+              <small>{m.titre}</small>
+              {m.prevision ? <LigneMeteo prevision={m.prevision} /> : <p className="note">Pas de prévision enregistrée.</p>}
+            </div>
+          ))}
+          <p className="note">Prévision du {formaterInstant(rando.meteo.releveLe)} · Open-Meteo.com</p>
+        </section>
+      ) : (
+        <p className="note">Aucune météo enregistrée : actualisez dans « Préparer » avant de partir.</p>
+      )}
       <p className="note">Parcouru : {formaterDistance(suivi.d)} sur {formaterDistance(total)}. Temps sans les pauses. L’écran doit rester allumé.</p>
 
       <details>

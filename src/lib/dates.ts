@@ -1,0 +1,17 @@
+// Dates au format AAAA-MM-JJ, sans surprise de fuseau horaire.
+const deux = (n: number) => String(n).padStart(2, '0');
+
+/** Aujourd'hui, à l'heure du téléphone. */
+export const aujourdHui = (d = new Date()): string => `${d.getFullYear()}-${deux(d.getMonth() + 1)}-${deux(d.getDate())}`;
+
+export const ajouterJours = (date: string, n: number): string =>
+  new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+/** « mer. 30 déc. » */
+export const formaterJour = (date: string): string =>
+  new Date(`${date}T12:00:00Z`)
+    .toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+    .replace(/ 1 /, ' 1er ');
+
+export const formaterInstant = (t: number): string =>
+  new Date(t).toLocaleString('fr-FR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });

@@ -16,6 +16,46 @@ export interface Poi {
   detail: string;
   position: Position;
   lien?: string;
+  /** Détails de la fiche refuges.info, gardés pour être lus sans réseau. */
+  fiche?: Fiche;
+}
+
+export interface Fiche {
+  acces?: string;
+  remarque?: string;
+  contact?: string;
+  equipements: string[];
+  telephones: string[];
+  /** Dernière modification de la fiche (AAAA-MM-JJ). */
+  majLe?: string;
+}
+
+export interface MeteoJour {
+  /** AAAA-MM-JJ, à l'heure locale du lieu. */
+  date: string;
+  /** Code météo de l'OMM. */
+  code: number | null;
+  tmin: number | null;
+  tmax: number | null;
+  /** Pluie et neige fondue, en mm. */
+  pluie: number | null;
+  /** Probabilité de précipitations, en %. */
+  proba: number | null;
+  /** Rafales maximales, en km/h. */
+  rafales: number | null;
+}
+
+/** Prévision en un point haut du parcours. */
+export interface PointMeteo {
+  d: number;
+  alt: number;
+  position: Position;
+  jours: MeteoJour[];
+}
+
+export interface Meteo {
+  releveLe: number;
+  points: PointMeteo[];
 }
 
 export interface PoiSurTrace extends Poi {
@@ -32,6 +72,8 @@ export interface Trace {
   morceaux: Position[][];
   /** Altitudes du premier morceau, quand le fichier GPX les fournit. */
   altitudes?: (number | null)[] | undefined;
+  /** Référence OpenStreetMap de l'itinéraire, par exemple « GR 55 ». */
+  ref?: string;
 }
 
 export interface Tuile {
@@ -53,6 +95,11 @@ export interface Randonnee {
   manques: string[];
   /** Vrai quand toutes les cartes du parcours sont sur le téléphone. */
   cartes?: boolean;
+  /** Jour du départ (AAAA-MM-JJ). */
+  depart?: string;
+  meteo?: Meteo;
+  /** Numéro du GR, quand le parcours en suit un. */
+  gr?: string;
 }
 
 export interface Reglages {
@@ -63,6 +110,8 @@ export interface Reglages {
   monteeMh: number;
   son: boolean;
   vibration: boolean;
+  /** Durée de marche visée par jour, sans les pauses. */
+  heuresParJour: number;
 }
 
 export const REGLAGES_PAR_DEFAUT: Reglages = {
@@ -71,4 +120,5 @@ export const REGLAGES_PAR_DEFAUT: Reglages = {
   monteeMh: 400,
   son: true,
   vibration: true,
+  heuresParJour: 6,
 };

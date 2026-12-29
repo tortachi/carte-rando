@@ -55,3 +55,25 @@ progress { width: 100%; }
 .profil figcaption { font-size: 13px; color: var(--gris); }
 .reglages { display: grid; gap: 10px; padding: 10px 0; }
 summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
+a { color: var(--foret); }
+a.btn { text-decoration: none; }
+input[type='date'] { display: block; min-height: 44px; font: 16px system-ui, sans-serif; padding: 0 10px; border: 1px solid var(--gris); border-radius: 8px; background: var(--panneau); color: var(--encre); }
+.etapes { padding-left: 20px; }
+.etapes li { padding: 6px 0; border-bottom: 1px solid var(--trait); }
+.etapes strong, .etapes span { display: block; }
+.trop { color: #c2410c; font-weight: 600; }
+.meteo { display: block; margin: 2px 0; }
+.meteo small { display: block; color: var(--gris); }
+.meteo.risque { background: var(--alerte); border-radius: 6px; padding: 4px 8px; }
+.fiche { margin: 4px 0; }
+.fiche summary { color: var(--foret); font-weight: 600; }
+.fiche h4 { margin: 10px 0 2px; }
+.texte { white-space: pre-line; overflow-wrap: anywhere; margin: 2px 0; }
+.poche { position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); background: #000; color: #8a948e; text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.poche p { margin: 4px 0; }
+.poche .heure { font-size: 40px; }
+.poche .etat { font-size: 20px; }
+.poche.hors .etat { background: #a32015; color: #fff; font-size: 26px; font-weight: 700; padding: 12px; border-radius: 8px; }
+.poche .note { color: #5c6560; font-size: 14px; }
+.poche button { position: absolute; bottom: max(32px, env(safe-area-inset-bottom)); min-height: 64px; width: min(calc(100% - 40px), 320px); border: 1px solid #4a524d; border-radius: 12px; background: #000; color: #8a948e; font: 600 16px system-ui, sans-serif; }
+.poche button:active { background: #1f5c45; color: #fff; transition: background 1.5s linear; }

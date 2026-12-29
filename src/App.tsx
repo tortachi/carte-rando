@@ -50,6 +50,11 @@ export default function App() {
     void db.ecrireValeur('active', r?.id ?? null);
   };
 
+  const changerReglages = (r: Reglages) => {
+    setReglages(r);
+    void db.ecrireValeur('reglages', r);
+  };
+
   // Les références stables évitent que la carte se recadre à chaque rendu.
   const morceaux = useMemo(() => (rando ? [rando.ligne] : (trace?.morceaux ?? AUCUN_TRACE)), [rando?.id, trace]);
 
@@ -86,10 +91,7 @@ export default function App() {
               rando={rando}
               suivi={suivi}
               reglages={reglages}
-              surReglages={(r) => {
-                setReglages(r);
-                void db.ecrireValeur('reglages', r);
-              }}
+              surReglages={changerReglages}
               suivre={suivre}
               surRecentrer={() => setSuivre(true)}
             />
@@ -101,6 +103,7 @@ export default function App() {
               rando={rando}
               randos={randos}
               reglages={reglages}
+              surReglages={changerReglages}
               surTrace={setTrace}
               surRando={choisirRando}
               surChangement={recharger}

@@ -1,5 +1,5 @@
 // Géométrie des tracés : longueurs, assemblage, position le long du parcours.
-import { distance as distanceTurf, lineSliceAlong, lineString, nearestPointOnLine, point } from '@turf/turf';
+import { along, distance as distanceTurf, lineSliceAlong, lineString, nearestPointOnLine, point } from '@turf/turf';
 import type { Position } from '../types';
 
 const M = { units: 'meters' } as const;
@@ -16,6 +16,10 @@ export function cumul(ligne: Position[]): number[] {
 export const longueur = (ligne: Position[]): number => cumul(ligne).at(-1) ?? 0;
 
 /** Partie de la ligne entre deux distances. */
+/** Point situé à `d` mètres du départ. */
+export const positionA = (ligne: Position[], d: number): Position =>
+  along(lineString(ligne), d, M).geometry.coordinates as Position;
+
 export function extraire(ligne: Position[], de: number, a: number): Position[] {
   return lineSliceAlong(lineString(ligne), de, a, M).geometry.coordinates as Position[];
 }

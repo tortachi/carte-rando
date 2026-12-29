@@ -1,17 +1,24 @@
 // Préparation, avec réseau : chercher ou importer un tracé, choisir la portion et les nuits.
-import { useMemo, useState, type FormEvent } from 'react';
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { PointProfil, PoiSurTrace, Randonnee, Trace } from '../types';
+import { actualiser } from '../lib/actualiser';
+import { aujourdHui } from '../lib/dates';
 import { associerTuiles, enregistrerRandonnee, enregistrerTuile, lireRandonnee, tuilePresente } from '../lib/db';
 import { profilDepuisAltitudes, profilIgn } from '../lib/elevation';
 import { FOND_HORS_LIGNE } from '../lib/fonds';
+import { proposerNuits } from '../lib/etapes';
 import { extraire, longueur } from '../lib/geo';
 import { ecrireGpx, lireGpx, telechargerFichier } from '../lib/gpx';
+import { numeroGr } from '../lib/gr';
 import { chercherIgn, traceIgn, type Resultat } from '../lib/sources/ign';
 import { poisLeLong } from '../lib/sources/refuges';
 import { chercherWaymarked, traceWaymarked } from '../lib/sources/waymarked';
-import { denivele, formaterDistance, formaterDuree, tempsRestant } from '../lib/temps';
+import { denivele, formaterDistance } from '../lib/temps';
 import { cleTuile, creerPool, MAX_TUILES, OCTETS_PAR_TUILE, telecharger, tuilesCouloir, ZOOMS } from '../lib/tiles';
 import type { Reglages } from '../types';
+import Etapes from './Etapes';
+import FicheRefuge from './FicheRefuge';
+import LienGr from './LienGr';
 import Profil from './Profil';
 
 interface Props {
@@ -19,6 +26,7 @@ interface Props {
   rando: Randonnee | null;
   randos: Randonnee[];
   reglages: Reglages;
+  surReglages: (r: Reglages) => void;
   surTrace: (t: Trace | null) => void;
   surRando: (r: Randonnee | null) => void;
   surChangement: () => Promise<void>;
@@ -122,6 +130,7 @@ function Apercu({ trace, surTrace, surRando, surChangement, setEtat }: Props & {
   const [a, setA] = useState((Math.floor(total / 100) / 10).toFixed(1));
   const [inverse, setInverse] = useState(false);
   const [occupe, setOccupe] = useState(false);
+  const gr = numeroGr(trace.ref ?? '') ?? numeroGr(trace.nom);
 
   async function creer(e: FormEvent) {
     e.preventDefault();
@@ -151,6 +160,7 @@ function Apercu({ trace, surTrace, surRando, surChangement, setEtat }: Props & {
       pois: pois.status === 'fulfilled' ? (pois.value as PoiSurTrace[]) : [],
       nuits: [],
       manques: [profil.status === 'rejected' ? 'relief' : '', pois.status === 'rejected' ? 'refuges' : ''].filter(Boolean),
+      ...(gr ? { gr } : {}),
     };
     try {
       await enregistrerRandonnee(rando);
@@ -168,6 +178,7 @@ function Apercu({ trace, surTrace, surRando, surChangement, setEtat }: Props & {
       <button type="button" className="btn" onClick={() => surTrace(null)}>← Retour</button>
       <h2>{trace.nom}</h2>
       <p>{formaterDistance(total)}</p>
+      <LienGr numero={gr} />
       {ecarte > 500 && (
         <p className="alerte">{formaterDistance(ecarte)} ne se raccordent pas au tracé principal (variantes ou trous) et sont laissés de côté. Vérifiez-le sur la carte.</p>
       )}
@@ -181,7 +192,7 @@ function Apercu({ trace, surTrace, surRando, surChangement, setEtat }: Props & {
   );
 }
 
-function MaRando({ rando, reglages, surRando, surChangement, surSupprimer, surPartir }: Props & { rando: Randonnee }) {
+function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSupprimer, surPartir }: Props & { rando: Randonnee }) {
   const total = useMemo(() => longueur(rando.ligne), [rando.ligne]);
   const gabarit = FOND_HORS_LIGNE.url;
   const tuiles = useMemo(
@@ -193,12 +204,65 @@ function MaRando({ rando, reglages, surRando, surChangement, surSupprimer, surPa
   const [arret, setArret] = useState<AbortController | null>(null);
   const { plus, moins } = denivele(rando.profil.map((x) => x.alt));
   const refuges = rando.pois.filter((x) => x.type === 'refuge');
-  const bornes = [0, ...refuges.filter((r) => rando.nuits.includes(r.id)).map((r) => r.d).filter((d) => d > 100 && d < total - 100), total];
+  const [heures, setHeures] = useState(String(reglages.heuresParJour));
+  const [proposition, setProposition] = useState('');
+  const [actu, setActu] = useState('');
+  const [enCours, setEnCours] = useState(false);
+  // Une réponse qui arrive après « ← Mes randos » ne doit pas rouvrir la rando.
+  const affichee = useRef(true);
+  useEffect(() => {
+    affichee.current = true;
+    return () => {
+      affichee.current = false;
+    };
+  }, []);
 
-  function choisirNuit(id: string, oui: boolean) {
-    const maj = { ...rando, nuits: oui ? [...rando.nuits, id] : rando.nuits.filter((x) => x !== id) };
+  function modifier(changement: Partial<Randonnee>) {
+    const maj = { ...rando, ...changement };
     surRando(maj); // tout de suite : une case contrôlée par React reviendrait sinon en arrière
     void enregistrerRandonnee(maj).then(surChangement);
+  }
+
+  const choisirNuit = (id: string, oui: boolean) =>
+    modifier({ nuits: oui ? [...rando.nuits, id] : rando.nuits.filter((x) => x !== id) });
+
+  function proposer() {
+    const h = Number(heures);
+    if (!(h >= 2 && h <= 14)) return setProposition('Choisissez entre 2 et 14 heures.');
+    const choix = { ...reglages, heuresParJour: h };
+    surReglages(choix);
+    if (rando.nuits.length && !confirm('Remplacer les nuits déjà cochées ?')) return;
+    const { nuits, depasse } = proposerNuits(rando.profil, rando.pois, total, choix);
+    modifier({ nuits });
+    setProposition(
+      depasse
+        ? `Les refuges connus ne permettent pas de rester sous ${h} h chaque jour : voir les étapes marquées.`
+        : nuits.length
+          ? `${nuits.length} nuit(s) proposée(s). Cochez ou décochez pour ajuster.`
+          : `Faisable en une journée de moins de ${h} h.`,
+    );
+  }
+
+  async function rafraichir() {
+    setEnCours(true);
+    setActu('Mise à jour…');
+    try {
+      const bilan = await actualiser(rando.id);
+      if (!bilan) return;
+      await surChangement();
+      if (!affichee.current) return;
+      surRando(bilan.rando);
+      setActu(
+        [
+          bilan.echecs.length ? `Non mis à jour : ${bilan.echecs.join(', ')}. Réessayez plus tard, avec du réseau.` : '✓ Refuges et météo enregistrés sur le téléphone.',
+          bilan.retirees.length ? `Nuit retirée, refuge fermé ou supprimé : ${bilan.retirees.join(', ')}.` : '',
+        ].join(' ').trim(),
+      );
+    } catch {
+      setActu('Mise à jour impossible.');
+    } finally {
+      setEnCours(false);
+    }
   }
 
   async function telechargerCartes() {
@@ -226,6 +290,7 @@ function MaRando({ rando, reglages, surRando, surChangement, surSupprimer, surPa
         await surChangement();
         surRando(maj);
       }
+      void rafraichir(); // dernière occasion avant de partir : refuges et météo du jour
       setCartes(
         bilan.faites === tuiles.length
           ? `✓ Cartes complètes : utilisables sans réseau.${bilan.absentes ? ` (${bilan.absentes} image(s) introuvable(s) chez le fournisseur.)` : ''}`
@@ -245,9 +310,10 @@ function MaRando({ rando, reglages, surRando, surChangement, surSupprimer, surPa
       <button type="button" className="btn" onClick={() => surRando(null)} disabled={arret !== null}>← Mes randos</button>
       <h2>{rando.nom}</h2>
       <p>+ {plus} m · − {moins} m</p>
-      {rando.manques.length > 0 && <p className="alerte">Non obtenu à la création : {rando.manques.join(', ')}. Recréez la rando avec du réseau.</p>}
+      {rando.manques.length > 0 && <p className="alerte">Non obtenu : {rando.manques.join(', ')}. Touchez « Actualiser » avec du réseau.</p>}
       <button type="button" className="btn main" onClick={surPartir}>Partir : passer en mode En rando</button>
       <Profil profil={rando.profil} />
+      <LienGr numero={rando.gr ?? numeroGr(rando.nom)} />
 
       <h3>Cartes hors ligne</h3>
       <p>{tuiles.length} images, environ {Math.ceil((tuiles.length * OCTETS_PAR_TUILE) / 1e6)} Mo.{rando.cartes && ' ✓ Déjà sur le téléphone.'}</p>
@@ -263,6 +329,12 @@ function MaRando({ rando, reglages, surRando, surChangement, surSupprimer, surPa
       {cartes && <p role="status">{cartes}</p>}
 
       <h3>Mes nuits</h3>
+      <div className="ligne">
+        <label>Marche par jour (h)<input type="number" min="2" max="14" step="0.5" value={heures} onChange={(e) => setHeures(e.target.value)} /></label>
+        <button type="button" className="btn main" onClick={proposer} disabled={refuges.length === 0}>Proposer mes nuits</button>
+      </div>
+      {proposition && <p role="status">{proposition}</p>}
+      {refuges.some((r) => !r.fiche) && <p className="note">Fiches pas encore enregistrées : touchez « Actualiser » plus bas.</p>}
       <ul className="liste">
         {refuges.length === 0 && <li className="note">Aucun refuge à moins de 500 m.</li>}
         {refuges.map((r) => (
@@ -271,18 +343,19 @@ function MaRando({ rando, reglages, surRando, surChangement, surSupprimer, surPa
               <input type="checkbox" checked={rando.nuits.includes(r.id)} onChange={(e) => choisirNuit(r.id, e.target.checked)} />
               <span><strong>{r.nom}</strong><small>km {(r.d / 1000).toFixed(1)} · {r.detail} · à {Math.round(r.ecart)} m</small></span>
             </label>
+            <FicheRefuge poi={r} />
           </li>
         ))}
       </ul>
 
       <h3>Mes étapes</h3>
-      <ol>
-        {bornes.slice(1).map((fin, i) => {
-          const t = tempsRestant(rando.profil, bornes[i]!, fin, reglages);
-          return <li key={fin}>{formaterDistance(t.metres)} · + {t.plus} m · − {t.moins} m · environ {formaterDuree(t.heures)}</li>;
-        })}
-      </ol>
-      <p className="note">Temps sans les pauses. Vérifiez l’ouverture des refuges et la météo.</p>
+      <div className="ligne">
+        <label>Départ le<input type="date" value={rando.depart ?? aujourdHui()} onChange={(e) => e.target.value && modifier({ depart: e.target.value })} /></label>
+        <button type="button" className="btn" onClick={() => void rafraichir()} disabled={enCours || arret !== null}>Actualiser refuges et météo</button>
+      </div>
+      {actu && <p role="status">{actu}</p>}
+      <Etapes rando={rando} reglages={reglages} />
+      <p className="note">Temps sans les pauses. Réservez et vérifiez l’ouverture des refuges. En montagne enneigée, consultez le bulletin d’avalanche de Météo-France.</p>
       <div className="ligne">
         <button type="button" className="btn" onClick={() => telechargerFichier('rando.gpx', ecrireGpx(rando.nom, [rando.ligne]))}>Exporter en GPX</button>
         <button type="button" className="btn" disabled={arret !== null} onClick={() => confirm('Retirer cette rando et ses cartes du téléphone ?') && void surSupprimer(rando.id)}>Retirer</button>

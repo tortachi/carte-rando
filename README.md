@@ -9,7 +9,9 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Chercher un itinéraire à l'IGN ou parmi les GR d'OpenStreetMap, ou importer un GPX.
 - Garder une portion (du km … au km …), dans un sens ou dans l'autre.
 - Voir le tracé sur le Plan IGN (courbes de niveau, relief) et son profil.
-- Choisir ses nuits parmi les refuges à moins de 500 m, et voir les étapes.
+- Choisir ses nuits parmi les refuges à moins de 500 m, ou les faire proposer selon ses heures de marche par jour.
+- Lire la fiche de chaque refuge (téléphone, équipements, accès) et la météo prévue de chaque étape.
+- Ouvrir la page du GR sur gr-infos.com.
 - Télécharger les cartes du parcours, avec le nombre d'images et la taille estimée.
 
 **En rando (sans réseau)**
@@ -18,6 +20,8 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Alerte hors tracé (30 m par défaut) : bandeau, son, vibration.
 - Temps restant jusqu'au prochain refuge, à l'étape du soir et à l'arrivée.
 - Trace réellement marchée, exportable en GPX.
+- Profil avec « vous êtes ici », fiches refuges et dernière météo enregistrée.
+- Mode poche : écran noir et appuis bloqués, GPS actif ; maintenir puis relâcher pour sortir.
 
 ## Prérequis
 
@@ -55,6 +59,7 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 1. Installer l'appli sur l'écran d'accueil, **puis** préparer la rando dans l'appli installée
    (sur iPhone, elle ne partage pas forcément ses données avec Safari).
 2. Télécharger les cartes et attendre « Cartes complètes ».
+   La veille ou le matin, toucher « Actualiser refuges et météo ».
 3. Passer en mode avion chez soi, rouvrir l'appli et regarder la carte.
 4. Emporter une carte papier : une appli n'est pas un équipement de sécurité.
 
@@ -63,6 +68,10 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Écran verrouillé, pas de suivi.** Une page web ne reçoit plus le GPS : l'appli garde l'écran
   allumé, ce qui consomme de la batterie. Une alerte « dans la poche » demanderait une appli native.
 - **Pas de vibration sur iPhone.**
+- **Mode poche** : il économise surtout la batterie des écrans OLED, et une page web ne peut pas bloquer
+  les gestes du système ni les boutons du téléphone.
+- **Météo** : prévision à 16 jours au plus, au point le plus haut de l'étape ; elle vieillit. Ce n'est pas
+  un bulletin d'avalanche.
 - **Temps** : sans les pauses ; vitesse à plat plus temps de montée. La descente n'est pas comptée.
 - **Itinéraires** : la base IGN est incomplète pour les GR ; la source OpenStreetMap ou un GPX prennent le relais.
   Un tracé assemblé automatiquement se vérifie sur la carte.
@@ -85,7 +94,7 @@ index.html            public/manifest.json, public/icons/
 src/
   App.tsx, main.tsx, styles.css, types.ts
   sw.js               service worker (liste des fichiers injectée à la construction)
-  components/         Map.tsx, Preparation.tsx, Navigation.tsx, Profil.tsx
+  components/         Map, Preparation, Navigation, Profil, Etapes, FicheRefuge, LigneMeteo, LienGr, ModePoche
   hooks/useSuivi.ts   GPS, alerte, avancement, écran allumé
   lib/
     db.ts             IndexedDB (idb) et tuiles de leaflet.offline
@@ -93,7 +102,10 @@ src/
     gps.ts            watchPosition et sortie de tracé (@turf/turf)
     geo.ts            longueurs, assemblage des tracés, position sur le parcours
     temps.ts          temps restant, coucher du soleil
-    elevation.ts, gpx.ts, alertes.ts, fonds.ts
+    etapes.ts         nuits proposées selon les heures de marche
+    meteo.ts          points hauts et prévision Open-Meteo
+    actualiser.ts     refuges et météo relus avant le départ
+    elevation.ts, gpx.ts, alertes.ts, fonds.ts, dates.ts, gr.ts
     sources/          ign.ts, waymarked.ts, refuges.ts
 tests/                Vitest et Testing Library
 ```
@@ -108,4 +120,7 @@ Ses randos préparées ne sont pas reprises par la v2 : il faut les recréer.
 - [Géoplateforme IGN](https://geoservices.ign.fr) : Plan IGN, altitudes, itinéraires de la BD TOPO.
 - [Waymarked Trails](https://hiking.waymarkedtrails.org) et les contributeurs
   [OpenStreetMap](https://www.openstreetmap.org/copyright) (ODbL).
-- [refuges.info](https://www.refuges.info) : refuges et points d'eau (voir leur licence avant toute réutilisation).
+- [refuges.info](https://www.refuges.info) : refuges et points d'eau, © les contributeurs (CC BY-SA).
+- [Open-Meteo](https://open-meteo.com) : météo (CC BY 4.0). Gratuit pour un usage non commercial seulement,
+  avec un quota par adresse IP.
+- [gr-infos.com](https://www.gr-infos.com) : lien seulement, aucun contenu recopié.
