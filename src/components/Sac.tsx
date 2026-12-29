@@ -1,0 +1,62 @@
+// Liste du sac à cocher, adaptée à la rando et à la météo relevée.
+import { useMemo, useState, type FormEvent } from 'react';
+import { preparerSac } from '../lib/sac';
+import type { Randonnee, Reglages } from '../types';
+
+interface Props {
+  rando: Randonnee;
+  reglages: Reglages;
+  surModifier: (c: Partial<Randonnee>) => void;
+}
+
+export default function Sac({ rando, reglages, surModifier }: Props) {
+  const { rayons, meteoConnue } = useMemo(
+    () => preparerSac(rando, reglages),
+    [rando.pois, rando.lieux, rando.nuits, rando.profil, rando.meteo, rando.depart, rando.ligne, reglages],
+  );
+  const [ajout, setAjout] = useState('');
+  const perso = rando.sacPerso ?? [];
+  const tous = [
+    ...rayons,
+    ...(perso.length ? [{ titre: 'Mes ajouts', affaires: perso.map((nom) => ({ id: `perso:${nom}`, nom, raison: undefined })) }] : []),
+  ];
+  const prets = new Set(rando.sac ?? []);
+  const nombre = tous.reduce((s, r) => s + r.affaires.length, 0);
+  const faits = tous.reduce((s, r) => s + r.affaires.filter((x) => prets.has(x.id)).length, 0);
+
+  const cocher = (id: string, oui: boolean) => surModifier({ sac: oui ? [...prets, id] : [...prets].filter((x) => x !== id) });
+  const ajouter = (e: FormEvent) => {
+    e.preventDefault();
+    const nom = ajout.trim().slice(0, 80);
+    if (nom && !perso.includes(nom)) surModifier({ sacPerso: [...perso, nom] });
+    setAjout('');
+  };
+
+  return (
+    <details className="fiche">
+      <summary>🎒 Mon sac ({faits} sur {nombre})</summary>
+      {!meteoConnue && <p className="note">Liste établie en partie d’après la saison : la météo de certains jours manque encore. Actualisez à l’approche du départ.</p>}
+      {tous.map((r) => (
+        <fieldset key={r.titre} className="rayon">
+          <legend>{r.titre}</legend>
+          {r.affaires.map((x) => (
+            <div key={x.id} className="affaire">
+              <label className="coche">
+                <input type="checkbox" checked={prets.has(x.id)} onChange={(e) => cocher(x.id, e.target.checked)} />
+                <span>{x.nom}{x.raison && <small className="note"> {x.raison}</small>}</span>
+              </label>
+              {x.id.startsWith('perso:') && (
+                <button type="button" className="btn" aria-label={`Retirer ${x.nom}`} onClick={() => surModifier({ sacPerso: perso.filter((n) => n !== x.nom), sac: [...prets].filter((n) => n !== x.id) })}>✕</button>
+              )}
+            </div>
+          ))}
+        </fieldset>
+      ))}
+      <form className="ligne" onSubmit={ajouter}>
+        <input type="text" value={ajout} maxLength={80} onChange={(e) => setAjout(e.target.value)} placeholder="Ajouter une affaire" aria-label="Affaire à ajouter" />
+        <button className="btn">Ajouter</button>
+      </form>
+      {faits > 0 && <button type="button" className="btn" onClick={() => surModifier({ sac: [] })}>Tout décocher</button>}
+    </details>
+  );
+}

@@ -4,8 +4,8 @@ import { longueur } from './geo';
 
 const FORMAT = 'carte-rando';
 
-export const ecrirePartage = ({ cartes: _cartes, releves, ...rando }: Randonnee): string => {
-  // Ni cartes ni relief : l'autre téléphone les téléchargera.
+export const ecrirePartage = ({ cartes: _cartes, sac: _sac, sacPerso: _perso, releves, ...rando }: Randonnee): string => {
+  // Le sac est personnel. Ni cartes ni relief : l'autre téléphone les téléchargera.
   const { cartes: _c, relief: _r, ...dates } = releves ?? {};
   return JSON.stringify({ format: FORMAT, version: 1, rando: { ...rando, ...(releves ? { releves: dates } : {}) } });
 };

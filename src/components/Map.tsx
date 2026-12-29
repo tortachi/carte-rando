@@ -3,6 +3,7 @@ import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import { tileLayerOffline } from 'leaflet.offline';
 import 'leaflet/dist/leaflet.css';
+import type { PhotoAffichee } from '../hooks/useCarnet';
 import type { Fond } from '../lib/fonds';
 import type { Releve } from '../lib/gps';
 import { CATEGORIES, nomRoute, provenance } from '../lib/lieux';
@@ -15,6 +16,7 @@ interface Props {
   pois: PoiSurTrace[];
   lieux: Lieu[];
   sorties: Sortie[];
+  photos: PhotoAffichee[];
   releve: Releve | null;
   suivre: boolean;
   /** L'utilisateur a déplacé la carte : le recentrage automatique doit s'arrêter. */
@@ -40,10 +42,10 @@ function bulle(p: { nom: string; detail: string; note?: string; lien?: string })
   return boite;
 }
 
-export default function Carte({ fond, morceaux, pois, lieux, sorties, releve, suivre, surDeplacement, surAppui }: Props) {
+export default function Carte({ fond, morceaux, pois, lieux, sorties, photos, releve, suivre, surDeplacement, surAppui }: Props) {
   const conteneur = useRef<HTMLDivElement>(null);
   const carte = useRef<L.Map | null>(null);
-  const calques = useRef({ trace: L.layerGroup(), pois: L.layerGroup(), position: L.layerGroup() });
+  const calques = useRef({ trace: L.layerGroup(), pois: L.layerGroup(), position: L.layerGroup(), photos: L.layerGroup() });
   const categories = useRef<Record<CategorieLieu | 'sorties', L.LayerGroup>>({
     vue: L.layerGroup(), nature: L.layerGroup(), patrimoine: L.layerGroup(), passage: L.layerGroup(), eau: L.layerGroup(), sorties: L.layerGroup(),
   });
@@ -122,6 +124,18 @@ export default function Carte({ fond, morceaux, pois, lieux, sorties, releve, su
     if (sorties.length) cases['↗ Échappatoires'] = groupes.sorties;
     if (Object.keys(cases).length) choix.current = L.control.layers(undefined, cases, { position: 'topright' }).addTo(carte.current!);
   }, [lieux, sorties]);
+
+  useEffect(() => {
+    const groupe = calques.current.photos.clearLayers();
+    for (const p of photos) {
+      if (!p.position) continue;
+      const boite = bulle({ nom: p.legende || 'Photo', detail: new Date(p.date).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) });
+      boite.prepend(Object.assign(document.createElement('img'), { src: p.adresse, alt: p.legende || 'Photo de la rando', className: 'apercu' }));
+      L.marker(latlng(p.position), { icon: L.divIcon({ className: 'repere', html: '📷', iconSize: [28, 28] }), title: p.legende || 'Photo', alt: p.legende || 'Photo' })
+        .bindPopup(boite, { minWidth: 200 })
+        .addTo(groupe);
+    }
+  }, [photos]);
 
   useEffect(() => {
     const groupe = calques.current.pois.clearLayers();

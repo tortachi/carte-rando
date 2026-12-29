@@ -24,6 +24,7 @@ import FicheRefuge from './FicheRefuge';
 import LienGr from './LienGr';
 import Lieux from './Lieux';
 import Profil from './Profil';
+import Sac from './Sac';
 import Sources from './Sources';
 
 interface Props {
@@ -272,7 +273,7 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
       depasse
         ? `Les refuges connus ne permettent pas de rester sous ${h} h chaque jour : voir les étapes marquées.`
         : nuits.length
-          ? `${nuits.length} nuit(s) proposée(s). Cochez ou décochez pour ajuster.`
+          ? `${nuits.length} nuit(s) proposée(s), en refuge gardé si possible. Cochez ou décochez pour ajuster.`
           : `Faisable en une journée de moins de ${h} h.`,
     );
   }
@@ -392,6 +393,7 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
       </div>
       {actu && <p role="status">{actu}</p>}
       <Etapes rando={rando} reglages={reglages} relief={relief} />
+      <Sac rando={rando} reglages={reglages} surModifier={modifier} />
       <Sources rando={rando} />
       <FichePapier rando={rando} reglages={reglages} />
       <p className="note">Temps sans les pauses. Réservez et vérifiez l’ouverture des refuges. En montagne enneigée, consultez le bulletin d’avalanche de Météo-France.</p>
@@ -399,7 +401,7 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
         <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.gpx`, ecrireGpx(rando.nom, [rando.ligne]))}>Exporter en GPX</button>
         <button type="button" className="btn" onClick={() => window.print()}>Imprimer la fiche</button>
         <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.rando.json`, ecrirePartage(rando), 'application/json')}>Partager (fichier)</button>
-        <button type="button" className="btn" disabled={arret !== null} onClick={() => confirm('Retirer cette rando et ses cartes du téléphone ?') && void surSupprimer(rando.id)}>Retirer</button>
+        <button type="button" className="btn" disabled={arret !== null} onClick={() => confirm('Retirer cette rando, ses cartes et son carnet de photos du téléphone ?') && void surSupprimer(rando.id)}>Retirer</button>
       </div>
     </>
   );

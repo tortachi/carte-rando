@@ -11,7 +11,7 @@ import LigneMeteo from './LigneMeteo';
 import Soleil from './Soleil';
 
 function Etapes({ rando, reglages, relief }: { rando: Randonnee; reglages: Reglages; relief: Relief | null }) {
-  const etapes = useMemo(() => etapesDe(rando, reglages), [rando, reglages]);
+  const etapes = useMemo(() => etapesDe(rando, reglages), [rando.ligne, rando.profil, rando.pois, rando.nuits, rando.depart, rando.meteo, reglages]);
   const heure = rando.heureDepart ?? '08:00';
   const soleils = useMemo(
     () => etapes.map((e) => relief && ensoleillement(relief, rando.ligne, rando.profil, e.de, e.a, new Date(`${e.date}T${heure}:00`), reglages)),

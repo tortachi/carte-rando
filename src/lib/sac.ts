@@ -1,0 +1,101 @@
+// Liste du sac, déduite de la rando : nuits, saison, altitude, météo et eau.
+import type { Randonnee, Reglages } from '../types';
+import { estGarde, etapesDe } from './etapes';
+import { pointsEau } from './lieux';
+import { aSurveiller } from './meteo';
+import { formaterDistance } from './temps';
+
+export interface Affaire {
+  id: string;
+  nom: string;
+  /** Pourquoi elle est dans la liste, quand ce n'est pas évident. */
+  raison?: string;
+}
+export interface Rayon {
+  titre: string;
+  affaires: Affaire[];
+}
+
+/** Plus long trajet sans eau connue ni refuge, entre deux ravitaillements ou les extrémités. */
+export function plusLongSansEau(rando: Randonnee, total: number): number {
+  const points = [0, ...pointsEau(rando.pois, rando.lieux).map((e) => e.d), ...rando.pois.filter(estGarde).map((p) => p.d), total].sort((a, b) => a - b);
+  return points.slice(1).reduce((m, d, i) => Math.max(m, d - points[i]!), 0);
+}
+
+export function preparerSac(rando: Randonnee, reglages: Reglages): { rayons: Rayon[]; meteoConnue: boolean } {
+  const etapes = etapesDe(rando, reglages);
+  const total = etapes.at(-1)!.a;
+  const nuits = rando.pois.filter((p) => rando.nuits.includes(p.id) && p.type === 'refuge');
+  const sansGardien = nuits.filter((p) => !estGarde(p));
+  const jours = etapes.flatMap((e) => (e.prevision ? [e.prevision.jour] : []));
+  const mois = Number(etapes[0]!.date.slice(5, 7));
+  const haut = rando.profil.reduce((m, p) => Math.max(m, p.alt ?? 0), 0);
+
+  const risques = new Set(jours.flatMap(aSurveiller));
+  const froidSaison = mois >= 10 || mois <= 4;
+  const neigeSaison = haut > 1800 && (mois >= 11 || mois <= 5);
+  // Sans prévision pour tous les jours, la saison compte aussi.
+  const meteoConnue = jours.length === etapes.length;
+  const neige = risques.has('neige') || neigeSaison;
+  const froid = risques.has('gel') || neige || (!meteoConnue && (froidSaison || haut > 2200));
+  const pluie = jours.some((j) => (j.pluie ?? 0) >= 2 || (j.proba ?? 0) >= 50);
+  const chaud = jours.some((j) => (j.tmax ?? 0) >= 22) || (!meteoConnue && mois >= 6 && mois <= 9);
+  const sec = plusLongSansEau(rando, total);
+
+  const liste = (...x: (Affaire | false)[]) => x.filter((a): a is Affaire => a !== false);
+  const a = (id: string, nom: string, raison?: string): Affaire => ({ id, nom, ...(raison ? { raison } : {}) });
+  const rayons: Rayon[] = [
+    {
+      titre: 'Sécurité',
+      affaires: liste(
+        a('carte', 'Carte papier et fiche imprimée'),
+        a('telephone', 'Téléphone chargé et batterie externe', etapes.length > 1 ? `${etapes.length} jours : l’écran reste allumé pendant le suivi` : 'l’écran reste allumé pendant le suivi'),
+        a('secours', 'Trousse de secours et pansements'),
+        a('survie', 'Couverture de survie et sifflet'),
+        a('lampe', 'Lampe frontale'),
+        neige && a('avalanche', 'Détecteur (DVA), pelle et sonde, si le terrain est enneigé', risques.has('neige') ? 'neige annoncée' : `neige possible à ${Math.round(haut)} m en cette saison`),
+        neige && a('crampons', 'Raquettes ou crampons, bâtons'),
+      ),
+    },
+    {
+      titre: 'Eau et repas',
+      affaires: liste(
+        a('eau', chaud || sec > 12_000 ? 'Eau : 2 à 3 litres' : 'Eau : 1,5 à 2 litres', `jusqu’à ${formaterDistance(sec)} sans eau connue`),
+        a('traitement', 'Pastilles ou filtre pour l’eau', 'potabilité des sources non garantie'),
+        a('repas', 'Pique-niques et encas'),
+        sansGardien.length > 0 && a('rechaud', 'Réchaud, popote et repas du soir', `sans gardien : ${sansGardien.map((p) => p.nom).join(', ')}`),
+        a('dechets', 'Sac pour remporter ses déchets'),
+      ),
+    },
+    {
+      titre: 'Vêtements',
+      affaires: liste(
+        a('chaussures', 'Chaussures de marche'),
+        a('pluie', 'Veste imperméable', risques.has('vent fort') ? 'vent fort annoncé' : undefined),
+        pluie && a('housse', 'Surpantalon et housse de sac', 'pluie annoncée'),
+        a('polaire', 'Couche chaude'),
+        froid && a('gants', 'Gants, bonnet et sous-couche', risques.has('gel') ? 'gel annoncé' : 'froid possible'),
+        neige && a('guetres', 'Guêtres'),
+        (chaud || neige || haut > 1500) && a('soleil', 'Lunettes, crème solaire et chapeau'),
+        nuits.length > 0 && a('rechange', 'Rechange et affaires de toilette'),
+      ),
+    },
+    {
+      titre: 'Nuits',
+      affaires: liste(
+        nuits.length > sansGardien.length && a('drap', 'Drap de sac', 'souvent demandé en refuge gardé'),
+        nuits.length > sansGardien.length && a('bouchons', 'Bouchons d’oreilles'),
+        sansGardien.length > 0 && a('couchage', 'Sac de couchage et matelas', 'nuit sans gardien'),
+      ),
+    },
+    {
+      titre: 'Papiers',
+      affaires: liste(
+        a('papiers', 'Carte d’identité, carte Vitale, assurance secours'),
+        a('argent', 'Espèces', nuits.length > 0 ? 'tous les refuges ne prennent pas la carte' : undefined),
+        nuits.length > sansGardien.length && a('reservations', 'Réservations confirmées'),
+      ),
+    },
+  ];
+  return { rayons: rayons.filter((r) => r.affaires.length), meteoConnue };
+}

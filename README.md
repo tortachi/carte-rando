@@ -9,7 +9,8 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Chercher un itinéraire à l'IGN ou parmi les GR d'OpenStreetMap, ou importer un GPX.
 - Garder une portion (du km … au km …), dans un sens ou dans l'autre.
 - Voir le tracé sur le Plan IGN (courbes de niveau, relief) et son profil.
-- Choisir ses nuits parmi les refuges à moins de 500 m, ou les faire proposer selon ses heures de marche par jour.
+- Choisir ses nuits parmi les refuges à moins de 500 m, ou les faire proposer selon ses heures de marche par jour,
+  en refuge gardé si possible.
 - Lire la fiche de chaque refuge (téléphone, équipements, accès) et la météo prévue de chaque étape.
 - Ouvrir la page du GR sur gr-infos.com.
 - Repérer en chemin les points de vue, lacs, cascades, grottes, cols, monuments et points d'eau de l'IGN (⭐ : importants selon l'IGN).
@@ -17,6 +18,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Savoir quand chaque étape est au soleil ou à l'ombre des montagnes, et jusqu'à quelle heure au bout de l'étape.
 - Consulter la source et la date de chaque donnée.
 - Voir, pour chaque étape, l'heure limite de départ pour arriver de jour, pauses comprises.
+- Cocher son sac : liste adaptée aux nuits, à la saison, à l'altitude, à la météo et à l'eau.
 - Imprimer une fiche A4 (ou l'enregistrer en PDF) : étapes, téléphones des refuges, eau, routes proches, profil.
 - Partager une rando préparée par fichier (sans les cartes, à retélécharger sur l'autre téléphone).
 - Télécharger les cartes du parcours, avec le nombre d'images et la taille estimée.
@@ -33,6 +35,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Allure du jour comparée aux temps prévus, hors pauses, pour corriger les réglages en un appui.
 - Trace réellement marchée, exportable en GPX avec les heures, coupée là où le suivi s'est interrompu.
 - Profil avec « vous êtes ici », fiches refuges et dernière météo enregistrée.
+- Carnet : photos placées sur le parcours, légendes, résumé de chaque journée, export en page web.
 - Annonces vocales, à activer : refuge, eau, montée, lieu à voir, sortie de tracé. Avec le mode poche, le téléphone reste rangé.
 - Mode poche : écran noir et appuis bloqués, GPS actif ; maintenir puis relâcher pour sortir.
 
@@ -91,6 +94,9 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Repli** : l'abri le plus proche est cherché le long du tracé seulement.
 - **Échappatoires** : sentiers et routes de la BD TOPO à moins de 2,5 km environ du tracé, 2 h 30 de marche au plus. État du terrain, neige,
   fermetures et difficulté inconnus.
+- **Carnet** : photos réduites à 1600 pixels, gardées sur ce téléphone seulement ; la page exportée les contient, avec le tracé.
+  Une photo sans position est placée d'après son heure et la trace marchée. « Gardé » ne dit pas si le gardien est là en cette saison.
+- **Sac** : une aide-mémoire, pas un avis de sécurité.
 - **Voix** : celle du téléphone ; sans réseau, il faut une voix française installée. Le volume et le mode silencieux s'appliquent.
 - **Fiche à imprimer** : sur une très longue rando, les listes sont raccourcies ou passent sur une deuxième page.
 - **Soleil** : ombre du relief seulement, à 35 m près ; ni nuages, ni forêt, ni bâtiments.
@@ -117,8 +123,8 @@ src/
   App.tsx, main.tsx, styles.css, types.ts
   sw.js               service worker (liste des fichiers injectée à la construction)
   components/         Map, Preparation, Navigation, Profil, Etapes, FicheRefuge, LigneMeteo, LienGr, ModePoche, Secours, Barriere,
-                      Lieux, Soleil, Sources, FichePapier, Vue3D (MapLibre, chargée à la demande)
-  hooks/useSuivi.ts   GPS, alerte, avancement, écran allumé
+                      Lieux, Soleil, Sources, FichePapier, Sac, CarnetRando, Vue3D (MapLibre, chargée à la demande)
+  hooks/              useSuivi (GPS, alerte, avancement, écran allumé), useAnnonces, useCarnet, useMiseAJour
   lib/
     db.ts             IndexedDB (idb) et tuiles de leaflet.offline
     tiles.ts, tiles.worker.ts   couloir de tuiles et téléchargement par lots
@@ -130,6 +136,8 @@ src/
     partage.ts        rando partagée par fichier
     relief.ts, ensoleillement.ts   relief IGN gardé sur le téléphone, soleil et ombre
     annonces.ts, voix.ts  annonces vocales
+    sac.ts                liste du sac
+    carnet.ts, exif.ts, image.ts   carnet, date et position des photos
     montee.ts, lieux.ts   montées, présentation des lieux, eau et échappatoires
     etat.ts, http.ts, demander.ts
     etapes.ts         nuits proposées selon les heures de marche

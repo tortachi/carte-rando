@@ -33,11 +33,14 @@ export function etapesDe(rando: Randonnee, reglages: Reglages): Etape[] {
   });
 }
 
-/** Coût d'un découpage, comparé terme à terme : heures en trop, nombre de jours, inégalité des journées. */
-type Cout = [number, number, number];
+/** Refuge gardé ou gîte : repas, couchage, et quelqu'un sur place. */
+export const estGarde = (p: Pick<PoiSurTrace, 'type' | 'detail'>): boolean => p.type === 'refuge' && /^(refuge gardé|gîte)/i.test(p.detail);
+
+/** Coût d'un découpage, comparé terme à terme : heures en trop, nombre de jours, nuits sans gardien, inégalité des journées. */
+type Cout = [number, number, number, number];
 
 const meilleur = (a: Cout, b: Cout): boolean => {
-  for (let i = 0; i < 3; i++) if (Math.abs(a[i]! - b[i]!) > 1e-9) return a[i]! < b[i]!;
+  for (let i = 0; i < 4; i++) if (Math.abs(a[i]! - b[i]!) > 1e-9) return a[i]! < b[i]!;
   return false;
 };
 
@@ -47,7 +50,7 @@ export const candidats = (pois: PoiSurTrace[], total: number): PoiSurTrace[] =>
 
 /**
  * Choisit les nuits : le moins de dépassement possible, puis le moins de jours,
- * puis les journées les plus égales. `depasse` signale qu'une journée reste trop longue.
+ * puis les refuges gardés, puis les journées les plus égales. `depasse` signale qu'une journée reste trop longue.
  */
 export function proposerNuits(
   profil: PointProfil[],
@@ -57,7 +60,7 @@ export function proposerNuits(
 ): { nuits: string[]; depasse: boolean } {
   const refuges = candidats(pois, total);
   const bornes = [0, ...refuges.map((r) => r.d), total];
-  const couts: Cout[] = [[0, 0, 0]];
+  const couts: Cout[] = [[0, 0, 0, 0]];
   const depuis: number[] = [0];
   for (let j = 1; j < bornes.length; j++) {
     for (let i = 0; i < j; i++) {
@@ -65,7 +68,8 @@ export function proposerNuits(
       const c: Cout = [
         couts[i]![0] + Math.max(0, h - reglages.heuresParJour),
         couts[i]![1] + 1,
-        couts[i]![2] + h * h,
+        couts[i]![2] + (j <= refuges.length && !estGarde(refuges[j - 1]!) ? 1 : 0),
+        couts[i]![3] + h * h,
       ];
       if (!couts[j] || meilleur(c, couts[j]!)) {
         couts[j] = c;

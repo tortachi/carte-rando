@@ -14,6 +14,17 @@ export interface PointJournal {
   d?: number;
 }
 
+export interface Photo {
+  id: string;
+  rando: string;
+  date: number;
+  position?: Position;
+  /** Avancement sur le parcours, en mètres. */
+  d?: number;
+  legende: string;
+  image: Blob;
+}
+
 interface Schema extends DBSchema {
   randonnees: { key: string; value: Randonnee };
   /** Tuiles utilisées par chaque randonnée, pour ne supprimer que celles qui ne servent plus. */
@@ -21,14 +32,16 @@ interface Schema extends DBSchema {
   valeurs: { key: string; value: unknown };
   journal: { key: [string, number]; value: PointJournal };
   relief: { key: string; value: Uint16Array };
+  photos: { key: string; value: Photo; indexes: { rando: string } };
 }
 
 let base: Promise<IDBPDatabase<Schema>> | undefined;
 
 function ouvrir(): Promise<IDBPDatabase<Schema>> {
-  base ??= openDB<Schema>('carte-rando', 2, {
+  base ??= openDB<Schema>('carte-rando', 3, {
     upgrade(db, avant) {
       if (avant < 2) db.createObjectStore('relief');
+      if (avant < 3) db.createObjectStore('photos', { keyPath: 'id' }).createIndex('rando', 'rando');
       if (avant >= 1) return;
       db.createObjectStore('randonnees', { keyPath: 'id' });
       db.createObjectStore('tuiles', { keyPath: 'id' });
@@ -77,7 +90,7 @@ export async function associerTuiles(id: string, cles: string[]): Promise<void> 
   await (await ouvrir()).put('tuiles', { id, cles });
 }
 
-/** Retire la randonnée, sa trace réelle et les tuiles qu'aucune autre n'utilise. */
+/** Retire la randonnée, sa trace réelle, ses photos et les tuiles qu'aucune autre n'utilise. */
 export async function supprimerRandonnee(id: string): Promise<void> {
   const db = await ouvrir();
   const tout = await db.getAll('tuiles');
@@ -88,6 +101,7 @@ export async function supprimerRandonnee(id: string): Promise<void> {
   const reliefGarde = new Set(randos.filter((r) => r.id !== id).flatMap((r) => tuilesRelief(r.ligne)));
   for (const r of randos) if (r.id === id) for (const k of tuilesRelief(r.ligne)) if (!reliefGarde.has(k)) await db.delete('relief', k);
   await db.delete('journal', IDBKeyRange.bound([id, 0], [id, Infinity]));
+  for (const photo of await db.getAllKeysFromIndex('photos', 'rando', id)) await db.delete('photos', photo);
   await db.delete('valeurs', `avancement:${id}`);
   await db.delete('randonnees', id);
 }
@@ -96,6 +110,18 @@ export const tuilePresente = (cle: string): Promise<boolean> => hasTile(cle);
 
 export const enregistrerTuile = (gabarit: string, t: Tuile, cle: string, blob: Blob) =>
   saveTile({ key: cle, url: cle, urlTemplate: gabarit, ...t, createdAt: Date.now() }, blob);
+
+export async function listerPhotos(id: string): Promise<Photo[]> {
+  return (await (await ouvrir()).getAllFromIndex('photos', 'rando', id)).sort((a, b) => a.date - b.date);
+}
+
+export async function enregistrerPhoto(p: Photo): Promise<void> {
+  await (await ouvrir()).put('photos', p);
+}
+
+export async function supprimerPhoto(id: string): Promise<void> {
+  await (await ouvrir()).delete('photos', id);
+}
 
 export const reliefPresent = async (k: string): Promise<boolean> => (await (await ouvrir()).getKey('relief', k)) !== undefined;
 

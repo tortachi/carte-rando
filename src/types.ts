@@ -148,6 +148,9 @@ export interface Randonnee {
   origine?: { source: Trace['source']; majLe?: string };
   /** Heure de départ de chaque étape (HH:MM). */
   heureDepart?: string;
+  /** Affaires déjà dans le sac, et celles ajoutées à la main. */
+  sac?: string[];
+  sacPerso?: string[];
 }
 
 export interface Reglages {

@@ -1,7 +1,9 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import Carte from './components/Map';
+import CarnetRando from './components/CarnetRando';
 import Navigation from './components/Navigation';
 import Preparation from './components/Preparation';
+import { useCarnet } from './hooks/useCarnet';
 import { useMiseAJour } from './hooks/useMiseAJour';
 import { useSuivi } from './hooks/useSuivi';
 import * as db from './lib/db';
@@ -36,6 +38,7 @@ export default function App() {
   const [en3D, setEn3D] = useState(false);
   const [panne, setPanne] = useState(false);
   const suivi = useSuivi(rando, reglages);
+  const carnet = useCarnet(rando);
   const miseAJour = useMiseAJour();
 
   const recharger = useCallback(async () => setRandos(await db.listerRandonnees()), []);
@@ -98,6 +101,7 @@ export default function App() {
             pois={rando?.pois ?? AUCUN_POI}
             lieux={rando?.lieux ?? AUCUN_LIEU}
             sorties={rando?.sorties ?? AUCUNE_SORTIE}
+            photos={carnet.photos}
             releve={suivi.releve}
             suivre={suivre}
             surDeplacement={() => setSuivre(false)}
@@ -135,6 +139,7 @@ export default function App() {
               surPartir={() => choisirMode('marche')}
             />
           </div>
+          {rando && <CarnetRando key={rando.id} rando={rando} carnet={carnet} suivi={suivi} />}
         </div>
       </main>
       {en3D && rando && (
