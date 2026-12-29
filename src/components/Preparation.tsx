@@ -6,7 +6,7 @@ import { aujourdHui } from '../lib/dates';
 import { associerTuiles, enregistrerRandonnee, enregistrerTuile, lireRelief, modifierRandonnee, supprimerCartes, tuilePresente } from '../lib/db';
 import { extraireProfil, profilDepuisAltitudes, profilIgn } from '../lib/elevation';
 import { FOND_HORS_LIGNE } from '../lib/fonds';
-import { proposerNuits } from '../lib/etapes';
+import { MAX_NUITS_SUR_PLACE, proposerNuits } from '../lib/etapes';
 import { extraire, longueur } from '../lib/geo';
 import { ecrireGpx, lireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
 import { numeroGr } from '../lib/gr';
@@ -284,6 +284,9 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
   const choisirNuit = (id: string, oui: boolean) =>
     modifier({ nuits: oui ? [...rando.nuits, id] : rando.nuits.filter((x) => x !== id) });
 
+  const compterNuits = (id: string, n: number) =>
+    modifier({ nuits: [...rando.nuits.filter((x) => x !== id), ...Array<string>(n).fill(id)] });
+
   function proposer() {
     const h = Number(heures);
     if (!(h >= 2 && h <= 14)) return setProposition('Choisissez entre 2 et 14 heures.');
@@ -428,6 +431,14 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
               <input type="checkbox" checked={rando.nuits.includes(r.id)} onChange={(e) => choisirNuit(r.id, e.target.checked)} />
               <span><strong>{r.nom}</strong><small>km {(r.d / 1000).toFixed(1)} · {r.detail} · à {Math.round(r.ecart)} m</small></span>
             </label>
+            {rando.nuits.includes(r.id) && (
+              <label className="sejour">
+                Sur place{' '}
+                <select value={rando.nuits.filter((x) => x === r.id).length} onChange={(e) => compterNuits(r.id, Number(e.target.value))} aria-label={`Nuits à ${r.nom}`}>
+                  {Array.from({ length: MAX_NUITS_SUR_PLACE }, (_, i) => <option key={i} value={i + 1}>{i === 0 ? '1 nuit' : `${i + 1} nuits, ${i} jour${i > 1 ? 's' : ''} de repos`}</option>)}
+                </select>
+              </label>
+            )}
             <FicheRefuge poi={r} />
           </li>
         ))}

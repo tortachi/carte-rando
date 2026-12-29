@@ -21,12 +21,12 @@ function Etapes({ rando, reglages, relief }: { rando: Randonnee; reglages: Regla
   return (
     <>
       <ol className="etapes">
-        {etapes.map(({ id, nom, date, a, temps: t, prevision }, i) => {
-          const limite = departLimite(positionA(rando.ligne, a), date, t.heures);
+        {etapes.map(({ id, nom, date, a, temps: t, prevision, repos }, i) => {
+          const limite = !repos && departLimite(positionA(rando.ligne, a), date, t.heures);
           return (
-            <li key={id}>
-              <strong>{formaterJour(date)} · {id === 'arrivee' ? nom : `nuit : ${nom}`}</strong>
-              <span>{formaterDistance(t.metres)} · + {t.plus} m · − {t.moins} m · environ {formaterDuree(t.heures)}</span>
+            <li key={date}>
+              <strong>{formaterJour(date)} · {id === 'arrivee' ? nom : `${repos ? 'repos, ' : ''}nuit : ${nom}`}</strong>
+              {repos ? <span>Jour de repos sur place.</span> : <span>{formaterDistance(t.metres)} · + {t.plus} m · − {t.moins} m · environ {formaterDuree(t.heures)}</span>}
               {t.heures > reglages.heuresParJour + 0.01 && <span className="trop">⚠ Plus de {reglages.heuresParJour} h de marche.</span>}
               {limite && (
                 <span className={limite.deNuit ? 'trop' : 'note'}>

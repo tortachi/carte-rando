@@ -6,6 +6,7 @@ import { adapterReglages, allureReelle, type Allure } from '../lib/allure';
 import { ajouterJours, aujourdHui, formaterInstant } from '../lib/dates';
 import { lireJournal } from '../lib/db';
 import { texteSuivi } from '../lib/etat';
+import { etapesDe } from '../lib/etapes';
 import { longueur } from '../lib/geo';
 import { couperTrace, ecrireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
 import { CATEGORIES, echappatoires, pointsEau } from '../lib/lieux';
@@ -46,6 +47,11 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
   useAnnonces(rando, total, suivi, reglages);
   const devant = rando.pois.filter((p) => p.d > suivi.d + 50 && p.d < total - 50);
   const refuge = devant.find((p) => p.type === 'refuge');
+  const jour = aujourdHui();
+  // À l'étape du jour, ou en repos : la nuit de ce soir est ici, pas au refuge suivant.
+  const etapes = useMemo(() => (rando.depart ? etapesDe(rando, reglages) : []), [rando, reglages]);
+  const duJour = etapes.findIndex((e) => e.date === jour);
+  const surPlace = duJour >= 0 && etapes[duJour]!.id !== 'arrivee' && Math.abs(etapes[duJour]!.a - suivi.d) <= 300 ? etapes[duJour]! : undefined;
   const soir = devant.find((p) => rando.nuits.includes(p.id));
   const eaux = useMemo(() => pointsEau(rando.pois, rando.lieux), [rando.pois, rando.lieux]);
   const eau = eaux.find((p) => p.d > suivi.d + 50);
@@ -54,17 +60,23 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
   const montee = monteeSuivante(cotes, rando.profil, suivi.d, reglages);
   const buts = [
     refuge && { titre: 'Prochain refuge', nom: refuge.nom, d: refuge.d, poi: refuge },
-    soir && soir !== refuge && { titre: 'Ce soir', nom: soir.nom, d: soir.d, poi: soir },
+    soir && soir !== refuge && { titre: surPlace ? 'Prochaine nuit' : 'Ce soir', nom: soir.nom, d: soir.d, poi: soir },
     { titre: 'Fin de la rando', nom: 'Arrivée', d: total, poi: undefined },
   ].filter((b): b is { titre: string; nom: string; d: number; poi: PoiSurTrace | undefined } => Boolean(b));
 
   // Météo de ce qui reste à marcher aujourd'hui, puis de l'étape de demain.
-  const jour = aujourdHui();
+  const demain = ajouterJours(jour, 1);
+  const prochaine = etapes[duJour + 1];
   const apres = devant.filter((p) => rando.nuits.includes(p.id))[1];
-  const meteo = [
-    { titre: 'Aujourd’hui', prevision: meteoEtape(rando.meteo, jour, suivi.d, soir?.d ?? total) },
-    ...(soir ? [{ titre: 'Demain', prevision: meteoEtape(rando.meteo, ajouterJours(jour, 1), soir.d, apres?.d ?? total) }] : []),
-  ];
+  const meteo = surPlace
+    ? [
+        { titre: 'Aujourd’hui', prevision: meteoEtape(rando.meteo, jour, surPlace.a, surPlace.a) },
+        { titre: 'Demain', prevision: prochaine ? prochaine.prevision : null },
+      ]
+    : [
+        { titre: 'Aujourd’hui', prevision: meteoEtape(rando.meteo, jour, suivi.d, soir?.d ?? total) },
+        ...(soir ? [{ titre: 'Demain', prevision: rando.nuits.filter((n) => n === soir.id).length > 1 ? meteoEtape(rando.meteo, demain, soir.d, soir.d) : meteoEtape(rando.meteo, demain, soir.d, apres?.d ?? total) }] : []),
+      ];
 
   const prochain = soir ?? refuge;
   const enPoche = tempsRestant(rando.profil, suivi.d, prochain?.d ?? total, reglages);
@@ -141,6 +153,13 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
         </div>
       )}
 
+      {surPlace && (
+        <section className="but" aria-label="Ce soir ici">
+          <small>{surPlace.repos ? 'Jour de repos' : 'Étape du jour terminée'}</small>
+          <strong>{surPlace.nom}</strong>
+          <p>Vous dormez ici ce soir.</p>
+        </section>
+      )}
       {buts.map((b) => {
         const t = tempsRestant(rando.profil, suivi.d, b.d, reglages);
         const arrivee = new Date(Date.now() + t.heures * 3_600_000);

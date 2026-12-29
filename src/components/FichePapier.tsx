@@ -31,19 +31,19 @@ function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages
         Départ {coordonnees(rando.ligne[0]!)} · arrivée {coordonnees(rando.ligne.at(-1)!)} (latitude, longitude)
         <br /><strong>Urgence : 112</strong> · SMS 114
       </p>
-      <Profil profil={rando.profil} reperes={etapes.slice(0, -1).map((e) => e.a)} />
+      <Profil profil={rando.profil} reperes={etapes.slice(0, -1).filter((e) => !e.repos).map((e) => e.a)} />
       <table>
         <thead><tr><th>Étape</th><th>Distance</th><th>Dénivelé</th><th>Marche</th><th>Partir avant</th><th>Météo prévue</th></tr></thead>
         <tbody>
           {etapes.map((e) => {
-            const limite = departLimite(positionA(rando.ligne, e.a), e.date, e.temps.heures);
+            const limite = !e.repos && departLimite(positionA(rando.ligne, e.a), e.date, e.temps.heures);
             const j = e.prevision?.jour;
             return (
-              <tr key={e.id}>
-                <td><strong>{formaterJour(e.date)}</strong><br />→ {e.nom}</td>
-                <td>{formaterDistance(e.temps.metres)}</td>
-                <td>+ {e.temps.plus} m<br />− {e.temps.moins} m</td>
-                <td>{formaterDuree(e.temps.heures)}</td>
+              <tr key={e.date}>
+                <td><strong>{formaterJour(e.date)}</strong><br />{e.repos ? 'Repos : ' : '→ '}{e.nom}</td>
+                <td>{e.repos ? '–' : formaterDistance(e.temps.metres)}</td>
+                <td>{e.repos ? '–' : <>+ {e.temps.plus} m<br />− {e.temps.moins} m</>}</td>
+                <td>{e.repos ? '–' : formaterDuree(e.temps.heures)}</td>
                 <td>{limite ? (limite.deNuit ? 'jour trop court' : formaterHeure(limite.limite)) : '–'}</td>
                 <td>{j ? <>{decrireTemps(j.code)} {Math.round(j.tmin ?? 0)} à {Math.round(j.tmax ?? 0)} °C{aSurveiller(j).length > 0 && ` (${aSurveiller(j).join(', ')})`}</> : '–'}</td>
               </tr>

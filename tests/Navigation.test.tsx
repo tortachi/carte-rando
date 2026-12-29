@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import Navigation from '../src/components/Navigation';
 import type { Suivi } from '../src/hooks/useSuivi';
+import { ajouterJours, aujourdHui } from '../src/lib/dates';
 import { REGLAGES_PAR_DEFAUT, type Randonnee } from '../src/types';
 
 const rando: Randonnee = {
@@ -34,4 +35,10 @@ it('affiche l’alerte hors tracé', () => {
 it('prévient quand les cartes ne sont pas toutes sur le téléphone', () => {
   render(<Navigation rando={{ ...rando, cartes: false }} suivi={suivi} reglages={REGLAGES_PAR_DEFAUT} surReglages={vi.fn()} surModifier={vi.fn()} suivre surRecentrer={vi.fn()} />);
   screen.getByText(/Cartes hors ligne incomplètes/);
+});
+it('le jour de repos, dit que l’on dort ici et non au refuge suivant', () => {
+  const r = { ...rando, nuits: ['1', '1', '2'], depart: ajouterJours(aujourdHui(), -1) };
+  render(<Navigation rando={r} suivi={{ ...suivi, d: 3000 }} reglages={REGLAGES_PAR_DEFAUT} surReglages={vi.fn()} surModifier={vi.fn()} suivre surRecentrer={vi.fn()} />);
+  within(screen.getByRole('region', { name: 'Ce soir ici' })).getByText('Jour de repos');
+  expect(screen.queryByRole('region', { name: 'Ce soir' })).toBeNull();
 });

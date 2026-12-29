@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ChangerPlan from '../src/components/ChangerPlan';
 import { ajouterJours, aujourdHui } from '../src/lib/dates';
+import { etapesDe } from '../src/lib/etapes';
 import { ARRIVEE, changerPlan, nuitsPossibles } from '../src/lib/plan';
 import { REGLAGES_PAR_DEFAUT, type PoiSurTrace, type Randonnee } from '../src/types';
 
@@ -12,7 +13,7 @@ const rando: Randonnee = {
   pois: [refuge('A', 10), refuge('B', 14), refuge('C', 25), refuge('D', 36)], nuits: ['B', 'C', 'D'],
 };
 const plan = (d: number, soir: string, jour = '2026-07-10', r = rando) => changerPlan(r, REGLAGES_PAR_DEFAUT, d, soir, jour);
-const appels = (p: ReturnType<typeof plan>[number]) => p.reservations.map((r) => `${r.action} ${r.refuge.id} ${r.avant?.slice(8) ?? ''}>${r.apres?.slice(8) ?? ''}`);
+const appels = (p: ReturnType<typeof plan>[number]) => p.reservations.map((r) => `${r.action} ${r.refuge.id} ${r.avant.map((x) => x.slice(8)).join('+')}>${r.apres.map((x) => x.slice(8)).join('+')}`);
 
 afterEach(cleanup);
 
@@ -53,9 +54,49 @@ describe('changement de plan', () => {
     expect(appels(plans[0]!)).toEqual(['annuler D 12>']);
   });
   it('ne propose que des nuits atteignables, y compris celle où l’on est', () => {
-    expect(nuitsPossibles(rando, REGLAGES_PAR_DEFAUT, 10_200).map((c) => c.id)).toEqual(['A', 'B', 'C', 'D', ARRIVEE]);
+    expect(nuitsPossibles(rando, REGLAGES_PAR_DEFAUT, 10_200).map((c) => c.id)).toEqual(['A', 'B', 'C', 'D', ARRIVEE, 'repos:A']);
     expect(nuitsPossibles(rando, REGLAGES_PAR_DEFAUT, 0).map((c) => c.id)).toEqual(['A', 'B', 'C', 'D']);
     expect(plan(0, 'inconnu')).toEqual([]);
+  });
+});
+
+describe('jour de repos', () => {
+  const avecRepos = { ...rando, nuits: ['B', 'D', 'B', 'C'] };
+  it('ajoute une journée sur place, sans marche, et décale les dates', () => {
+    const e = etapesDe(avecRepos, REGLAGES_PAR_DEFAUT);
+    expect(e.map((x) => [x.id, x.date.slice(8), x.repos])).toEqual([['B', '10', false], ['B', '11', true], ['C', '12', false], ['D', '13', false], ['arrivee', '14', false]]);
+    expect(e[1]!.temps).toMatchObject({ metres: 0, heures: 0 });
+  });
+  it('décidé en route : une nuit de plus ici, puis la suite', () => {
+    const plans = plan(14_000, 'repos:B', '2026-07-11');
+    const decale = plans.find((p) => p.titre === 'Décaler la suite')!;
+    expect(decale).toMatchObject({ nuits: ['B', 'B', 'C', 'D'], depart: '2026-07-10' });
+    expect(decale.etapes[0]).toMatchObject({ date: '2026-07-11', repos: true });
+    expect(appels(decale)).toEqual(['reserver B >11', 'deplacer C 11>12', 'deplacer D 12>13']);
+    expect(plans.find((p) => p.titre === 'Reprendre le plan prévu')!.nuits).toEqual(['B', 'B', 'D']);
+  });
+  it('déjà prévu : rien à changer, ni le soir de l’arrivée ni le jour même', () => {
+    for (const [soir, jour] of [['B', '2026-07-10'], ['repos:B', '2026-07-11']] as const) {
+      expect(plan(14_000, soir, jour, avecRepos).find((p) => p.titre === 'Reprendre le plan prévu')).toMatchObject({ nuits: ['B', 'B', 'C', 'D'], depart: '2026-07-10', reservations: [] });
+    }
+  });
+  it('abandonné en route : la nuit de trop est annulée', () => {
+    const p = plan(20_000, 'C', '2026-07-11', avecRepos)[0]!;
+    expect(p).toMatchObject({ nuits: ['B', 'C', 'D'], depart: '2026-07-10' });
+    expect(appels(p)).toEqual(['annuler B 11>', 'deplacer C 12>11', 'deplacer D 13>12']);
+  });
+  it('décidé le soir de l’arrivée : cette nuit et la suivante, sans toucher au départ', () => {
+    const plans = plan(14_000, 'repos:B', '2026-07-10');
+    const decale = plans.find((p) => p.titre === 'Décaler la suite')!;
+    expect(decale).toMatchObject({ nuits: ['B', 'B', 'C', 'D'], depart: '2026-07-10' });
+    expect(decale.etapes.map((e) => [e.id, e.repos]).slice(0, 2)).toEqual([['B', false], ['B', true]]);
+    expect(appels(decale)).toEqual(['reserver B >11', 'deplacer C 11>12', 'deplacer D 12>13']);
+    expect(plans.find((p) => p.titre === 'Reprendre le plan prévu')!.nuits).toEqual(['B', 'B', 'D']);
+    expect(plan(14_000, 'repos:B', '2026-07-10', avecRepos)[0]).toMatchObject({ nuits: ['B', 'B', 'C', 'D'], reservations: [] });
+  });
+  it('dans un refuge qui n’était pas prévu', () => {
+    const p = plan(10_000, 'repos:A', '2026-07-11', { ...rando, nuits: ['C', 'D'] }).find((x) => x.titre === 'Décaler la suite')!;
+    expect(p).toMatchObject({ nuits: ['A', 'A', 'C', 'D'], depart: '2026-07-10' });
   });
 });
 

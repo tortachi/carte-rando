@@ -39,6 +39,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Trace réellement marchée, exportable en GPX avec les heures, coupée là où le suivi s'est interrompu.
 - Profil avec « vous êtes ici », fiches refuges et dernière météo enregistrée.
 - Carnet : photos placées sur le parcours, légendes, résumé de chaque journée, export en page web.
+- Prévoir des jours de repos : plusieurs nuits au même refuge.
 - Changer de plan : dire où l'on dort ce soir, comparer les suites possibles, et savoir quels refuges prévenir.
 - Annonces vocales, à activer : refuge, eau, montée, lieu à voir, sortie de tracé. Avec le mode poche, le téléphone reste rangé.
 - Mode poche : écran noir et appuis bloqués, GPS actif ; maintenir puis relâcher pour sortir.
@@ -102,7 +103,7 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
   Une photo sans position est placée d'après son heure et la trace marchée. « Gardé » ne dit pas si le gardien est là en cette saison.
 - **Sauvegarde** : sans les cartes, à retélécharger. Restaurer ajoute ce qui manque et ne remplace rien ; le fichier est vérifié en entier avant.
   Il n'est pas chiffré et contient vos positions et vos photos.
-- **Changement de plan** : une nuit par étape, sans jour de repos sur place. L'appli ne connaît pas les places libres.
+- **Changement de plan** : un jour de repos est une nuit de plus au même refuge (5 nuits au plus). L'appli ne connaît pas les places libres.
 - **Zones réglementées** : limites officielles du Patrinat ; règles de sept parcs nationaux résumées à la main dans `src/lib/reglementation.ts`,
   à relire chaque année. Ailleurs, l'appli renvoie à la fiche officielle. Ni arrêtés municipaux, ni Natura 2000, ni parcs régionaux.
 - **Pentes raides** : calculées à 35 m près, un couloir étroit peut manquer. « Au-dessus » : à moins de 600 m, vue à plus de 25°, sans crête entre les deux.

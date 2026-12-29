@@ -133,6 +133,7 @@ export interface Randonnee {
   profil: PointProfil[];
   pois: PoiSurTrace[];
   /** Identifiants des refuges choisis pour dormir. */
+  /** Refuges où dormir ; un refuge présent deux fois compte deux nuits, donc un jour de repos sur place. */
   nuits: string[];
   /** Données qui n'ont pas pu être obtenues à la création. */
   manques: string[];

@@ -12,20 +12,29 @@ export interface Etape {
   de: number;
   a: number;
   temps: Restant;
+  /** Journée sur place : on dort au même refuge que la veille. */
+  repos: boolean;
   prevision: { alt: number; jour: MeteoJour } | null;
 }
+
+export const MAX_NUITS_SUR_PLACE = 5;
+
+/** Nuits prévues dans l'ordre du parcours, un refuge autant de fois qu'on y dort. */
+export const nuitsPrevues = (rando: Randonnee, total: number): PoiSurTrace[] =>
+  candidats(rando.pois, total).flatMap((p) => Array<PoiSurTrace>(Math.min(MAX_NUITS_SUR_PLACE, rando.nuits.filter((n) => n === p.id).length)).fill(p));
 
 /** Les journées de marche, découpées aux nuits choisies. */
 export function etapesDe(rando: Randonnee, reglages: Reglages): Etape[] {
   const total = longueur(rando.ligne);
-  const nuits = candidats(rando.pois, total).filter((p) => rando.nuits.includes(p.id));
+  const nuits = nuitsPrevues(rando, total);
   const depart = rando.depart ?? aujourdHui();
   let de = 0;
-  return [...nuits, { id: 'arrivee', nom: 'Arrivée', d: total }].map((fin, i) => {
+  return [...nuits, { id: 'arrivee', nom: 'Arrivée', d: total }].map((fin, i, toutes) => {
     const date = ajouterJours(depart, i);
     const etape = {
       id: fin.id, nom: fin.nom, date, de, a: fin.d,
       temps: tempsRestant(rando.profil, de, fin.d, reglages),
+      repos: i > 0 && toutes[i - 1]!.id === fin.id,
       prevision: meteoEtape(rando.meteo, date, de, fin.d),
     };
     de = fin.d;

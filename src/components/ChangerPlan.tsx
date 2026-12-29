@@ -15,11 +15,13 @@ interface Props {
   surModifier: (c: Partial<Randonnee>) => void;
 }
 
+const jours = (dates: string[]) => dates.map(formaterJour).join(' et du ');
+
 function Appel({ r }: { r: Reservation }) {
   const quoi = {
-    annuler: `Annuler la nuit du ${r.avant && formaterJour(r.avant)}`,
-    deplacer: `Déplacer du ${r.avant && formaterJour(r.avant)} au ${r.apres && formaterJour(r.apres)}`,
-    reserver: `Réserver pour le ${r.apres && formaterJour(r.apres)}`,
+    annuler: `Annuler la nuit du ${jours(r.avant)}`,
+    deplacer: `Déplacer la nuit du ${jours(r.avant)} vers celle du ${jours(r.apres)}`,
+    reserver: `Réserver la nuit du ${jours(r.apres)}`,
   }[r.action];
   const tel = r.refuge.fiche?.telephones[0];
   return (
@@ -68,7 +70,7 @@ export default function ChangerPlan({ rando, reglages, d, surModifier }: Props) 
             <select value={soir} onChange={(e) => { setSoir(e.target.value); setFait(null); }}>
               <option value="">Choisir…</option>
               {choix.map((c) => (
-                <option key={c.id} value={c.id}>{c.nom} · {c.heures < 0.05 ? 'ici' : `${formaterDuree(c.heures)} de marche`}{rando.nuits.includes(c.id) ? ' · prévu' : ''}</option>
+                <option key={c.id} value={c.id}>{c.nom} · {c.heures < 0.05 ? 'sur place' : `${formaterDuree(c.heures)} de marche`}{rando.nuits.includes(c.id) ? ' · prévu' : ''}</option>
               ))}
             </select>
           </label>
@@ -82,11 +84,11 @@ export default function ChangerPlan({ rando, reglages, d, surModifier }: Props) 
           <ol className="etapes">
             {p.etapes.map((e, n) => {
               const arrivee = new Date(Date.now() + e.temps.heures * 3_600_000);
-              const limite = n > 0 ? departLimite(positionA(rando.ligne, e.a), e.date, e.temps.heures) : null;
+              const limite = n > 0 && !e.repos ? departLimite(positionA(rando.ligne, e.a), e.date, e.temps.heures) : null;
               return (
-                <li key={e.id}>
-                  <strong>{n === 0 ? 'Aujourd’hui' : formaterJour(e.date)} · {e.id === ARRIVEE ? 'arrivée' : e.nom}</strong>
-                  <span>{formaterDistance(e.temps.metres)} · + {e.temps.plus} m · − {e.temps.moins} m · {formaterDuree(e.temps.heures)}</span>
+                <li key={e.date}>
+                  <strong>{n === 0 ? 'Aujourd’hui' : formaterJour(e.date)} · {e.id === ARRIVEE ? 'arrivée' : `${e.repos ? 'repos, ' : ''}${e.nom}`}</strong>
+                  {!e.repos && <span>{formaterDistance(e.temps.metres)} · + {e.temps.plus} m · − {e.temps.moins} m · {formaterDuree(e.temps.heures)}</span>}
                   {n === 0 && coucher && arrivee > coucher && e.temps.heures > 0.05 && <span className="trop">⚠ Arrivée après le coucher du soleil ({formaterHeure(coucher)}).</span>}
                   {e.temps.heures > reglages.heuresParJour + 0.01 && <span className="trop">⚠ Plus de {reglages.heuresParJour} h de marche.</span>}
                   {limite && <span className={limite.deNuit ? 'trop' : 'note'}>{limite.deNuit ? '⚠ Le jour est trop court pour cette étape.' : `Partir avant ${formaterHeure(limite.limite)}, pauses comprises.`}</span>}
