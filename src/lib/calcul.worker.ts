@@ -2,10 +2,13 @@
 import type { Position } from '../types';
 import { lieuxLeLong } from './sources/lieux';
 import { sortiesLeLong } from './sources/sorties';
+import { zonesLeLong } from './sources/zones';
 
-self.onmessage = async ({ data }: MessageEvent<{ tache: 'lieux' | 'sorties'; ligne: Position[] }>) => {
+const TACHES = { lieux: lieuxLeLong, sorties: sortiesLeLong, zones: zonesLeLong };
+
+self.onmessage = async ({ data }: MessageEvent<{ tache: keyof typeof TACHES; ligne: Position[] }>) => {
   try {
-    self.postMessage({ resultat: await (data.tache === 'lieux' ? lieuxLeLong : sortiesLeLong)(data.ligne) });
+    self.postMessage({ resultat: await TACHES[data.tache](data.ligne) });
   } catch (e) {
     self.postMessage({ erreur: String(e) });
   }

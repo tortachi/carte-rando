@@ -3,7 +3,7 @@ import type { Position } from '../../types';
 import { echantillonner, projeter } from '../geo';
 import { lireJson } from '../http';
 
-const WFS = 'https://data.geopf.fr/wfs/ows';
+export const WFS = 'https://data.geopf.fr/wfs/ows';
 const MAX_OBJETS = 5000;
 
 export interface Entite {

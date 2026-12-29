@@ -103,6 +103,7 @@ export interface Releves {
   sorties?: number;
   relief?: number;
   cartes?: number | undefined;
+  zones?: number;
 }
 
 export interface Trace {
@@ -147,12 +148,24 @@ export interface Randonnee {
   releves?: Releves;
   /** Calculées sur le téléphone, d'après son relief. */
   pentes?: Pentes;
+  zones?: Zone[];
   origine?: { source: Trace['source']; majLe?: string };
   /** Heure de départ de chaque étape (HH:MM). */
   heureDepart?: string;
   /** Affaires déjà dans le sac, et celles ajoutées à la main. */
   sac?: string[];
   sacPerso?: string[];
+}
+
+/** Espace protégé traversé. */
+export interface Zone {
+  /** Identifiant national de l'espace (INPN). */
+  id: string;
+  nom: string;
+  type: 'parc' | 'integrale' | 'reserve' | 'biotope';
+  passages: { de: number; a: number; entree: Position }[];
+  /** Dernière modification officielle connue. */
+  majLe?: string;
 }
 
 export interface Pente {

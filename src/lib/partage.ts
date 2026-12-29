@@ -1,5 +1,5 @@
 // Partage d'une rando préparée, par fichier : tout sauf les cartes, trop lourdes, à retélécharger.
-import type { CategorieLieu, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Sortie, Trace } from '../types';
+import type { CategorieLieu, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Sortie, Trace, Zone } from '../types';
 import { longueur } from './geo';
 
 const FORMAT = 'carte-rando';
@@ -96,9 +96,18 @@ const sortie = (v: unknown): Sortie => {
   if (!trace.length) invalide();
   return { id: chaine(s.id), d: nombre(s.d), route: chaine(s.route), metres: nombre(s.metres), plus: nombre(s.plus), moins: nombre(s.moins), trace };
 };
+const zone = (v: unknown): Zone => {
+  const z = objet(v);
+  const passages = liste(z.passages).map((x) => {
+    const p = objet(x);
+    return { de: nombre(p.de), a: nombre(p.a), entree: position(p.entree) };
+  });
+  if (!passages.length || !/^FR\d{7}$/.test(chaine(z.id))) invalide(); // l'identifiant sert d'adresse web
+  return { id: z.id as string, nom: chaine(z.nom), type: parmi<Zone['type']>('parc', 'integrale', 'reserve', 'biotope')(z.type), passages, ...option('majLe', z.majLe, date) };
+};
 const releves = (v: unknown): Releves => {
   const r = objet(v);
-  return { ...option('refuges', r.refuges, nombre), ...option('lieux', r.lieux, nombre), ...option('sorties', r.sorties, nombre) };
+  return { ...option('refuges', r.refuges, nombre), ...option('lieux', r.lieux, nombre), ...option('sorties', r.sorties, nombre), ...option('zones', r.zones, nombre) };
 };
 const origine = (v: unknown): NonNullable<Randonnee['origine']> => {
   const o = objet(v);
@@ -138,6 +147,7 @@ export function lireRando(r: Objet, id: string, creeLe: number): Randonnee {
     ...gr,
     ...option('lieux', r.lieux, (v) => liste(v).map(lieu)),
     ...option('sorties', r.sorties, (v) => liste(v).map(sortie)),
+    ...option('zones', r.zones, (v) => liste(v).map(zone)),
     ...option('releves', r.releves, releves),
     ...option('origine', r.origine, origine),
     ...option('heureDepart', r.heureDepart, heure),

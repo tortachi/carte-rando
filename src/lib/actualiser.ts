@@ -1,7 +1,7 @@
 // Avec réseau, avant de partir : refaire le relief manquant, les refuges et la météo.
 import type { Randonnee } from '../types';
 import { enregistrerRelief, lireRandonnee, modifierRandonnee, reliefPresent } from './db';
-import { calculerLieux, calculerSorties } from './calcul';
+import { calculerLieux, calculerSorties, calculerZones } from './calcul';
 import { profilIgn } from './elevation';
 import { pointsHauts, releverMeteo } from './meteo';
 import { telechargerRelief } from './relief';
@@ -20,12 +20,13 @@ export async function actualiser(id: string): Promise<Actualisation | null> {
   if (!avant) return null;
   const reliefManquant = !avant.profil.some((p) => p.alt !== null);
   const relief = reliefManquant ? await profilIgn(avant.ligne).catch(() => null) : null;
-  const [pois, meteo, lieux, sorties, terrain] = await Promise.allSettled([
+  const [pois, meteo, lieux, sorties, terrain, zones] = await Promise.allSettled([
     poisLeLong(avant.ligne),
     releverMeteo(pointsHauts(avant.ligne, relief ?? avant.profil)),
     calculerLieux(avant.ligne),
     calculerSorties(avant.ligne),
     telechargerRelief(avant.ligne, reliefPresent, enregistrerRelief),
+    calculerZones(avant.ligne),
   ]);
 
   const echecs: string[] = [];
@@ -36,6 +37,7 @@ export async function actualiser(id: string): Promise<Actualisation | null> {
   if (lieux.status === 'rejected') echecs.push('lieux à voir');
   if (sorties.status === 'rejected') echecs.push('échappatoires');
   if (terrain.status === 'rejected') echecs.push('relief 3D');
+  if (zones.status === 'rejected') echecs.push('zones réglementées');
 
   // Relue dans la même opération : les nuits ont pu changer pendant les requêtes.
   const rando = await modifierRandonnee(id, (actuelle) => {
@@ -58,6 +60,10 @@ export async function actualiser(id: string): Promise<Actualisation | null> {
     if (sorties.status === 'fulfilled') {
       change.sorties = sorties.value;
       releves.sorties = lu;
+    }
+    if (zones.status === 'fulfilled') {
+      change.zones = zones.value;
+      releves.zones = lu;
     }
     // Le terrain ne change pas : on garde la date du premier téléchargement.
     if (terrain.status === 'fulfilled') releves.relief ??= lu;

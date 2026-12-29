@@ -18,6 +18,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Savoir quand chaque étape est au soleil ou à l'ombre des montagnes, et jusqu'à quelle heure au bout de l'étape.
 - Consulter la source et la date de chaque donnée.
 - Voir, pour chaque étape, l'heure limite de départ pour arriver de jour, pauses comprises.
+- Voir les zones réglementées traversées (cœur de parc national, réserves, biotopes), avec les règles de bivouac et de chiens des parcs.
 - Repérer les pentes raides (30° environ et plus) sur le parcours ou au-dessus ; carte des pentes de l'IGN avec du réseau.
 - Cocher son sac : liste adaptée aux nuits, à la saison, à l'altitude, à la météo et à l'eau.
 - Tout sauvegarder dans un fichier (randos, sac, traces, photos, réglages) et le restaurer sur un autre téléphone.
@@ -100,6 +101,8 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
   Une photo sans position est placée d'après son heure et la trace marchée. « Gardé » ne dit pas si le gardien est là en cette saison.
 - **Sauvegarde** : sans les cartes, à retélécharger. Restaurer ajoute ce qui manque et ne remplace rien ; le fichier est vérifié en entier avant.
   Il n'est pas chiffré et contient vos positions et vos photos.
+- **Zones réglementées** : limites officielles du Patrinat ; règles de sept parcs nationaux résumées à la main dans `src/lib/reglementation.ts`,
+  à relire chaque année. Ailleurs, l'appli renvoie à la fiche officielle. Ni arrêtés municipaux, ni Natura 2000, ni parcs régionaux.
 - **Pentes raides** : calculées à 35 m près, un couloir étroit peut manquer. « Au-dessus » : à moins de 600 m, vue à plus de 25°, sans crête entre les deux.
   Ne tient compte ni de la neige, ni de la forêt : ce n'est pas un avis sur le risque d'avalanche.
 - **Sac** : une aide-mémoire, pas un avis de sécurité.
@@ -130,7 +133,7 @@ src/
   App.tsx, main.tsx, styles.css, types.ts
   sw.js               service worker (liste des fichiers injectée à la construction)
   components/         Map, Preparation, Navigation, Profil, Etapes, FicheRefuge, LigneMeteo, LienGr, ModePoche, Secours, Barriere,
-                      Lieux, Soleil, PentesRaides, Sources, FichePapier, Sac, CarnetRando, Sauvegarde, Vue3D (MapLibre, chargée à la demande)
+                      Lieux, Soleil, PentesRaides, Zones, Sources, FichePapier, Sac, CarnetRando, Sauvegarde, Vue3D (MapLibre, chargée à la demande)
   hooks/              useSuivi (GPS, alerte, avancement, écran allumé), useAnnonces, useCarnet, useMiseAJour
   lib/
     calcul.ts, calcul.worker.ts   lieux et échappatoires calculés hors du fil principal
@@ -144,6 +147,7 @@ src/
     partage.ts        rando partagée par fichier
     relief.ts, ensoleillement.ts   relief IGN gardé sur le téléphone, soleil et ombre
     annonces.ts, voix.ts  annonces vocales
+    reglementation.ts     règles des parcs nationaux
     pentes.ts             pentes raides sur le parcours ou au-dessus
     sac.ts                liste du sac
     sauvegarde.ts         fichier de sauvegarde et restauration

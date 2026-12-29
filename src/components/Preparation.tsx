@@ -29,6 +29,7 @@ import Profil from './Profil';
 import Sac from './Sac';
 import Sauvegarde from './Sauvegarde';
 import Sources from './Sources';
+import Zones from './Zones';
 
 interface Props {
   trace: Trace | null;
@@ -244,7 +245,7 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
   // Lieux, échappatoires et relief : lus une fois d'office, dès qu'il y a du réseau.
   const tente = useRef(false);
   useEffect(() => {
-    if (tente.current || !navigator.onLine || (rando.lieux && rando.sorties && rando.releves?.relief)) return;
+    if (tente.current || !navigator.onLine || (rando.lieux && rando.sorties && rando.zones && rando.releves?.relief)) return;
     tente.current = true;
     void rafraichir();
   }, []);
@@ -302,7 +303,7 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
 
   async function rafraichir() {
     setEnCours(true);
-    setActu('Lecture des refuges, lieux, échappatoires, relief et météo…');
+    setActu('Lecture des refuges, lieux, échappatoires, zones réglementées, relief et météo…');
     try {
       const bilan = await actualiser(rando.id);
       if (!bilan) return;
@@ -311,7 +312,7 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
       surRando(bilan.rando);
       setActu(
         [
-          bilan.echecs.length ? `Non mis à jour : ${bilan.echecs.join(', ')}. Réessayez plus tard, avec du réseau.` : '✓ Refuges, lieux, échappatoires, relief et météo enregistrés sur le téléphone.',
+          bilan.echecs.length ? `Non mis à jour : ${bilan.echecs.join(', ')}. Réessayez plus tard, avec du réseau.` : '✓ Refuges, lieux, échappatoires, zones réglementées, relief et météo enregistrés sur le téléphone.',
           bilan.retirees.length ? `Nuit retirée, refuge fermé ou supprimé : ${bilan.retirees.join(', ')}.` : '',
         ].join(' ').trim(),
       );
@@ -440,6 +441,7 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
       </div>
       {actu && <p role="status">{actu}</p>}
       <Etapes rando={rando} reglages={reglages} relief={relief} />
+      {rando.zones && <Zones zones={rando.zones} />}
       {rando.pentes && <PentesRaides pentes={rando.pentes} />}
       <Sac rando={rando} reglages={reglages} surModifier={modifier} />
       <Sources rando={rando} />

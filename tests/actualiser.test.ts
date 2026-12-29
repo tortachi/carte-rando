@@ -17,13 +17,13 @@ it('retire la nuit d’un refuge qui n’est plus proposé, et garde tout hors r
   await enregistrerRandonnee(rando);
   vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('hors ligne')));
   const sansReseau = await actualiser('a');
-  expect(sansReseau?.echecs).toEqual(['refuges', 'météo', 'lieux à voir', 'échappatoires', 'relief 3D']);
+  expect(sansReseau?.echecs).toEqual(['refuges', 'météo', 'lieux à voir', 'échappatoires', 'relief 3D', 'zones réglementées']);
   expect((await lireRandonnee('a'))?.nuits).toEqual(['1']);
 
   vi.stubGlobal('fetch', vi.fn().mockImplementation(async (url: string) =>
     url.includes('refuges.info') ? { ok: true, json: async () => ({ features: [] }) } : { ok: false, status: 500 }));
   const bilan = await actualiser('a');
   expect(bilan?.retirees).toEqual(['Refuge fermé depuis']);
-  expect(bilan?.echecs).toEqual(['météo', 'lieux à voir', 'échappatoires', 'relief 3D']);
+  expect(bilan?.echecs).toEqual(['météo', 'lieux à voir', 'échappatoires', 'relief 3D', 'zones réglementées']);
   expect((await lireRandonnee('a'))?.nuits).toEqual([]);
 });

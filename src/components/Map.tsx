@@ -9,8 +9,9 @@ import { extraire } from '../lib/geo';
 import type { Releve } from '../lib/gps';
 import { CATEGORIES, nomRoute, provenance } from '../lib/lieux';
 import { decrirePente } from '../lib/pentes';
+import { direRegles, reglesDe, titreZone } from '../lib/reglementation';
 import { formaterDistance } from '../lib/temps';
-import type { CategorieLieu, Lieu, Pentes, PoiSurTrace, Position, Sortie } from '../types';
+import type { CategorieLieu, Lieu, Pentes, PoiSurTrace, Position, Sortie, Zone } from '../types';
 
 interface Props {
   fond: Fond;
@@ -19,6 +20,7 @@ interface Props {
   lieux: Lieu[];
   sorties: Sortie[];
   pentes: Pentes | undefined;
+  zones: Zone[] | undefined;
   photos: PhotoAffichee[];
   releve: Releve | null;
   suivre: boolean;
@@ -27,9 +29,12 @@ interface Props {
   surAppui?: ((p: Position) => void) | undefined;
 }
 
+// Les bulles s'ouvrent à l'écart du bouton « Vue 3D », en haut, et des commandes, à droite.
+L.Popup.mergeOptions({ maxWidth: 250, autoPanPaddingTopLeft: [10, 60], autoPanPaddingBottomRight: [60, 10] });
+
 const latlng = ([lon, lat]: Position): L.LatLngTuple => [lat, lon];
 
-function bulle(p: { nom: string; detail: string; note?: string; lien?: string }): HTMLElement {
+function bulle(p: { nom: string; detail: string; note?: string; lien?: string; titreLien?: string }): HTMLElement {
   const boite = document.createElement('div');
   const titre = document.createElement('strong');
   titre.textContent = p.nom;
@@ -39,18 +44,18 @@ function bulle(p: { nom: string; detail: string; note?: string; lien?: string })
   if (p.note) boite.append(Object.assign(document.createElement('small'), { textContent: p.note }));
   if (p.lien) {
     const lien = Object.assign(document.createElement('a'), { href: p.lien, target: '_blank', rel: 'noopener' });
-    lien.textContent = 'Fiche refuges.info';
+    lien.textContent = p.titreLien ?? 'Fiche refuges.info';
     boite.append(lien);
   }
   return boite;
 }
 
-export default function Carte({ fond, morceaux, pois, lieux, sorties, pentes, photos, releve, suivre, surDeplacement, surAppui }: Props) {
+export default function Carte({ fond, morceaux, pois, lieux, sorties, pentes, zones, photos, releve, suivre, surDeplacement, surAppui }: Props) {
   const conteneur = useRef<HTMLDivElement>(null);
   const carte = useRef<L.Map | null>(null);
   const calques = useRef({ trace: L.layerGroup(), pois: L.layerGroup(), position: L.layerGroup(), photos: L.layerGroup() });
-  const categories = useRef<Record<CategorieLieu | 'sorties' | 'pentes', L.LayerGroup>>({
-    vue: L.layerGroup(), nature: L.layerGroup(), patrimoine: L.layerGroup(), passage: L.layerGroup(), eau: L.layerGroup(), sorties: L.layerGroup(), pentes: L.layerGroup(),
+  const categories = useRef<Record<CategorieLieu | 'sorties' | 'pentes' | 'zones', L.LayerGroup>>({
+    vue: L.layerGroup(), nature: L.layerGroup(), patrimoine: L.layerGroup(), passage: L.layerGroup(), eau: L.layerGroup(), sorties: L.layerGroup(), pentes: L.layerGroup(), zones: L.layerGroup(),
   });
   const pentesIgn = useRef(L.tileLayer(CALQUE_PENTES.url, { opacity: 0.55, maxZoom: 19, maxNativeZoom: CALQUE_PENTES.zoomMax, zIndex: 5, attribution: 'Pentes © IGN' }));
   const choix = useRef<L.Control.Layers | null>(null);
@@ -126,17 +131,25 @@ export default function Carte({ fond, morceaux, pois, lieux, sorties, pentes, ph
         .bindPopup(bulle({ nom: '⛰️ Pente raide', detail: decrirePente(p), note: 'Calculée à 35 m près. Pas un avis sur le risque d’avalanche.' }))
         .addTo(groupes.pentes);
     }
+    for (const z of zones ?? []) {
+      for (const p of z.passages) {
+        L.marker(latlng(p.entree), { icon: L.divIcon({ className: 'repere', html: '🛡️', iconSize: [28, 28] }), title: titreZone(z), alt: titreZone(z) })
+          .bindPopup(bulle({ nom: titreZone(z), detail: direRegles(z).join(' '), note: `Du km ${(p.de / 1000).toFixed(1).replace('.', ',')} au km ${(p.a / 1000).toFixed(1).replace('.', ',')}. `, lien: reglesDe(z).lien, titreLien: 'Page officielle' }))
+          .addTo(groupes.zones);
+      }
+    }
     // Une case par catégorie présente, pour alléger la carte.
     choix.current?.remove();
     choix.current = null;
     const cases: Record<string, L.Layer> = {};
     for (const c of Object.keys(CATEGORIES) as CategorieLieu[]) if (lieux.some((l) => l.categorie === c)) cases[`${CATEGORIES[c].signe} ${CATEGORIES[c].titre}`] = groupes[c];
     if (sorties.length) cases['↗ Échappatoires'] = groupes.sorties;
+    if (zones?.length) cases['🛡️ Zones réglementées'] = groupes.zones;
     if (pentes?.passages.length) cases['⛰️ Pentes raides du parcours'] = groupes.pentes;
     if (morceaux.length) cases['<span class="legende-pentes">Pentes IGN, avec réseau : <i>30°</i><i>35°</i><i>40°</i><i>45°</i></span>'] = pentesIgn.current;
     else pentesIgn.current.remove();
     if (Object.keys(cases).length) choix.current = L.control.layers(undefined, cases, { position: 'topright' }).addTo(carte.current!);
-  }, [lieux, sorties, pentes, morceaux]);
+  }, [lieux, sorties, pentes, zones, morceaux]);
 
   useEffect(() => {
     const groupe = calques.current.photos.clearLayers();

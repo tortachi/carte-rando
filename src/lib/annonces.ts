@@ -2,6 +2,7 @@
 import type { PoiSurTrace, Randonnee, Reglages } from '../types';
 import { pointsEau } from './lieux';
 import { montees } from './montee';
+import { reglesDe, titreZone } from './reglementation';
 import { tempsRestant } from './temps';
 
 export interface Annonce {
@@ -48,6 +49,12 @@ export function annoncesPrevues(rando: Randonnee, total: number, reglages: Pick<
   for (const l of rando.lieux ?? []) {
     if (l.categorie === 'eau' || !(l.remarquable || l.categorie === 'vue')) continue;
     avant(l.id, l.d, [150], () => `${l.categorie === 'vue' ? 'Point de vue' : 'À voir'} : ${l.nom}${l.ecart > 50 ? `, à ${parler(l.ecart)} du chemin` : ''}.`);
+  }
+  for (const z of rando.zones ?? []) {
+    if (z.type === 'biotope') continue;
+    const { chiens } = reglesDe(z);
+    // Une seule fois par zone : un sentier qui longe la limite entre et sort sans cesse.
+    avant(z.id, z.passages[0]!.de, [200], (m) => `Dans ${parler(m)}, ${titreZone(z).replace(' · ', ', ')}.${chiens ? ` Chiens : ${chiens}.` : ''}`);
   }
   montees(rando.profil).forEach((c, i) => {
     const t = tempsRestant(rando.profil, c.de, c.a, reglages);
