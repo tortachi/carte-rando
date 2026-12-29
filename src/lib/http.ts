@@ -2,7 +2,7 @@
 
 /** Attentes avant de redemander. Aucune dans les tests. */
 const ATTENTES_MS = import.meta.env.MODE === 'test' ? [0, 0] : [1000, 4000];
-const patienter = (ms: number) => new Promise((suite) => setTimeout(suite, ms));
+export const patienter = (ms: number) => new Promise((suite) => setTimeout(suite, ms));
 
 /**
  * Redemande quand le service est débordé (429, 5xx). L'IGN répond aussi « 400 » à une demande correcte

@@ -12,6 +12,7 @@ export default function Sources({ rando }: { rando: Randonnee }) {
     ['Tracé', origine ? ORIGINES[origine.source] : 'inconnue', `${jour(rando.creeLe)}${origine?.majLe ? `, modifié le ${formaterJour(origine.majLe)} ${origine.majLe.slice(0, 4)}` : ''}`],
     ...(rando.cartes ? [['Cartes', 'IGN, Plan IGN', jour(releves.cartes)] as [string, string, string]] : []),
     ...(rando.pois.length ? [['Refuges et gîtes', `refuges.info (CC BY-SA)${releves.logements ? ', IGN BD TOPO' : ''}`, `${jour(releves.refuges)} ; date de chaque fiche dans la fiche`] as [string, string, string]] : []),
+    ...(rando.commerces ? [['Ravitaillement', 'OpenStreetMap (ODbL), par Overpass', `${jour(releves.commerces)} ; date de chaque fiche dans la liste`] as [string, string, string]] : []),
     ...(rando.lieux ? [['Lieux et eau', 'IGN BD TOPO', `${jour(releves.lieux)} ; date de chaque lieu dans la liste`] as [string, string, string]] : []),
     ...(rando.sorties ? [['Échappatoires', 'calcul de l’appli sur les sentiers et routes IGN BD TOPO', jour(releves.sorties)] as [string, string, string]] : []),
     ...(rando.zones ? [['Zones réglementées', 'Patrinat (OFB, MNHN), par l’IGN ; règles : sites des parcs nationaux', jour(releves.zones)] as [string, string, string]] : []),

@@ -84,6 +84,23 @@ export interface Lieu {
   precision?: number;
 }
 
+/** Magasin ou restaurant d'OpenStreetMap. */
+export interface Commerce {
+  id: string;
+  nom: string;
+  type: 'courses' | 'pain' | 'repas';
+  /** « épicerie », « boulangerie »… */
+  nature: string;
+  position: Position;
+  d: number;
+  ecart: number;
+  /** Tels qu'écrits dans OpenStreetMap : « Mo-Sa 08:00-12:00 ». */
+  horaires?: string;
+  tel?: string;
+  /** Dernier contrôle ou dernière modification (AAAA-MM-JJ). */
+  majLe?: string;
+}
+
 /** Chemin le plus rapide pour quitter le parcours et rejoindre une route. */
 export interface Sortie {
   id: string;
@@ -101,6 +118,7 @@ export interface Releves {
   refuges?: number;
   /** Gîtes, campings et refuges gardés de l'IGN. */
   logements?: number;
+  commerces?: number;
   lieux?: number;
   sorties?: number;
   relief?: number;
@@ -152,6 +170,7 @@ export interface Randonnee {
   /** Calculées sur le téléphone, d'après son relief. */
   pentes?: Pentes;
   zones?: Zone[];
+  commerces?: Commerce[];
   origine?: { source: Trace['source']; majLe?: string };
   /** Heure de départ de chaque étape (HH:MM). */
   heureDepart?: string;

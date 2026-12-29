@@ -2,6 +2,7 @@
 import type { Randonnee, Reglages } from '../types';
 import { estCamping, estGarde, etapesDe } from './etapes';
 import { pointsEau } from './lieux';
+import { plusLongSansCourses } from './ravitaillement';
 import { aSurveiller } from './meteo';
 import { longueurPentes } from './pentes';
 import { formaterDistance } from './temps';
@@ -27,6 +28,7 @@ export function preparerSac(rando: Randonnee, reglages: Reglages): { rayons: Ray
   const etapes = etapesDe(rando, reglages);
   const total = etapes.at(-1)!.a;
   const nuits = rando.pois.filter((p) => rando.nuits.includes(p.id) && p.type === 'refuge');
+  const sansCourses = rando.commerces && plusLongSansCourses(rando.commerces, total);
   const sansGardien = nuits.filter((p) => !estGarde(p));
   const jours = etapes.flatMap((e) => (e.prevision ? [e.prevision.jour] : []));
   const mois = Number(etapes[0]!.date.slice(5, 7));
@@ -64,7 +66,7 @@ export function preparerSac(rando: Randonnee, reglages: Reglages): { rayons: Ray
       affaires: liste(
         a('eau', chaud || sec > 12_000 ? 'Eau : 2 à 3 litres' : 'Eau : 1,5 à 2 litres', `jusqu’à ${formaterDistance(sec)} sans eau connue`),
         a('traitement', 'Pastilles ou filtre pour l’eau', 'potabilité des sources non garantie'),
-        a('repas', 'Pique-niques et encas'),
+        a('repas', 'Pique-niques et encas', sansCourses ? `jusqu’à ${formaterDistance(sansCourses.a - sansCourses.de)} sans magasin connu` : undefined),
         sansGardien.length > 0 && a('rechaud', 'Réchaud, popote et repas du soir', `sans gardien : ${sansGardien.map((p) => p.nom).join(', ')}`),
         a('dechets', 'Sac pour remporter ses déchets'),
       ),

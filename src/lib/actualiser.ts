@@ -5,6 +5,7 @@ import { calculerLieux, calculerSorties, calculerZones } from './calcul';
 import { profilIgn } from './elevation';
 import { pointsHauts, releverMeteo } from './meteo';
 import { telechargerRelief } from './relief';
+import { commercesLeLong } from './sources/commerces';
 import { hebergementsLeLong } from './sources/logements';
 
 export interface Actualisation {
@@ -75,4 +76,12 @@ export async function actualiser(id: string): Promise<Actualisation | null> {
     return change;
   });
   return rando ? { rando, echecs, retirees } : null;
+}
+
+/** À part : les serveurs d'OpenStreetMap peuvent demander une minute, le reste n'a pas à attendre. */
+export async function actualiserCommerces(id: string): Promise<Randonnee | null> {
+  const avant = await lireRandonnee(id);
+  if (!avant) return null;
+  const commerces = await commercesLeLong(avant.ligne);
+  return (await modifierRandonnee(id, ({ releves }) => ({ commerces, releves: { ...releves, commerces: Date.now() } }))) ?? null;
 }

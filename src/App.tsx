@@ -93,6 +93,7 @@ export default function App() {
   const presents = useMemo(() => {
     const p = new Set<CalqueId>(rando?.lieux?.map((l) => l.categorie));
     if (rando?.pois.length) p.add('refuges');
+    if (rando?.commerces?.length) p.add('commerces');
     if (rando?.sorties?.length) p.add('sorties');
     if (rando?.pentes?.passages.length) p.add('pentes');
     if (rando?.zones?.length) p.add('zones');
@@ -128,6 +129,7 @@ export default function App() {
             morceaux={morceaux}
             pois={rando?.pois ?? AUCUN_POI}
             lieux={rando?.lieux ?? AUCUN_LIEU}
+            commerces={rando?.commerces}
             sorties={rando?.sorties ?? AUCUNE_SORTIE}
             pentes={rando?.pentes}
             zones={rando?.zones}

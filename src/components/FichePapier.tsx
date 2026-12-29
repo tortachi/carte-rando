@@ -23,6 +23,7 @@ function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages
     .slice(0, MAX_LIGNES)
     .sort((a, b) => a.d - b.d);
   const eaux = pointsEau(rando.pois, rando.lieux);
+  const magasins = (rando.commerces ?? []).filter((c) => c.type !== 'repas');
   const sorties = (rando.sorties ?? []).slice(0, MAX_LIGNES * 2);
   return createPortal(
     <article className="papier" aria-hidden="true">
@@ -65,6 +66,7 @@ function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages
         </>
       )}
       {eaux.length > 0 && <><h2>Eau (potabilité et débit non garantis)</h2><p>{eaux.slice(0, 30).map((e) => `km ${km(e.d)} ${e.nom}`).join(' · ')}</p></>}
+      {magasins.length > 0 && <><h2>Magasins (horaires à vérifier)</h2><p>{magasins.slice(0, 20).map((c) => `km ${km(c.d)} ${c.nom}${c.nom.toLowerCase() === c.nature ? '' : ` (${c.nature})`}${c.tel ? ` ☎ ${c.tel}` : ''}`).join(' · ')}</p></>}
       {sorties.length > 0 && (
         <>
           <h2>Quitter le parcours vers une route</h2>

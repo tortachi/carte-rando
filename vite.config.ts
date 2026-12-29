@@ -37,7 +37,7 @@ function securite(origineTuiles: string): Plugin {
     "style-src 'self'",
     "worker-src 'self'",
     `img-src 'self' data: blob: https://data.geopf.fr https://www.ign.es https://tile.opentopomap.org https://tile.waymarkedtrails.org ${origineTuiles}`,
-    `connect-src 'self' https://data.geopf.fr https://www.ign.es https://hiking.waymarkedtrails.org https://www.refuges.info https://api.open-meteo.com ${origineTuiles}`,
+    `connect-src 'self' https://data.geopf.fr https://www.ign.es https://hiking.waymarkedtrails.org https://www.refuges.info https://overpass.private.coffee https://overpass-api.de https://api.open-meteo.com ${origineTuiles}`,
   ];
   return {
     name: 'csp',

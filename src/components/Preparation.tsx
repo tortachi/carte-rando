@@ -1,7 +1,7 @@
 // Préparation, avec réseau : chercher ou importer un tracé, choisir la portion et les nuits.
 import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { Randonnee, Trace } from '../types';
-import { actualiser } from '../lib/actualiser';
+import { actualiser, actualiserCommerces } from '../lib/actualiser';
 import { aujourdHui } from '../lib/dates';
 import { associerTuiles, enregistrerRandonnee, enregistrerTuile, lireRelief, modifierRandonnee, supprimerCartes, tuilePresente } from '../lib/db';
 import { extraireProfil, profilDepuisAltitudes, profilIgn } from '../lib/elevation';
@@ -27,6 +27,7 @@ import LienGr from './LienGr';
 import Lieux from './Lieux';
 import PentesRaides from './PentesRaides';
 import Profil from './Profil';
+import Ravitaillement from './Ravitaillement';
 import Sac from './Sac';
 import Sauvegarde from './Sauvegarde';
 import Sources from './Sources';
@@ -264,6 +265,26 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
     void rafraichir();
   }, []);
 
+  const [achats, setAchats] = useState<'' | 'lecture' | 'echec'>('');
+  async function lireCommerces() {
+    setAchats('lecture');
+    try {
+      const maj = await actualiserCommerces(rando.id);
+      await surChangement();
+      if (!affichee.current) return;
+      if (maj) surRando(maj);
+      setAchats('');
+    } catch {
+      if (affichee.current) setAchats('echec');
+    }
+  }
+  const achatsTentes = useRef(false);
+  useEffect(() => {
+    if (achatsTentes.current || !navigator.onLine || rando.commerces) return;
+    achatsTentes.current = true;
+    void lireCommerces();
+  }, []);
+
   const [relief, setRelief] = useState<Relief | null>(null);
   useEffect(() => {
     let abandonne = false;
@@ -464,10 +485,18 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
       <div className="ligne">
         <label>Départ à<input type="time" value={rando.heureDepart ?? '08:00'} onChange={(e) => e.target.value && modifier({ heureDepart: e.target.value })} /></label>
         <label>Départ le<input type="date" value={rando.depart ?? aujourdHui()} onChange={(e) => e.target.value && modifier({ depart: e.target.value })} /></label>
-        <button type="button" className="btn" onClick={() => void rafraichir()} disabled={enCours || arret !== null}>Actualiser les données</button>
+        <button type="button" className="btn" onClick={() => { void rafraichir(); if (achats !== 'lecture') void lireCommerces(); }} disabled={enCours || arret !== null}>Actualiser les données</button>
       </div>
       {actu && <p role="status">{actu}</p>}
       <Etapes rando={rando} reglages={reglages} relief={relief} />
+      {rando.commerces && <Ravitaillement commerces={rando.commerces} total={total} />}
+      {achats === 'lecture' && <p className="note" role="status">🛒 Lecture des commerces : jusqu’à une minute, le service est souvent débordé…</p>}
+      {achats === 'echec' && (
+        <p className="note" role="status">
+          🛒 Commerces non lus : le service d’OpenStreetMap ne répond pas.{rando.commerces ? ' L’ancienne liste est gardée.' : ''}{' '}
+          <button type="button" className="btn" onClick={() => void lireCommerces()}>Réessayer</button>
+        </p>
+      )}
       {rando.zones && <Zones zones={rando.zones} />}
       {rando.pentes && <PentesRaides pentes={rando.pentes} />}
       <Sac rando={rando} reglages={reglages} surModifier={modifier} />

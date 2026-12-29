@@ -1,6 +1,6 @@
 import 'fake-indexeddb/auto';
 import { afterEach, expect, it, vi } from 'vitest';
-import { actualiser } from '../src/lib/actualiser';
+import { actualiser, actualiserCommerces } from '../src/lib/actualiser';
 import { enregistrerRandonnee, lireRandonnee } from '../src/lib/db';
 import type { Randonnee } from '../src/types';
 
@@ -26,4 +26,14 @@ it('retire la nuit d’un refuge qui n’est plus proposé, et garde tout hors r
   expect(bilan?.retirees).toEqual(['Refuge fermé depuis']);
   expect(bilan?.echecs).toEqual(['gîtes et campings', 'météo', 'lieux à voir', 'échappatoires', 'relief 3D', 'zones réglementées']);
   expect((await lireRandonnee('a'))?.nuits).toEqual([]);
+});
+
+it('garde l’ancienne liste de commerces si le service ne répond pas', async () => {
+  const commerces = [{ id: 'osm-node-1', nom: 'Épicerie', type: 'courses' as const, nature: 'épicerie', position: [6.05, 45] as [number, number], d: 3900, ecart: 0 }];
+  await enregistrerRandonnee({ ...rando, commerces });
+  vi.stubGlobal('fetch', async () => new Response('', { status: 504 }));
+  await expect(actualiserCommerces('a')).rejects.toThrow('504');
+  expect((await lireRandonnee('a'))?.commerces).toEqual(commerces);
+  vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ elements: [] })));
+  expect((await actualiserCommerces('a'))?.commerces).toEqual([]);
 });

@@ -1,5 +1,5 @@
 // Partage d'une rando préparée, par fichier : tout sauf les cartes, trop lourdes, à retélécharger.
-import type { CategorieLieu, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Sortie, Trace, Zone } from '../types';
+import type { Commerce, CategorieLieu, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Sortie, Trace, Zone } from '../types';
 import { longueur } from './geo';
 
 const FORMAT = 'carte-rando';
@@ -96,6 +96,14 @@ const sortie = (v: unknown): Sortie => {
   if (!trace.length) invalide();
   return { id: chaine(s.id), d: nombre(s.d), route: chaine(s.route), metres: nombre(s.metres), plus: nombre(s.plus), moins: nombre(s.moins), trace };
 };
+const commerce = (v: unknown): Commerce => {
+  const c = objet(v);
+  return {
+    id: chaine(c.id), nom: chaine(c.nom), type: parmi<Commerce['type']>('courses', 'pain', 'repas')(c.type), nature: chaine(c.nature),
+    position: position(c.position), d: nombre(c.d), ecart: nombre(c.ecart),
+    ...option('horaires', c.horaires, chaine), ...option('tel', c.tel, chaine), ...option('majLe', c.majLe, date),
+  };
+};
 const zone = (v: unknown): Zone => {
   const z = objet(v);
   const passages = liste(z.passages).map((x) => {
@@ -107,7 +115,7 @@ const zone = (v: unknown): Zone => {
 };
 const releves = (v: unknown): Releves => {
   const r = objet(v);
-  return { ...option('refuges', r.refuges, nombre), ...option('logements', r.logements, nombre), ...option('lieux', r.lieux, nombre), ...option('sorties', r.sorties, nombre), ...option('zones', r.zones, nombre) };
+  return { ...option('refuges', r.refuges, nombre), ...option('logements', r.logements, nombre), ...option('commerces', r.commerces, nombre), ...option('lieux', r.lieux, nombre), ...option('sorties', r.sorties, nombre), ...option('zones', r.zones, nombre) };
 };
 const origine = (v: unknown): NonNullable<Randonnee['origine']> => {
   const o = objet(v);
@@ -148,6 +156,7 @@ export function lireRando(r: Objet, id: string, creeLe: number): Randonnee {
     ...option('lieux', r.lieux, (v) => liste(v).map(lieu)),
     ...option('sorties', r.sorties, (v) => liste(v).map(sortie)),
     ...option('zones', r.zones, (v) => liste(v).map(zone)),
+    ...option('commerces', r.commerces, (v) => liste(v).map(commerce)),
     ...option('releves', r.releves, releves),
     ...option('origine', r.origine, origine),
     ...option('heureDepart', r.heureDepart, heure),

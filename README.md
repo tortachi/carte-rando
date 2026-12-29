@@ -123,6 +123,8 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
   du bout du parcours est pris pour l'arrivée au bout. Un refuge longé deux fois n'est compté qu'à un seul passage.
 - **Refuges et eau** : refuges.info pour les refuges, plus l'IGN pour l'eau ; ouverture, débit et potabilité non garantis.
   Une fontaine signalée tarie est grisée sur la carte et ne compte plus.
+- **Ravitaillement** : OpenStreetMap, à moins de 1 km à vol d'oiseau. Horaires et téléphones souvent absents, fiches parfois anciennes.
+  Les serveurs publics (Overpass) sont souvent débordés : l'appli réessaie, puis garde l'ancienne liste.
 - **Gîtes et campings** : IGN, à moins de 1 km, sans téléphone ni ouverture ; à appeler avant d'y compter. Les refuges non gardés connus du seul IGN
   sont laissés de côté. Un camping n'est jamais proposé d'office ni donné comme abri de secours.
 - **Cartes** : France (IGN), Espagne et Andorre (IGN espagnol). Seul ce plan marche hors ligne ; les autres fonds demandent du réseau.

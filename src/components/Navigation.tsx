@@ -9,6 +9,7 @@ import { texteSuivi } from '../lib/etat';
 import { estCamping, etapesDe } from '../lib/etapes';
 import { longueur } from '../lib/geo';
 import { couperTrace, ecrireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
+import { SIGNES } from '../lib/ravitaillement';
 import { CATEGORIES, echappatoires, pointsEau } from '../lib/lieux';
 import { meteoEtape } from '../lib/meteo';
 import { montees, monteeSuivante } from '../lib/montee';
@@ -21,6 +22,7 @@ import FicheRefuge from './FicheRefuge';
 import LigneMeteo from './LigneMeteo';
 import ModePoche from './ModePoche';
 import Profil from './Profil';
+import { LigneCommerce } from './Ravitaillement';
 import Secours from './Secours';
 import Sources from './Sources';
 
@@ -54,6 +56,8 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
   const surPlace = duJour >= 0 && etapes[duJour]!.id !== 'arrivee' && Math.abs(etapes[duJour]!.a - suivi.d) <= 300 ? etapes[duJour]! : undefined;
   const soir = devant.find((p) => rando.nuits.includes(p.id));
   const eaux = useMemo(() => pointsEau(rando.pois, rando.lieux), [rando.pois, rando.lieux]);
+  const courses = rando.commerces?.find((c) => c.type !== 'repas' && c.d > suivi.d + 50);
+  const repas = rando.commerces?.find((c) => c.type === 'repas' && c.d > suivi.d + 50);
   const eau = eaux.find((p) => p.d > suivi.d + 50);
   const aVoir = (rando.lieux ?? []).filter((l) => l.categorie !== 'eau' && l.d > suivi.d - 100 && l.d < suivi.d + 3000).slice(0, 4);
   const cotes = useMemo(() => montees(rando.profil), [rando.profil]);
@@ -193,6 +197,18 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
             <p key={l.id}>{CATEGORIES[l.categorie].signe} {l.nom}{l.remarquable && ' ⭐'} : {l.d - suivi.d > 100 ? `dans ${formaterDistance(l.d - suivi.d)}` : 'ici'}{l.ecart > 50 && `, à ${Math.round(l.ecart)} m du tracé`}</p>
           ))}
         </section>
+      )}
+      {courses && (
+        <details className="fiche">
+          <summary>{SIGNES[courses.type]} {courses.nom} dans {formaterDistance(courses.d - suivi.d)}</summary>
+          <ul className="liste"><li><LigneCommerce c={courses} /></li></ul>
+        </details>
+      )}
+      {repas && (
+        <details className="fiche">
+          <summary>{SIGNES.repas} {repas.nom} dans {formaterDistance(repas.d - suivi.d)}</summary>
+          <ul className="liste"><li><LigneCommerce c={repas} /></li></ul>
+        </details>
       )}
       {eau && (
         <>

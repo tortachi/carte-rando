@@ -12,7 +12,7 @@ interface Props {
 export default function Sac({ rando, reglages, surModifier }: Props) {
   const { rayons, meteoConnue } = useMemo(
     () => preparerSac(rando, reglages),
-    [rando.pois, rando.lieux, rando.nuits, rando.profil, rando.meteo, rando.pentes, rando.depart, rando.ligne, reglages],
+    [rando.pois, rando.lieux, rando.commerces, rando.nuits, rando.profil, rando.meteo, rando.pentes, rando.depart, rando.ligne, reglages],
   );
   const [ajout, setAjout] = useState('');
   const perso = rando.sacPerso ?? [];
