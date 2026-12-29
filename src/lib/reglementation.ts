@@ -29,6 +29,8 @@ export const TYPES_ZONE: Record<Zone['type'], string> = {
   parc: 'Cœur de parc national',
   integrale: 'Réserve intégrale',
   reserve: 'Réserve naturelle',
+  biologique: 'Réserve biologique',
+  faune: 'Réserve de chasse et de faune sauvage',
   biotope: 'Biotope protégé',
 };
 

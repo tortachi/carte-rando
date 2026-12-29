@@ -61,7 +61,7 @@ export function versPoi(f: Fiche): Poi {
     id: String(f.id),
     nom: p.nom,
     type: eau ? 'eau' : 'refuge',
-    detail: [valeur, p.coord?.alt && `${p.coord.alt} m`, !eau && p.places?.valeur && `${p.places.valeur} places`, p.etat?.valeur]
+    detail: [valeur, p.coord?.alt && `${p.coord.alt} m`, !eau && p.places?.valeur && `${p.places.valeur} place${p.places.valeur > 1 ? 's' : ''}`, p.etat?.valeur]
       .filter(Boolean)
       .join(' · '),
     position: f.geometry.coordinates,

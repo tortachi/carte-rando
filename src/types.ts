@@ -163,7 +163,7 @@ export interface Zone {
   /** Identifiant national de l'espace (INPN). */
   id: string;
   nom: string;
-  type: 'parc' | 'integrale' | 'reserve' | 'biotope';
+  type: 'parc' | 'integrale' | 'reserve' | 'biologique' | 'faune' | 'biotope';
   passages: { de: number; a: number; entree: Position }[];
   /** Dernière modification officielle connue. */
   majLe?: string;

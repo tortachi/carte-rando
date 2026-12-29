@@ -1,4 +1,5 @@
 // Présentation des lieux et des échappatoires, commune aux listes, à la carte et à la vue 3D.
+import { distance } from './geo';
 import type { CategorieLieu, Lieu, PointProfil, PoiSurTrace, Reglages, Sortie } from '../types';
 import { formaterJour } from './dates';
 import { tempsRetour } from './secours';
@@ -26,11 +27,17 @@ export interface PointEau {
   poi?: PoiSurTrace;
 }
 
+/** Signalé à sec sur refuges.info : montré sur la carte, jamais compté comme point d'eau. */
+export const tari = (p: Pick<PoiSurTrace, 'type' | 'detail'>): boolean => p.type === 'eau' && / · Tari/i.test(p.detail);
+
 /** Points d'eau des deux sources, sans doublon : refuges.info décrit le débit, l'IGN est plus complet. */
 export function pointsEau(pois: PoiSurTrace[], lieux: Lieu[] = []): PointEau[] {
-  const info = pois.filter((p) => p.type === 'eau').map((p): PointEau => ({ nom: p.nom, d: p.d, source: ['refuges.info', fiche(p.fiche?.majLe)].filter(Boolean).join(', '), poi: p }));
+  const info = pois.filter((p) => p.type === 'eau' && !tari(p)).map((p): PointEau => ({ nom: p.nom, d: p.d, source: ['refuges.info', fiche(p.fiche?.majLe)].filter(Boolean).join(', '), poi: p }));
+  const aSec = pois.filter(tari);
   const ign = lieux
-    .filter((l) => l.categorie === 'eau' && !info.some((p) => Math.abs(p.d - l.d) < 60))
+    .filter((l) => l.categorie === 'eau' && !info.some((p) => Math.abs(p.d - l.d) < 60)
+      // L'IGN ignore qu'une fontaine est à sec : la même, à moins de 60 m, n'est pas proposée non plus.
+      && !aSec.some((p) => distance(p.position, l.position) < 60))
     .map((l): PointEau => ({ nom: l.nom, d: l.d, source: provenance(l) }));
   return [...info, ...ign].sort((a, b) => a.d - b.d);
 }

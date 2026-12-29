@@ -110,6 +110,10 @@ describe('lieux de l’IGN', () => {
     const poi = { id: '1', nom: 'Source A', type: 'eau', detail: '', position: [6.9, 45.4], ecart: 0, d: 1000, fiche: { equipements: [], telephones: [], majLe: '2024-08-10' } } satisfies PoiSurTrace;
     const eau = (id: string, d: number) => ({ id, nom: id, categorie: 'eau', d }) as Lieu;
     expect(pointsEau([poi], [eau('double', 1030), eau('autre', 500)]).map((p) => p.nom)).toEqual(['autre', 'Source A']);
+    // À sec : ni elle, ni la même vue par l'IGN ; une autre fontaine plus loin reste proposée.
+    const seche = { ...poi, id: '2', detail: "point d'eau · 1440 m · Tari définitivement" };
+    const ici = (id: string, lat: number) => ({ ...eau(id, 1000), position: [6.9, lat] }) as Lieu;
+    expect(pointsEau([seche], [ici('la même', 45.4002), ici('plus loin', 45.402)]).map((p) => p.nom)).toEqual(['plus loin']);
     expect(pointsEau([poi])[0]!.source).toMatch(/^refuges\.info, fiche modifiée le .*2024$/);
   });
 });

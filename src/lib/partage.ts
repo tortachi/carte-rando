@@ -103,7 +103,7 @@ const zone = (v: unknown): Zone => {
     return { de: nombre(p.de), a: nombre(p.a), entree: position(p.entree) };
   });
   if (!passages.length || !/^FR\d{7}$/.test(chaine(z.id))) invalide(); // l'identifiant sert d'adresse web
-  return { id: z.id as string, nom: chaine(z.nom), type: parmi<Zone['type']>('parc', 'integrale', 'reserve', 'biotope')(z.type), passages, ...option('majLe', z.majLe, date) };
+  return { id: z.id as string, nom: chaine(z.nom), type: parmi<Zone['type']>('parc', 'integrale', 'reserve', 'biologique', 'faune', 'biotope')(z.type), passages, ...option('majLe', z.majLe, date) };
 };
 const releves = (v: unknown): Releves => {
   const r = objet(v);

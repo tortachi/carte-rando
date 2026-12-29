@@ -27,6 +27,8 @@ describe('zones', () => {
     expect(versZone(entite('FR3400001', [[carre(6.9, 7)]]), 'parc', points, d)).toBeNull();
     expect(versZone(entite('FR3300001', [[carre(6.9, 7, 45.06)]]), 'parc', points, d)).toBeNull();
     expect(versZone(entite('FR3500001', [[carre(6.9, 7)]]), 'parc', points, d)!.type).toBe('integrale');
+    expect(versZone(entite('FR2400208', [[carre(6.9, 7)]]), 'biologique', points, d)!.type).toBe('integrale');
+    expect(versZone(entite('FR2300001', [[carre(6.9, 7)]]), 'biologique', points, d)!.type).toBe('biologique');
   });
 });
 

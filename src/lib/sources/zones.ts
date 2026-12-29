@@ -9,6 +9,8 @@ const COUCHES: [couche: string, type: Zone['type']][] = [
   ['patrinat_rnn:rnn', 'reserve'],
   ['patrinat_rnr:rnr', 'reserve'],
   ['patrinat_rnc:pnm', 'reserve'], // réserves de Corse, malgré le nom de la couche
+  ['patrinat_rb:rb', 'biologique'], // réserves de l'ONF, comme les gorges de la Frau sur le GR 107
+  ['patrinat_rncfs:rncfs', 'faune'], // Orlu, Bauges, Caroux…
   ['patrinat_apb:apb', 'biotope'],
 ];
 const PAS_M = 25;
@@ -50,7 +52,10 @@ export function versZone({ properties: p, geometry }: Entite, type: Zone['type']
   });
   if (!passages.length) return null;
   const majLe = jourDe(p.modif_geo) ?? jourDe(p.modif_adm) ?? jourDe(p.date_crea);
-  return { id, nom: String(p.nom_site ?? '').trim() || 'Sans nom', type: id.startsWith('FR35') ? 'integrale' : type, passages, ...(majLe ? { majLe } : {}) };
+  // « Gorges de la Frau (des) » → « Gorges de la Frau ».
+  const nom = String(p.nom_site ?? '').trim().replace(/ \((de|du|des|de la|de l['’]|d['’])\)$/i, '') || 'Sans nom';
+  // FR35 : réserve intégrale de parc national ; FR24 : réserve biologique intégrale.
+  return { id, nom, type: /^FR(35|24)/.test(id) ? 'integrale' : type, passages, ...(majLe ? { majLe } : {}) };
 }
 
 function lire(couche: string, e: Emprise): Promise<{ features: Entite[] }> {

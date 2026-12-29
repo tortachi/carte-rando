@@ -4,6 +4,8 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 
 ## Idées pour la suite (ordre à décider)
 
+- Dormir et se ravitailler dans les villages : gîtes d'étape et campings de l'IGN (18 à moins de 1 km du GR 107 français).
+- Altitudes côté espagnol.
 - Aller-retour : compter un refuge à chacun de ses passages.
 - Photos et commentaires récents des refuges.
 

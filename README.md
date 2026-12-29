@@ -97,6 +97,8 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Météo** : prévision à 16 jours au plus, au point le plus haut de l'étape ; elle vieillit. Ce n'est pas
   un bulletin d'avalanche.
 - **Temps** : sans les pauses ; vitesse à plat plus temps de montée. La descente n'est pas comptée.
+- **Variantes** : deux sources peuvent suivre des chemins différents. Sur le GR 107, entre Mérens et L'Hospitalet, OpenStreetMap
+  passe par la vallée et la trace de gr-infos.com par la montagne (2 330 m).
 - **Itinéraires** : la base IGN contient peu de GR ; ils viennent surtout d'OpenStreetMap.
   Un tracé assemblé automatiquement se vérifie sur la carte.
 - **Repli** : l'abri le plus proche est cherché le long du tracé seulement.
@@ -107,7 +109,7 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Sauvegarde** : sans les cartes, à retélécharger. Restaurer ajoute ce qui manque et ne remplace rien ; le fichier est vérifié en entier avant.
   Il n'est pas chiffré et contient vos positions et vos photos.
 - **Changement de plan** : un jour de repos est une nuit de plus au même refuge (5 nuits au plus). L'appli ne connaît pas les places libres.
-- **Zones réglementées** : limites officielles du Patrinat ; règles de sept parcs nationaux résumées à la main dans `src/lib/reglementation.ts`,
+- **Zones réglementées** : limites officielles du Patrinat (parcs, réserves naturelles, biologiques et de faune, biotopes) ; règles de sept parcs nationaux résumées à la main dans `src/lib/reglementation.ts`,
   à relire chaque année. Ailleurs, l'appli renvoie à la fiche officielle. Ni arrêtés municipaux, ni Natura 2000, ni parcs régionaux.
 - **Pentes raides** : calculées à 35 m près, un couloir étroit peut manquer. « Au-dessus » : à moins de 600 m, vue à plus de 25°, sans crête entre les deux.
   Ne tient compte ni de la neige, ni de la forêt : ce n'est pas un avis sur le risque d'avalanche.
@@ -120,6 +122,7 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Aller-retour et boucles** : la position est cherchée à 1 km en avant et en arrière de la précédente. Faire demi-tour à moins de 30 m
   du bout du parcours est pris pour l'arrivée au bout. Un refuge longé deux fois n'est compté qu'à un seul passage.
 - **Refuges et eau** : refuges.info pour les refuges, plus l'IGN pour l'eau ; ouverture, débit et potabilité non garantis.
+  Une fontaine signalée tarie est grisée sur la carte et ne compte plus. Gîtes et campings des villages : absents.
 - **Cartes** : France (IGN), Espagne et Andorre (IGN espagnol). Seul ce plan marche hors ligne ; les autres fonds demandent du réseau.
   Niveaux 9 à 17, 12 000 images au plus.
 - Le navigateur peut effacer les données d'un site peu utilisé ou si le téléphone manque de place.
