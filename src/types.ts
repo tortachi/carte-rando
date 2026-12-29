@@ -139,7 +139,7 @@ export interface Randonnee {
   /** Vrai quand toutes les cartes du parcours sont sur le téléphone. */
   cartes?: boolean | undefined;
   /** Jour du départ (AAAA-MM-JJ). */
-  depart?: string;
+  depart?: string | undefined;
   meteo?: Meteo;
   /** Numéro du GR, quand le parcours en suit un. */
   gr?: string;

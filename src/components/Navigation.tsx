@@ -15,6 +15,7 @@ import { replis } from '../lib/secours';
 import { coucherSoleil, formaterDistance, formaterDuree, formaterHeure, tempsRestant } from '../lib/temps';
 import type { PoiSurTrace, Randonnee, Reglages } from '../types';
 import { dire, taire, voixDisponible } from '../lib/voix';
+import ChangerPlan from './ChangerPlan';
 import FicheRefuge from './FicheRefuge';
 import LigneMeteo from './LigneMeteo';
 import ModePoche from './ModePoche';
@@ -27,11 +28,12 @@ interface Props {
   suivi: Suivi;
   reglages: Reglages;
   surReglages: (r: Reglages) => void;
+  surModifier: (c: Partial<Randonnee>) => void;
   suivre: boolean;
   surRecentrer: () => void;
 }
 
-export default function Navigation({ rando, suivi, reglages, surReglages, suivre, surRecentrer }: Props) {
+export default function Navigation({ rando, suivi, reglages, surReglages, surModifier, suivre, surRecentrer }: Props) {
   // Les heures d'arrivée avancent même sans nouveau relevé.
   const [, setTic] = useState(0);
   const [poche, setPoche] = useState(false);
@@ -156,6 +158,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, suivre
           </section>
         );
       })}
+      <ChangerPlan rando={rando} reglages={reglages} d={suivi.d} surModifier={surModifier} />
       {montee && (
         <section className="but" aria-label="Montée">
           <small>{montee.dans > 0 ? `Prochaine montée, dans ${formaterDistance(montee.dans)}` : 'Montée en cours : il reste'} ({montee.numero} sur {montee.nombre})</small>

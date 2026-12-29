@@ -119,6 +119,10 @@ export default function App() {
               suivi={suivi}
               reglages={reglages}
               surReglages={changerReglages}
+              surModifier={(c) => {
+                setRando({ ...rando, ...c });
+                void db.modifierRandonnee(rando.id, () => c).then(recharger).catch(() => setPanne(true));
+              }}
               suivre={suivre}
               surRecentrer={() => setSuivre(true)}
             />

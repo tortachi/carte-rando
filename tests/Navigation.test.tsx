@@ -18,7 +18,7 @@ const rando: Randonnee = {
 };
 const suivi: Suivi = { actif: false, releve: null, ecart: null, hors: false, message: '', d: 0, demarrer: vi.fn(), arreter: vi.fn(), situerA: vi.fn(), recommencer: vi.fn() };
 const afficher = (s: Partial<Suivi> = {}) =>
-  render(<Navigation rando={rando} suivi={{ ...suivi, ...s }} reglages={REGLAGES_PAR_DEFAUT} surReglages={vi.fn()} suivre surRecentrer={vi.fn()} />);
+  render(<Navigation rando={rando} suivi={{ ...suivi, ...s }} reglages={REGLAGES_PAR_DEFAUT} surReglages={vi.fn()} surModifier={vi.fn()} suivre surRecentrer={vi.fn()} />);
 
 afterEach(cleanup);
 
@@ -32,6 +32,6 @@ it('affiche l’alerte hors tracé', () => {
   expect(screen.getByRole('alert').textContent).toContain('Hors du tracé : 82 m');
 });
 it('prévient quand les cartes ne sont pas toutes sur le téléphone', () => {
-  render(<Navigation rando={{ ...rando, cartes: false }} suivi={suivi} reglages={REGLAGES_PAR_DEFAUT} surReglages={vi.fn()} suivre surRecentrer={vi.fn()} />);
+  render(<Navigation rando={{ ...rando, cartes: false }} suivi={suivi} reglages={REGLAGES_PAR_DEFAUT} surReglages={vi.fn()} surModifier={vi.fn()} suivre surRecentrer={vi.fn()} />);
   screen.getByText(/Cartes hors ligne incomplètes/);
 });

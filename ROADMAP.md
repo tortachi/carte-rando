@@ -4,7 +4,7 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 
 ## Idées pour la suite (ordre à décider)
 
-- Journée de repli : que devient la suite si l'on dort un refuge plus tôt ou plus tard.
+- Jour de repos : deux nuits au même refuge.
 - Aller-retour : compter un refuge à chacun de ses passages.
 - Photos et commentaires récents des refuges.
 
@@ -33,3 +33,4 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 - Sauvegarde complète dans un fichier, et restauration sans écrasement.
 - Pentes raides sur le parcours ou au-dessus, calque des pentes de l'IGN.
 - Zones réglementées traversées et règles des parcs nationaux (à relire chaque année).
+- Changement de plan en route : suites comparées et refuges à prévenir.
