@@ -19,6 +19,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Consulter la source et la date de chaque donnée.
 - Voir, pour chaque étape, l'heure limite de départ pour arriver de jour, pauses comprises.
 - Cocher son sac : liste adaptée aux nuits, à la saison, à l'altitude, à la météo et à l'eau.
+- Tout sauvegarder dans un fichier (randos, sac, traces, photos, réglages) et le restaurer sur un autre téléphone.
 - Imprimer une fiche A4 (ou l'enregistrer en PDF) : étapes, téléphones des refuges, eau, routes proches, profil.
 - Partager une rando préparée par fichier (sans les cartes, à retélécharger sur l'autre téléphone).
 - Télécharger les cartes du parcours, avec le nombre d'images, la taille estimée et la place restante ; les supprimer sans perdre la rando.
@@ -96,6 +97,8 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
   fermetures et difficulté inconnus.
 - **Carnet** : photos réduites à 1600 pixels, gardées sur ce téléphone seulement ; la page exportée les contient, avec le tracé.
   Une photo sans position est placée d'après son heure et la trace marchée. « Gardé » ne dit pas si le gardien est là en cette saison.
+- **Sauvegarde** : sans les cartes, à retélécharger. Restaurer ajoute ce qui manque et ne remplace rien ; le fichier est vérifié en entier avant.
+  Il n'est pas chiffré et contient vos positions et vos photos.
 - **Sac** : une aide-mémoire, pas un avis de sécurité.
 - **Voix** : celle du téléphone ; sans réseau, il faut une voix française installée. Le volume et le mode silencieux s'appliquent.
 - **Fiche à imprimer** : sur une très longue rando, les listes sont raccourcies ou passent sur une deuxième page.
@@ -124,7 +127,7 @@ src/
   App.tsx, main.tsx, styles.css, types.ts
   sw.js               service worker (liste des fichiers injectée à la construction)
   components/         Map, Preparation, Navigation, Profil, Etapes, FicheRefuge, LigneMeteo, LienGr, ModePoche, Secours, Barriere,
-                      Lieux, Soleil, Sources, FichePapier, Sac, CarnetRando, Vue3D (MapLibre, chargée à la demande)
+                      Lieux, Soleil, Sources, FichePapier, Sac, CarnetRando, Sauvegarde, Vue3D (MapLibre, chargée à la demande)
   hooks/              useSuivi (GPS, alerte, avancement, écran allumé), useAnnonces, useCarnet, useMiseAJour
   lib/
     calcul.ts, calcul.worker.ts   lieux et échappatoires calculés hors du fil principal
@@ -139,6 +142,7 @@ src/
     relief.ts, ensoleillement.ts   relief IGN gardé sur le téléphone, soleil et ombre
     annonces.ts, voix.ts  annonces vocales
     sac.ts                liste du sac
+    sauvegarde.ts         fichier de sauvegarde et restauration
     carnet.ts, exif.ts, image.ts   carnet, date et position des photos
     montee.ts, lieux.ts   montées, présentation des lieux, eau et échappatoires
     etat.ts, http.ts, demander.ts

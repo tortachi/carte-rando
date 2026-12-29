@@ -129,6 +129,30 @@ export async function supprimerPhoto(id: string): Promise<void> {
   await (await ouvrir()).delete('photos', id);
 }
 
+export const photoPresente = async (id: string): Promise<boolean> => (await (await ouvrir()).getKey('photos', id)) !== undefined;
+
+/**
+ * Ajoute les randos absentes, avec leur trace marchée et leur avancement ; tout ou rien.
+ * Ce qui est déjà là est gardé tel quel. Renvoie le nombre de randos ajoutées.
+ */
+export async function completer(randos: { rando: Randonnee; avancement?: number; journal: PointJournal[] }[], reglages: Reglages): Promise<number> {
+  const tx = (await ouvrir()).transaction(['randonnees', 'journal', 'valeurs'], 'readwrite');
+  // Une seule écriture ratée annule l'ensemble : l'erreur est lue sur la transaction.
+  tx.done.catch(() => {});
+  const [fiches, journal, valeurs] = [tx.objectStore('randonnees'), tx.objectStore('journal'), tx.objectStore('valeurs')];
+  let ajoutees = 0;
+  for (const r of randos) {
+    if ((await fiches.getKey(r.rando.id)) !== undefined) continue;
+    ajoutees++;
+    void fiches.put(r.rando).catch(() => {});
+    for (const p of r.journal) void journal.put(p).catch(() => {});
+    if (r.avancement !== undefined) void valeurs.put(r.avancement, `avancement:${r.rando.id}`).catch(() => {});
+  }
+  if ((await valeurs.getKey('reglages')) === undefined) void valeurs.put(reglages, 'reglages').catch(() => {});
+  await tx.done;
+  return ajoutees;
+}
+
 export const reliefPresent = async (k: string): Promise<boolean> => (await (await ouvrir()).getKey('relief', k)) !== undefined;
 
 export async function enregistrerRelief(k: string, t: Uint16Array): Promise<void> {

@@ -25,6 +25,7 @@ import LienGr from './LienGr';
 import Lieux from './Lieux';
 import Profil from './Profil';
 import Sac from './Sac';
+import Sauvegarde from './Sauvegarde';
 import Sources from './Sources';
 
 interface Props {
@@ -36,6 +37,7 @@ interface Props {
   surTrace: (t: Trace | null) => void;
   surRando: (r: Randonnee | null) => void;
   surChangement: () => Promise<void>;
+  surRestaure: () => Promise<void>;
   surSupprimer: (id: string) => Promise<void>;
   surPartir: () => void;
 }
@@ -134,6 +136,7 @@ export default function Preparation(p: Props) {
               </li>
             ))}
           </ul>
+          <Sauvegarde vide={p.randos.length === 0} surRestaure={p.surRestaure} />
           <p className="note version">Version {__VERSION_APPLI__}</p>
         </>
       )}

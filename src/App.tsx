@@ -132,6 +132,10 @@ export default function App() {
               surTrace={setTrace}
               surRando={choisirRando}
               surChangement={recharger}
+              surRestaure={async () => {
+                setReglages(await db.lireReglages());
+                await recharger();
+              }}
               surSupprimer={async (id) => {
                 await db.supprimerRandonnee(id);
                 choisirRando(null);

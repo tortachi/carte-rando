@@ -4,29 +4,34 @@ import { longueur } from './geo';
 
 const FORMAT = 'carte-rando';
 
-export const ecrirePartage = ({ cartes: _cartes, sac: _sac, sacPerso: _perso, releves, ...rando }: Randonnee): string => {
-  // Le sac est personnel. Ni cartes ni relief : l'autre téléphone les téléchargera.
+/** La rando sans rien qui dise que ses cartes ou son relief sont là : l'autre téléphone les téléchargera. */
+export const sansCartes = ({ cartes: _cartes, releves, ...rando }: Randonnee): Randonnee => {
   const { cartes: _c, relief: _r, ...dates } = releves ?? {};
-  return JSON.stringify({ format: FORMAT, version: 1, rando: { ...rando, ...(releves ? { releves: dates } : {}) } });
+  return { ...rando, ...(releves ? { releves: dates } : {}) };
+};
+
+export const ecrirePartage = (r: Randonnee): string => {
+  const { sac: _sac, sacPerso: _perso, ...rando } = sansCartes(r); // le sac est personnel
+  return JSON.stringify({ format: FORMAT, version: 1, rando });
 };
 
 type Objet = Record<string, unknown>;
-const invalide = (): never => {
-  throw new Error('Ce fichier n’est pas une rando partagée valide.');
-};
-const objet = (v: unknown): Objet => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Objet) : invalide());
-const liste = (v: unknown, max = 200_000): unknown[] => (Array.isArray(v) && v.length <= max ? v : invalide());
-const nombre = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : invalide());
+export function invalide(): never {
+  throw new Error('Fichier abîmé, ou qui ne vient pas de l’appli.');
+}
+export const objet = (v: unknown): Objet => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Objet) : invalide());
+export const liste = (v: unknown, max = 200_000): unknown[] => (Array.isArray(v) && v.length <= max ? v : invalide());
+export const nombre = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : invalide());
 const nombreOuNul = (v: unknown): number | null => (v === null || v === undefined ? null : nombre(v));
-const chaine = (v: unknown): string => (typeof v === 'string' && v.length <= 20_000 ? v : invalide());
+export const chaine = (v: unknown): string => (typeof v === 'string' && v.length <= 20_000 ? v : invalide());
 const date = (v: unknown): string => (/^\d{4}-\d{2}-\d{2}$/.test(chaine(v)) && !Number.isNaN(Date.parse(v as string)) ? (v as string) : invalide());
-const position = (v: unknown): Position => {
+export const position = (v: unknown): Position => {
   const [lon, lat] = liste(v, 3);
   // 85° : limite des cartes en projection Web Mercator.
   return Math.abs(nombre(lon)) <= 180 && Math.abs(nombre(lat)) <= 85 ? [lon as number, lat as number] : invalide();
 };
 /** Garde un champ facultatif seulement s'il est présent. */
-const option = <K extends string, T>(cle: K, v: unknown, lire: (v: unknown) => T): { [k in K]?: T } =>
+export const option = <K extends string, T>(cle: K, v: unknown, lire: (v: unknown) => T): { [k in K]?: T } =>
   (v === undefined ? {} : { [cle]: lire(v) }) as { [k in K]?: T };
 
 const fiche = (v: unknown): Fiche => {
@@ -111,15 +116,18 @@ export function lirePartage(texte: string, maintenant = Date.now()): Randonnee {
   }
   const enveloppe = objet(brut);
   if (enveloppe.format !== FORMAT || enveloppe.version !== 1) invalide();
-  const r = objet(enveloppe.rando);
+  // Nouvel identifiant : recevoir une rando n'écrase jamais une des siennes.
+  return lireRando(objet(enveloppe.rando), `${maintenant.toString(36)}p`, maintenant);
+}
+
+export function lireRando(r: Objet, id: string, creeLe: number): Randonnee {
   const ligne = liste(r.ligne).map(position);
   if (ligne.length < 2 || !(longueur(ligne) > 0)) invalide();
   const gr = r.gr === undefined ? {} : /^\d{1,3}$/.test(chaine(r.gr)) ? { gr: r.gr as string } : invalide();
   return {
-    // Nouvel identifiant : recevoir une rando n'écrase jamais une des siennes.
-    id: `${maintenant.toString(36)}p`,
+    id,
     nom: chaine(r.nom),
-    creeLe: maintenant,
+    creeLe,
     ligne,
     profil: liste(r.profil).map(pointProfil),
     pois: liste(r.pois).map(poi).sort((a, b) => a.d - b.d),

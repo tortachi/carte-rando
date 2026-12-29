@@ -4,7 +4,6 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 
 ## Idées pour la suite (ordre à décider)
 
-- Sauvegarde complète dans un fichier (randos, carnet, réglages), pour changer de téléphone.
 - Journée de repli : que devient la suite si l'on dort un refuge plus tôt ou plus tard.
 - Zones réglementées (parc national, réserves) : prévenir avant d'entrer, bivouac et chiens.
 - Pentes raides : passages à plus de 30° sur ou au-dessus du tracé, d'après le relief gardé.
@@ -33,3 +32,4 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 - Vue 3D et survol, lieux et eau de l'IGN, échappatoires par les sentiers, montée en cours, ensoleillement, sources et dates.
 - Annonces vocales en marche, fiche A4 à imprimer.
 - Sac à cocher, carnet de photos, nuits en refuge gardé de préférence.
+- Sauvegarde complète dans un fichier, et restauration sans écrasement.

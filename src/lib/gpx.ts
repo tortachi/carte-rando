@@ -55,10 +55,10 @@ export function ecrireGpx(nom: string, morceaux: Position[][], dates?: number[][
 export const nomFichier = (nom: string): string =>
   nom.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'rando';
 
-export function telechargerFichier(nom: string, contenu: string, type = 'application/gpx+xml'): void {
+export function telechargerFichier(nom: string, contenu: string | Blob, type = 'application/gpx+xml'): void {
   const lien = document.createElement('a');
-  lien.href = URL.createObjectURL(new Blob([contenu], { type }));
+  lien.href = URL.createObjectURL(typeof contenu === 'string' ? new Blob([contenu], { type }) : contenu);
   lien.download = nom;
   lien.click();
-  setTimeout(() => URL.revokeObjectURL(lien.href), 5000);
+  setTimeout(() => URL.revokeObjectURL(lien.href), 60_000);
 }
