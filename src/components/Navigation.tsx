@@ -16,7 +16,7 @@ import { encoreLa } from '../lib/signalements';
 import { CATEGORIES, pointsEau } from '../lib/lieux';
 import { meteoEtape, meteoNuit, peuSure, vieille } from '../lib/meteo';
 import { montees, monteeSuivante } from '../lib/montee';
-import { altitudeA, coucherSoleil, formaterDistance, formaterDuree, formaterHeure, tempsRestant } from '../lib/temps';
+import { altitudeA, coucherSoleil, formaterDistance, formaterDuree, formaterHeure, PART_PAUSES, tempsRestant } from '../lib/temps';
 import type { PoiSurTrace, Randonnee, Reglages } from '../types';
 import { dire, taire, voixDisponible } from '../lib/voix';
 import ChangerPlan from './ChangerPlan';
@@ -37,6 +37,15 @@ interface Props {
   suivre: boolean;
   surRecentrer: () => void;
 }
+
+interface But {
+  titre: string;
+  nom: string;
+  d: number;
+  poi: PoiSurTrace | undefined;
+}
+
+const aller = (ou: string) => document.getElementById(`nav-${ou}`)?.scrollIntoView({ block: 'start' });
 
 export default function Navigation({ rando, suivi, reglages, surReglages, surModifier, suivre, surRecentrer }: Props) {
   // Les heures d'arrivée avancent même sans nouveau relevé.
@@ -75,7 +84,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
     refuge && { titre: 'Prochain refuge', nom: refuge.nom, d: refuge.d, poi: refuge },
     soir && soir !== refuge && { titre: surPlace ? 'Prochaine nuit' : 'Ce soir', nom: soir.nom, d: soir.d, poi: soir },
     { titre: 'Fin de la rando', nom: 'Arrivée', d: total, poi: undefined },
-  ].filter((b): b is { titre: string; nom: string; d: number; poi: PoiSurTrace | undefined } => Boolean(b));
+  ].filter((b): b is But => Boolean(b));
 
   // Météo de ce qui reste à marcher aujourd'hui, puis de l'étape de demain.
   const demain = ajouterJours(jour, 1);
@@ -148,9 +157,39 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
     </>
   );
 
+  const voirBut = (b: But, principal = false) => {
+      const t = tempsRestant(rando.profil, suivi.d, b.d, reglages);
+      const arrivee = new Date(Date.now() + t.heures * (1 + PART_PAUSES) * 3_600_000);
+      const coucher = coucherSoleil(rando.ligne[0]!, new Date());
+      const longue = t.heures > 12;
+      const tard = !longue && coucher !== null && arrivee > coucher;
+      return (
+        <section key={b.titre} className={`but${tard ? ' tard' : ''}${principal ? ' principal' : ''}`} aria-label={b.titre}>
+          <small>{b.titre}</small>
+          <strong>{b.nom}</strong>
+          <p className="temps">{formaterDuree(t.heures)} <span>{longue ? 'sur plusieurs jours' : `arrivée vers ${formaterHeure(arrivee)}`}</span></p>
+          <p>{formaterDistance(t.metres)}{t.reliefConnu ? ` · + ${t.plus} m · − ${t.moins} m` : ' · relief inconnu'}</p>
+          {tard && <p>⚠ Après le coucher du soleil ({formaterHeure(coucher)}).</p>}
+          {b.poi && <FicheRefuge poi={b.poi} />}
+        </section>
+      );
+  };
+
+  // Le but du soir d'abord ; déjà sur place, c'est « Ce soir ici » qui le remplace.
+  const premier = surPlace ? undefined : buts.find((b) => b.d === prochain?.d) ?? buts.at(-1);
+  const heureIci = new Date().getHours();
+  const rafales = meteo[0]!.prevision?.jour.rafales ?? 0;
+  const reperes: { ou: string; texte: string; danger?: boolean }[] = [
+    ...(orage && heureIci < orage.a ? [{ ou: 'meteo', texte: `⛈️ ${orage.de} h – ${orage.a} h`, danger: true }] : []),
+    ...(rafales >= 60 ? [{ ou: 'meteo', texte: `💨 ${Math.round(rafales)} km/h`, danger: true }] : []),
+    ...(!rando.meteo ? [{ ou: 'meteo', texte: '⚠ Pas de météo', danger: true }] : age ? [{ ou: 'meteo', texte: `⚠ Météo d’il y a ${age}`, danger: true }] : []),
+    ...(eau ? [{ ou: 'eau', texte: `💧 ${formaterDistance(eau.d - suivi.d)}` }] : rando.lieux && total - suivi.d > 1000 ? [{ ou: 'eau', texte: '💧 Aucune connue', danger: true }] : []),
+    ...(montee ? [{ ou: 'montee', texte: `⛰️ + ${montee.plus} m` }] : []),
+  ].slice(0, 4);
+
   return (
     <div className="volet">
-      <p className={suivi.hors ? 'bandeau hors' : 'bandeau'} role={suivi.hors ? 'alert' : 'status'}>{bandeau}</p>
+      <p className={`bandeau${suivi.hors ? ' hors' : bandeau.startsWith('Sur le tracé') ? ' bon' : ''}`} role={suivi.hors ? 'alert' : 'status'}>{bandeau}</p>
       {suivi.repris && (
         <p className="alerte" role="status">
           L’appli s’était fermée : le GPS a repris tout seul. Un appui est nécessaire pour le son et la vibration.{' '}
@@ -158,11 +197,20 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
         </p>
       )}
       {suivi.tracePerdue && <p className="alerte" role="status">⚠ Le téléphone est plein : votre trace marchée ne s’enregistre plus. Le guidage continue. Libérez de la place.</p>}
-      {!rando.cartes && <p className="alerte">⚠ Cartes hors ligne incomplètes : sans réseau, la carte aura des trous. Téléchargez-les dans « Préparer ».</p>}
+      {!suivi.actif && <button type="button" className="btn main large" onClick={suivi.demarrer}>Démarrer le GPS</button>}
+      {surPlace && (
+        <section className="but" aria-label="Ce soir ici">
+          <small>{surPlace.repos ? 'Jour de repos' : 'Étape du jour terminée'}</small>
+          <strong>{surPlace.nom}</strong>
+          <p>Vous dormez ici ce soir.</p>
+        </section>
+      )}
+      {premier && voirBut(premier, true)}
+      <div className="reperes">
+        {reperes.map((r) => <button key={r.texte} type="button" className={r.danger ? 'repere-nav danger' : 'repere-nav'} onClick={() => aller(r.ou)}>{r.texte}</button>)}
+      </div>
+      <Secours rando={rando} suivi={suivi} total={total} reglages={reglages} />
       <div className="ligne">
-        <button type="button" className="btn main" aria-pressed={suivi.actif} onClick={suivi.actif ? suivi.arreter : suivi.demarrer}>
-          {suivi.actif ? 'Arrêter le GPS' : 'Démarrer le GPS'}
-        </button>
         {suivi.actif && !suivre && <button type="button" className="btn" onClick={surRecentrer}>Recentrer</button>}
         <button type="button" className="btn" onClick={() => { if (!suivi.actif) suivi.demarrer(); setPoche(true); }}>Mode poche</button>
         {voixDisponible() && (
@@ -174,9 +222,9 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
           }}>{reglages.voix ? '🔊 Voix activée' : '🔇 Activer la voix'}</button>
         )}
       </div>
+      {!rando.cartes && <p className="alerte">⚠ Cartes hors ligne incomplètes : sans réseau, la carte aura des trous. Téléchargez-les dans « Préparer ».</p>}
       {poche && <ModePoche suivi={suivi} but={{ nom: prochain?.nom ?? 'Arrivée', ...enPoche }} surSortir={() => setPoche(false)} />}
 
-      <Secours rando={rando} suivi={suivi} total={total} reglages={reglages} />
       {allure && Math.abs(ecartAllure) >= 15 && (
         <div className="alerte" role="status">
           Aujourd’hui, hors pauses, vous marchez {Math.abs(ecartAllure)} % plus {ecartAllure > 0 ? 'lentement' : 'vite'} que prévu.{' '}
@@ -184,74 +232,17 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
         </div>
       )}
 
-      {surPlace && (
-        <section className="but" aria-label="Ce soir ici">
-          <small>{surPlace.repos ? 'Jour de repos' : 'Étape du jour terminée'}</small>
-          <strong>{surPlace.nom}</strong>
-          <p>Vous dormez ici ce soir.</p>
-        </section>
-      )}
-      {buts.map((b) => {
-        const t = tempsRestant(rando.profil, suivi.d, b.d, reglages);
-        const arrivee = new Date(Date.now() + t.heures * 3_600_000);
-        const coucher = coucherSoleil(rando.ligne[0]!, new Date());
-        const longue = t.heures > 12;
-        const tard = !longue && coucher !== null && arrivee > coucher;
-        return (
-          <section key={b.titre} className={tard ? 'but tard' : 'but'} aria-label={b.titre}>
-            <small>{b.titre}</small>
-            <strong>{b.nom}</strong>
-            <p className="temps">{formaterDuree(t.heures)} <span>{longue ? 'sur plusieurs jours' : `arrivée vers ${formaterHeure(arrivee)}`}</span></p>
-            <p>{formaterDistance(t.metres)}{t.reliefConnu ? ` · + ${t.plus} m · − ${t.moins} m` : ' · relief inconnu'}</p>
-            {tard && <p>⚠ Après le coucher du soleil ({formaterHeure(coucher)}).</p>}
-            {b.poi && <FicheRefuge poi={b.poi} />}
-          </section>
-        );
-      })}
-      <ChangerPlan rando={rando} reglages={reglages} d={suivi.d} surModifier={surModifier} />
+      {buts.filter((b) => b !== premier).map((b) => voirBut(b))}
       {montee && (
-        <section className="but" aria-label="Montée">
+        <section id="nav-montee" className="but" aria-label="Montée">
           <small>{montee.dans > 0 ? `Prochaine montée, dans ${formaterDistance(montee.dans)}` : 'Montée en cours : il reste'} ({montee.numero} sur {montee.nombre})</small>
           <strong>+ {montee.plus} m · {formaterDuree(montee.heures)}</strong>
           <p>{formaterDistance(montee.metres)} à {montee.pente} % en moyenne, jusqu’à {Math.round(montee.sommet)} m</p>
           {montee.dans === 0 && <progress max={1} value={montee.faite} aria-label="Part de la montée déjà gravie" />}
         </section>
       )}
-      {aVoir.length > 0 && (
-        <section className="but" aria-label="À voir bientôt">
-          <small>À voir dans les 3 km</small>
-          {aVoir.map((l) => (
-            <p key={l.id}>{CATEGORIES[l.categorie].signe} {l.nom}{l.remarquable && ' ⭐'} : {l.d - suivi.d > 100 ? `dans ${formaterDistance(l.d - suivi.d)}` : 'ici'}{l.ecart > 50 && `, à ${Math.round(l.ecart)} m du tracé`}</p>
-          ))}
-        </section>
-      )}
-      {courses && (
-        <details className="fiche">
-          <summary>{SIGNES[courses.type]} {courses.nom} dans {formaterDistance(courses.d - suivi.d)}</summary>
-          <ul className="liste"><li><LigneCommerce c={courses} signalements={rando.signalements} surSignalements={(signalements) => surModifier({ signalements })} /></li></ul>
-        </details>
-      )}
-      {repas && (
-        <details className="fiche">
-          <summary>{SIGNES.repas} {repas.nom} dans {formaterDistance(repas.d - suivi.d)}</summary>
-          <ul className="liste"><li><LigneCommerce c={repas} signalements={rando.signalements} surSignalements={(signalements) => surModifier({ signalements })} /></li></ul>
-        </details>
-      )}
-      {eau && (
-        <>
-          <p>💧 {eau.nom} dans {formaterDistance(eau.d - suivi.d)}{eau.ecart > 50 && `, à ${Math.round(eau.ecart)} m du chemin`}{' '}({eau.potable ? 'dite potable, débit non garanti' : 'potabilité et débit non garantis'}).<small className="note"> {eau.source}</small></p>
-          {eau.poi && <FicheRefuge poi={eau.poi} />}
-        </>
-      )}
-      {rando.lieux && sec.a - sec.de > 1000 && (
-        <p className={sec.heures >= 3 ? 'alerte' : 'note'}>
-          {eau ? 'Ensuite, pas' : '💧 Pas'} d’eau connue {suivante ? 'pendant' : 'd’ici l’arrivée :'} {formaterDistance(sec.a - sec.de)}, {formaterDuree(sec.heures)} de marche.{' '}
-          {aPorter > MAX_LITRES ? 'Trop pour tout porter : prévoyez où en reprendre' : `Comptez ${ecrireLitres(aPorter)}${chaleur ? ', il fait chaud' : ', le double s’il fait chaud'}`}.{sec.village && ' Commerces en route : demandez-y de l’eau.'}
-        </p>
-      )}
-      <Profil profil={rando.profil} position={suivi.d} />
       {rando.meteo ? (
-        <section className="but" aria-label="Météo">
+        <section id="nav-meteo" className="but" aria-label="Météo">
           {age && <p className="alerte">⚠ Prévision vieille de {age} : ne comptez plus dessus, relisez-la dès que vous avez du réseau.</p>}
           {orage && new Date().getHours() < orage.a && (
             <p className="alerte">⛈️ Orage possible entre {orage.de} h et {orage.a} h : avant, soyez redescendu des sommets et des crêtes, loin des arbres isolés.</p>
@@ -267,12 +258,50 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
           {boutonMeteo}
         </section>
       ) : (
-        <>
+        <div id="nav-meteo">
           <p className="alerte">⚠ Aucune météo enregistrée : relisez-la dès que vous avez du réseau.</p>
           {boutonMeteo}
-        </>
+        </div>
       )}
-      <p className="note">Parcouru : {formaterDistance(suivi.d)} sur {formaterDistance(total)}. Temps sans les pauses. L’écran doit rester allumé.</p>
+      <div id="nav-eau">
+        {eau && (
+          <>
+            <p>💧 {eau.nom} dans {formaterDistance(eau.d - suivi.d)}{eau.ecart > 50 && `, à ${Math.round(eau.ecart)} m du chemin`}{' '}({eau.potable ? 'dite potable, débit non garanti' : 'potabilité et débit non garantis'}).<small className="note"> {eau.source}</small></p>
+            {eau.poi && <FicheRefuge poi={eau.poi} />}
+          </>
+        )}
+        {rando.lieux && sec.a - sec.de > 1000 && (
+          <p className={sec.heures >= 3 ? 'alerte' : 'note'}>
+            {eau ? 'Ensuite, pas' : '💧 Pas'} d’eau connue {suivante ? 'pendant' : 'd’ici l’arrivée :'} {formaterDistance(sec.a - sec.de)}, {formaterDuree(sec.heures)} de marche.{' '}
+            {aPorter > MAX_LITRES ? 'Trop pour tout porter : prévoyez où en reprendre' : `Comptez ${ecrireLitres(aPorter)}${chaleur ? ', il fait chaud' : ', le double s’il fait chaud'}`}.{sec.village && ' Commerces en route : demandez-y de l’eau.'}
+          </p>
+        )}
+      </div>
+      {courses && (
+        <details className="fiche">
+          <summary>{SIGNES[courses.type]} {courses.nom} dans {formaterDistance(courses.d - suivi.d)}</summary>
+          <ul className="liste"><li><LigneCommerce c={courses} signalements={rando.signalements} surSignalements={(signalements) => surModifier({ signalements })} /></li></ul>
+        </details>
+      )}
+      {repas && (
+        <details className="fiche">
+          <summary>{SIGNES.repas} {repas.nom} dans {formaterDistance(repas.d - suivi.d)}</summary>
+          <ul className="liste"><li><LigneCommerce c={repas} signalements={rando.signalements} surSignalements={(signalements) => surModifier({ signalements })} /></li></ul>
+        </details>
+      )}
+      {aVoir.length > 0 && (
+        <section className="but" aria-label="À voir bientôt">
+          <small>À voir dans les 3 km</small>
+          {aVoir.map((l) => (
+            <p key={l.id}>{CATEGORIES[l.categorie].signe} {l.nom}{l.remarquable && ' ⭐'} : {l.d - suivi.d > 100 ? `dans ${formaterDistance(l.d - suivi.d)}` : 'ici'}{l.ecart > 50 && `, à ${Math.round(l.ecart)} m du tracé`}</p>
+          ))}
+        </section>
+      )}
+      <ChangerPlan rando={rando} reglages={reglages} d={suivi.d} surModifier={surModifier} />
+      <Profil profil={rando.profil} position={suivi.d} />
+      <p className="note">Parcouru : {formaterDistance(suivi.d)} sur {formaterDistance(total)}. Durées sans les pauses, heures d’arrivée avec 15 min de pause par heure. L’écran doit rester allumé.</p>
+      {/* En bas : arrêté par mégarde, le suivi ne prévient plus de rien. */}
+      {suivi.actif && <button type="button" className="btn" onClick={suivi.arreter}>Arrêter le GPS</button>}
 
       <Sources rando={rando} />
       <details>

@@ -164,7 +164,7 @@ export default function App() {
       )}
       {muette && <p className="maj" role="alert">Vos randos ne s’ouvrent pas : le téléphone est sans doute plein. Libérez de la place, puis rouvrez l’appli.</p>}
       {panne && <p className="maj" role="alert">Stockage du téléphone inaccessible (plein, ou navigation privée ?) : rien ne sera enregistré.</p>}
-      <main>
+      <main className={mode === 'marche' ? 'marche' : undefined}>
         <div className="zone">
           <Carte
             fond={fondPour(mode === 'marche' ? FOND_MARCHE : FOND_EN_LIGNE, morceaux[0])}

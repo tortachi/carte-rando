@@ -32,6 +32,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 **En rando (sans réseau)**
 
 - Carte, position GPS et recentrage automatique.
+- L'essentiel en premier : état du GPS, temps jusqu'à la nuit, orage, vent, eau, montée, puis les secours. Toucher un repère mène au détail.
 - Alerte hors tracé (30 m par défaut, après deux relevés GPS de suite) : bandeau, son, vibration.
 - Alerte après 5 min sans position exploitable, et reprise du GPS si le téléphone a fermé l’appli en marche (moins de 3 h).
 - Temps restant jusqu'au prochain refuge, à l'étape du soir et à l'arrivée.

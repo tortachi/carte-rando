@@ -42,3 +42,20 @@ it('le jour de repos, dit que l’on dort ici et non au refuge suivant', () => {
   within(screen.getByRole('region', { name: 'Ce soir ici' })).getByText('Jour de repos');
   expect(screen.queryByRole('region', { name: 'Ce soir' })).toBeNull();
 });
+it('montre l’essentiel d’abord : le but du soir, les dangers, puis les secours', () => {
+  const jours = [{ date: aujourdHui(), code: 95, tmin: 3, tmax: 14, pluie: 4, proba: 60, rafales: 70, orage: { de: 0, a: 24 } }];
+  const r = { ...rando, lieux: [], meteo: { releveLe: Date.now(), points: [{ d: 1000, alt: 900, position: [6.91, 45.45] as [number, number], jours }] } };
+  const { container } = render(<Navigation rando={r} suivi={{ ...suivi, actif: true }} reglages={REGLAGES_PAR_DEFAUT} surReglages={vi.fn()} surModifier={vi.fn()} suivre surRecentrer={vi.fn()} />);
+  expect([...container.querySelectorAll('.reperes button')].map((b) => b.textContent)).toEqual(['⛈️ 0 h – 24 h', '💨 70 km/h', '💧 Aucune connue']);
+  const texte = container.textContent!;
+  const ordre = ['Refuge du soir', '⛈️ 0 h', 'Secours et repli', 'Refuge du haut', 'Arrêter le GPS'].map((t) => texte.indexOf(t));
+  expect(ordre).toEqual([...ordre].sort((a, b) => a - b));
+  expect(ordre[0]).toBeGreaterThan(0);
+});
+it('compte les pauses dans l’heure d’arrivée', () => {
+  vi.useFakeTimers({ now: new Date(2027, 6, 1, 10, 0), toFake: ['Date'] });
+  afficher();
+  // 2 h de marche et une demi-heure de pause.
+  expect(within(screen.getByRole('region', { name: 'Ce soir' })).getByText(/^arrivée vers/).textContent).toBe('arrivée vers 12:30');
+  vi.useRealTimers();
+});

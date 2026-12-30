@@ -6,7 +6,7 @@ import { aujourdHui, formaterJour } from '../lib/dates';
 import { estBivouac } from '../lib/etapes';
 import { longueur, positionA } from '../lib/geo';
 import { ARRIVEE, changerPlan, nuitsPossibles, type Plan, type Reservation } from '../lib/plan';
-import { coucherSoleil, departLimite, formaterDistance, formaterDuree, formaterHeure } from '../lib/temps';
+import { coucherSoleil, departLimite, formaterDistance, formaterDuree, formaterHeure, PART_PAUSES } from '../lib/temps';
 import { telephonesDe } from '../lib/sources/overpass';
 import type { Relief } from '../lib/relief';
 import type { Randonnee, Reglages } from '../types';
@@ -104,7 +104,7 @@ export default function ChangerPlan({ rando: preparee, reglages, d, surModifier 
           <strong>{p.titre}</strong>
           <ol className="etapes">
             {p.etapes.map((e, n) => {
-              const arrivee = new Date(Date.now() + e.temps.heures * 3_600_000);
+              const arrivee = new Date(Date.now() + e.temps.heures * (1 + PART_PAUSES) * 3_600_000);
               const limite = n > 0 && !e.repos ? departLimite(positionA(rando.ligne, e.a), e.date, e.temps.heures) : null;
               return (
                 <li key={e.date}>

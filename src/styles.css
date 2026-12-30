@@ -45,6 +45,8 @@ label.btn:focus-within { outline: 2px solid var(--encre); outline-offset: 2px; }
 .note { color: var(--gris); }
 progress { width: 100%; }
 .bandeau { margin: 0; padding: 10px; border-radius: 8px; border: 1px solid var(--trait); font-weight: 700; }
+.bandeau { position: sticky; top: 0; z-index: 2; background: var(--panneau); }
+.bandeau.bon { border-color: var(--foret); border-left-width: 8px; }
 .bandeau.hors { background: #a32015; border-color: #a32015; color: #fff; font-size: 20px; }
 .but { border-bottom: 1px solid var(--trait); padding: 10px 0; }
 .but p { margin: 2px 0; }
@@ -52,6 +54,19 @@ progress { width: 100%; }
 .but strong { font-size: 18px; }
 .temps { font-size: 32px; font-weight: 700; }
 .temps span { font-size: 16px; font-weight: 400; margin-left: 10px; }
+.but.principal { border-bottom: 0; padding: 6px 0; }
+.but.principal.tard { padding: 6px 10px; margin-top: 6px; }
+.but.principal p { margin: 0; }
+/* Petit téléphone : le but, les dangers et les secours passent avant la carte. */
+@media (max-height: 700px) and (max-width: 759px) { .marche .panneau { flex-basis: 78%; } .but.principal > small, .but.principal > strong { display: inline; margin-right: 8px; } }
+.but.principal small, .but.principal p:not(.temps) { font-size: 16px; }
+.but.principal strong { font-size: 20px; }
+.but.principal .temps { font-size: 38px; line-height: 1.15; }
+.reperes { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin: 4px 0 10px; }
+.repere-nav { min-height: 48px; padding: 4px 8px; border: 1px solid var(--gris); border-radius: 8px; background: var(--panneau); color: var(--encre); font: 700 17px system-ui, sans-serif; }
+.repere-nav.danger { background: var(--alerte); border-color: #b06000; }
+[id^='nav-'] { scroll-margin-top: 64px; }
+.btn.large { width: 100%; min-height: 56px; margin-top: 8px; font-size: 18px; }
 .but.tard { background: var(--alerte); border-radius: 8px; padding: 10px; }
 .profil { margin: 12px 0; }
 .profil svg { display: block; width: 100%; height: 90px; }
@@ -72,6 +87,8 @@ input[type='date'], input[type='time'] { display: block; min-height: 44px; font:
 .meteo.risque { background: var(--alerte); border-radius: 6px; padding: 4px 8px; }
 .fiche { margin: 4px 0; }
 .fiche summary { color: var(--foret); font-weight: 600; }
+.secours > summary { min-height: 48px; display: flex; align-items: center; font-size: 18px; }
+.leaflet-touch .leaflet-bar a { width: 44px; height: 44px; line-height: 44px; }
 .fiche h4 { margin: 10px 0 2px; }
 .texte { white-space: pre-line; overflow-wrap: anywhere; margin: 2px 0; }
 .poche { position: fixed; inset: 0; z-index: 2000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: max(20px, env(safe-area-inset-top)) 20px max(20px, env(safe-area-inset-bottom)); background: #000; color: #8a948e; text-align: center; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
