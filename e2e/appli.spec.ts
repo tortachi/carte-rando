@@ -159,6 +159,29 @@ test('un repère se pose sur la carte, puis en marche à la position GPS, et sur
   await expect(page.locator('.repere.mien')).toHaveCount(2);
 });
 
+test('un proche prévenu est rappelé en marche ; la trace marchée entre dans les chiffres', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation', 'clipboard-write']);
+  await context.setGeolocation({ longitude: 6.8, latitude: 45.4, accuracy: 8 });
+  await importer(page, 'a.json', partage({ ligne: Array.from({ length: 101 }, (_, i) => [6.8 + i * 0.001, 45.4]) }));
+  await page.locator('#prep-prevenir > summary').click();
+  await page.locator('#prep-prevenir').getByRole('button', { name: 'Copier' }).click();
+  await expect(page.getByText(/Message copié/)).toBeVisible();
+  await page.getByRole('button', { name: 'En rando', exact: true }).click();
+  await expect(page.getByRole('region', { name: 'Proche prévenu' })).toBeVisible();
+  await page.getByRole('button', { name: 'Démarrer le GPS' }).click();
+  for (let i = 1; i <= 12; i++) {
+    await context.setGeolocation({ longitude: 6.8 + i * 0.001, latitude: 45.4, accuracy: 8 });
+    await page.waitForTimeout(150);
+  }
+  page.on('dialog', (d) => void d.accept()); // quitter la marche arrête le GPS
+  await page.getByRole('button', { name: /C’est fait/ }).click();
+  await expect(page.getByRole('region', { name: 'Proche prévenu' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Préparer', exact: true }).click();
+  await page.getByRole('button', { name: '← Mes randos' }).click();
+  await page.getByText('Mes randos en chiffres').click();
+  await expect(page.locator('.bilan')).toContainText(/1 rando, 1 jour/);
+});
+
 test('quitter la marche prévient que le GPS s’arrête', async ({ page, context }) => {
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: 45.4, longitude: 6.8 });

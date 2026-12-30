@@ -16,7 +16,7 @@ export const sansCartes = ({ cartes: _cartes, pentes: _pentes, releves, ...rando
 };
 
 export const ecrirePartage = (r: Randonnee): string => {
-  const { sac: _sac, sacPerso: _perso, signalements: _s, reperes: _reperes, ...rando } = sansCartes(r); // le sac, les signalements et les repères sont personnels
+  const { sac: _sac, sacPerso: _perso, signalements: _s, reperes: _reperes, prevenu: _p, ...rando } = sansCartes(r); // le sac, les signalements, les repères et le proche prévenu sont personnels
   return JSON.stringify({ format: FORMAT, version: 1, rando });
 };
 
@@ -240,12 +240,13 @@ export const essayer = <T>(lire: () => T): T | undefined => {
   }
 };
 
-/** Avec ce qui reste personnel : sac, signalements et repères. */
+/** Avec ce qui reste personnel : sac, signalements, repères et proche prévenu. */
 export const lireFiche = (r: Objet, id: string): Randonnee => ({
   ...lireRando(r, id, nombre(r.creeLe)),
   ...option('sac', r.sac, (s) => liste(s).map(chaine)),
   ...option('sacPerso', r.sacPerso, (s) => liste(s).map(chaine)),
   ...option('signalements', r.signalements, (s) => liste(s).map(signalement)),
+  ...option('prevenu', r.prevenu, nombre),
   ...option('reperes', r.reperes, (s) => liste(s).map(repere)),
 });
 

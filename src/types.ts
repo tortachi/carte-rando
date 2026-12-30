@@ -274,6 +274,8 @@ export interface Randonnee {
   signalements?: Signalement[];
   /** Points posés par l'utilisateur, dans l'ordre de marche. */
   reperes?: Repere[];
+  /** Un proche appellera les secours à partir de cet instant (ms), sans nouvelles. */
+  prevenu?: number | undefined;
   /** Gares et embarcadères de l'IGN ; arrêts d'OpenStreetMap, lus avec les commerces. */
   gares?: Transport[];
   arrets?: Transport[];

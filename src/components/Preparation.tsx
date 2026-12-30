@@ -28,6 +28,7 @@ import { MAX_TUILES_MONDE, OCTETS_PAR_TUILE_MONDE } from '../lib/planMonde';
 import { chercherPentes } from '../lib/pentes';
 import { perimes } from '../lib/ravitaillement';
 import type { Relief } from '../lib/relief';
+import { direInstant, rappel } from '../lib/prevenir';
 import { reperesDuGpx, versGpx } from '../lib/reperes';
 import { MASSIFS, massifDe } from '../lib/massifs';
 import { chercherPartout, deDuree, normaliser } from '../lib/recherche';
@@ -53,6 +54,8 @@ import OuPartir, { type Portion } from './OuPartir';
 import PentesRaides from './PentesRaides';
 import Profil, { Silhouette } from './Profil';
 import Ravitaillement from './Ravitaillement';
+import Prevenir from './Prevenir';
+import Bilan from './Bilan';
 import Reperes, { type Poser } from './Reperes';
 import Sac from './Sac';
 import Sauvegarde from './Sauvegarde';
@@ -282,6 +285,7 @@ export default function Preparation(p: Props) {
             </details>
           )}
           {!randosDAbord && mesRandos}
+          <Bilan randos={p.randos} />
           <Comparer randos={p.randos} reglages={p.reglages} surComparer={p.surComparer} />
           <Sauvegarde vide={p.randos.length === 0} surRestaure={p.surRestaure} />
           <p className="note version">Version {__VERSION_APPLI__}</p>
@@ -773,6 +777,9 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
         {(rando.zones || rando.pentes) && <h4>Attention</h4>}
         {rando.zones && <Zones zones={rando.zones} />}
         {rando.pentes && <PentesRaides pentes={rando.pentes} />}
+      </Partie>
+      <Partie rando={rando.id} id="prep-prevenir" icone="partage" titre="Prévenir un proche" resume={rappel(rando.prevenu) ? `sans nouvelles : secours le ${direInstant(new Date(rando.prevenu!))}` : 'itinéraire, retour prévu, quand s’inquiéter'}>
+        <Prevenir key={rando.id} rando={rando} reglages={reglages} surModifier={modifier} />
       </Partie>
       <Partie rando={rando.id} id="prep-reperes" icone="repere" titre="Mes repères" resume={rando.reperes?.length ? `${rando.reperes.length} posé${rando.reperes.length > 1 ? 's' : ''}` : 'bivouac, source, danger : à noter soi-même'}>
         <Reperes key={rando.id} rando={rando} surModifier={modifier} surPoser={surPoser} surCentrer={surCentrer} />
