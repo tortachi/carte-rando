@@ -23,12 +23,13 @@ import { viderReserve } from './lib/reserve';
 import { longueur } from './lib/geo';
 import { verifierCartes } from './lib/cartes';
 import { FOND_EN_LIGNE, FOND_MARCHE, fondPour } from './lib/fonds';
-import { REGLAGES_PAR_DEFAUT, type Lieu, type PoiSurTrace, type Position, type Randonnee, type Reglages, type Sortie, type Trace } from './types';
+import { REGLAGES_PAR_DEFAUT, type Lieu, type PoiSurTrace, type Position, type Randonnee, type Reglages, type Repere, type Sortie, type Trace } from './types';
 
 type Mode = 'preparer' | 'marche';
 const AUCUN_POI: PoiSurTrace[] = [];
 const AUCUN_LIEU: Lieu[] = [];
 const AUCUNE_SORTIE: Sortie[] = [];
+const AUCUN_REPERE: Repere[] = [];
 const AUCUN_TRACE: Position[][] = [];
 
 // Chargée à la demande : la 3D pèse plus lourd que tout le reste de l'appli.
@@ -60,6 +61,13 @@ export default function App() {
   const miseAJour = useMiseAJour();
   const dessin = useDessin();
   const [centre, setCentre] = useState<{ position: Position } | null>(null);
+  /** Un repère attend qu'on touche la carte. */
+  const [pose, setPose] = useState<((p: Position) => void) | null>(null);
+  const surPoser = useCallback((f: ((p: Position) => void) | null) => setPose(() => f), []);
+  const surCentrer = useCallback((position: Position) => {
+    setSuivre(false);
+    setCentre({ position });
+  }, []);
   /** Parcours écrit dans l'adresse d'ouverture : à montrer, ou « abime ». */
   const [recu] = useState(() => {
     if (!contientLien(location.hash)) return null;
@@ -150,6 +158,7 @@ export default function App() {
   }, [rando?.id, rando?.cartes, mode, recharger]);
 
   const choisirMode = (m: Mode) => {
+    setPose(null);
     if (m === 'preparer') {
       if (suivi.actif && !confirm('Le GPS va s’arrêter : le tracé ne sera plus surveillé et la trace marchée ne s’enregistrera plus. Quitter « En rando » ?')) return;
       suivi.arreter();
@@ -167,6 +176,7 @@ export default function App() {
       return;
     }
     setRando(r);
+    if (r?.id !== rando?.id) setPose(null);
     if (!r) setTrace(null);
     garder('rando active', db.ecrireValeur('active', r?.id ?? null));
   };
@@ -195,6 +205,7 @@ export default function App() {
     if (rando?.sorties?.length) p.add('sorties');
     if (rando?.pentes?.passages.length) p.add('pentes');
     if (rando?.zones?.length) p.add('zones');
+    if (rando?.reperes?.length) p.add('reperes');
     if (carnet.photos.some((x) => x.position)) p.add('photos');
     return p;
   }, [rando, transports, carnet.photos]);
@@ -242,10 +253,11 @@ export default function App() {
             pentes={rando?.pentes}
             zones={rando?.zones}
             photos={carnet.photos}
+            reperes={rando?.reperes ?? AUCUN_REPERE}
             releve={suivi.releve}
             suivre={suivre}
             surDeplacement={() => setSuivre(false)}
-            surAppui={dessin.actif ? dessin.toucher : preparer ? undefined : suivi.situerA}
+            surAppui={dessin.actif ? dessin.toucher : pose ? (p) => { setPose(null); pose(p); } : preparer ? undefined : suivi.situerA}
             dessin={dessin.actif ? dessin.dessin : undefined}
             surPointDeplace={dessin.bouger}
             centre={centre}
@@ -272,6 +284,8 @@ export default function App() {
               }}
               suivre={suivre}
               surRecentrer={() => setSuivre(true)}
+              surPoser={surPoser}
+              surCentrer={surCentrer}
             />
             </Barriere>
           )}
@@ -317,6 +331,8 @@ export default function App() {
                 await recharger();
               }}
               surPartir={() => choisirMode('marche')}
+              surPoser={surPoser}
+              surCentrer={surCentrer}
             />
             </Barriere>
           </div>

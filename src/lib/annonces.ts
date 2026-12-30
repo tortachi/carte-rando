@@ -4,6 +4,7 @@ import { estCamping } from './etapes';
 import { pointsEau } from './lieux';
 import { montees } from './montee';
 import { reglesDe, titreZone } from './reglementation';
+import { nomRepere, TYPES_REPERE } from './reperes';
 import { tempsRestant } from './temps';
 
 export interface Annonce {
@@ -50,6 +51,10 @@ export function annoncesPrevues(rando: Randonnee, total: number, reglages: Pick<
   for (const l of rando.lieux ?? []) {
     if (l.categorie === 'eau' || !(l.remarquable || l.categorie === 'vue')) continue;
     avant(l.id, l.d, [150], () => `${l.categorie === 'vue' ? 'Point de vue' : 'À voir'} : ${l.nom}${l.ecart > 50 ? `, à ${parler(l.ecart)} du chemin` : ''}.`);
+  }
+  for (const r of rando.reperes ?? []) {
+    const type = TYPES_REPERE[r.type].nom;
+    avant(r.id, r.d, [200], (m) => `Votre repère dans ${parler(m)} : ${type}${r.note ? `, ${nomRepere(r)}` : ''}${r.ecart > 50 ? `, à ${parler(r.ecart)} du chemin` : ''}.`);
   }
   for (const z of rando.zones ?? []) {
     if (z.type === 'biotope') continue;

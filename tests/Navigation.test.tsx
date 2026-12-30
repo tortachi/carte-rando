@@ -19,7 +19,7 @@ const rando: Randonnee = {
 };
 const suivi: Suivi = { actif: false, releve: null, ecart: null, hors: false, message: '', d: 0, demarrer: vi.fn(), arreter: vi.fn(), situerA: vi.fn(), recommencer: vi.fn() };
 const afficher = (s: Partial<Suivi> = {}) =>
-  render(<Navigation rando={rando} suivi={{ ...suivi, ...s }} reglages={REGLAGES_PAR_DEFAUT} surReglages={vi.fn()} surModifier={vi.fn()} suivre surRecentrer={vi.fn()} />);
+  render(<Navigation rando={rando} suivi={{ ...suivi, ...s }} reglages={REGLAGES_PAR_DEFAUT} surReglages={vi.fn()} surModifier={vi.fn()} suivre surRecentrer={vi.fn()} surPoser={vi.fn()} surCentrer={vi.fn()} />);
 
 afterEach(cleanup);
 
@@ -33,19 +33,19 @@ it('affiche l’alerte hors tracé', () => {
   expect(screen.getByRole('alert').textContent).toContain('Hors du tracé : 82 m');
 });
 it('prévient quand les cartes ne sont pas toutes sur le téléphone', () => {
-  render(<Navigation rando={{ ...rando, cartes: false }} suivi={suivi} reglages={REGLAGES_PAR_DEFAUT} surReglages={vi.fn()} surModifier={vi.fn()} suivre surRecentrer={vi.fn()} />);
+  render(<Navigation rando={{ ...rando, cartes: false }} suivi={suivi} reglages={REGLAGES_PAR_DEFAUT} surReglages={vi.fn()} surModifier={vi.fn()} suivre surRecentrer={vi.fn()} surPoser={vi.fn()} surCentrer={vi.fn()} />);
   screen.getByText(/Cartes hors ligne incomplètes/);
 });
 it('le jour de repos, dit que l’on dort ici et non au refuge suivant', () => {
   const r = { ...rando, nuits: ['1', '1', '2'], depart: ajouterJours(aujourdHui(), -1) };
-  render(<Navigation rando={r} suivi={{ ...suivi, d: 3000 }} reglages={REGLAGES_PAR_DEFAUT} surReglages={vi.fn()} surModifier={vi.fn()} suivre surRecentrer={vi.fn()} />);
+  render(<Navigation rando={r} suivi={{ ...suivi, d: 3000 }} reglages={REGLAGES_PAR_DEFAUT} surReglages={vi.fn()} surModifier={vi.fn()} suivre surRecentrer={vi.fn()} surPoser={vi.fn()} surCentrer={vi.fn()} />);
   within(screen.getByRole('region', { name: 'Ce soir ici' })).getByText('Jour de repos');
   expect(screen.queryByRole('region', { name: 'Ce soir' })).toBeNull();
 });
 it('montre l’essentiel d’abord : le but du soir, les dangers, puis les secours', () => {
   const jours = [{ date: aujourdHui(), code: 95, tmin: 3, tmax: 14, pluie: 4, proba: 60, rafales: 70, orage: { de: 0, a: 24 } }];
   const r = { ...rando, lieux: [], meteo: { releveLe: Date.now(), points: [{ d: 1000, alt: 900, position: [6.91, 45.45] as [number, number], jours }] } };
-  const { container } = render(<Navigation rando={r} suivi={{ ...suivi, actif: true }} reglages={REGLAGES_PAR_DEFAUT} surReglages={vi.fn()} surModifier={vi.fn()} suivre surRecentrer={vi.fn()} />);
+  const { container } = render(<Navigation rando={r} suivi={{ ...suivi, actif: true }} reglages={REGLAGES_PAR_DEFAUT} surReglages={vi.fn()} surModifier={vi.fn()} suivre surRecentrer={vi.fn()} surPoser={vi.fn()} surCentrer={vi.fn()} />);
   expect([...container.querySelectorAll('.reperes button')].map((b) => b.textContent)).toEqual(['⛈️ 0 h – 24 h', '💨 70 km/h', '💧 Aucune connue']);
   const texte = container.textContent!;
   const ordre = ['Refuge du soir', '⛈️ 0 h', 'Secours et repli', 'Refuge du haut', 'Arrêter le GPS'].map((t) => texte.indexOf(t));
@@ -63,7 +63,7 @@ it('sans date de départ, le soir au camp, ne renvoie pas vers la nuit suivante'
   const r = { ...rando, nuits: ['1', '2'] };
   const voir = (heure: number) => {
     vi.useFakeTimers({ now: new Date(2027, 6, 1, heure, 0), toFake: ['Date'] });
-    render(<Navigation rando={r} suivi={{ ...suivi, d: 3000 }} reglages={REGLAGES_PAR_DEFAUT} surReglages={vi.fn()} surModifier={vi.fn()} suivre surRecentrer={vi.fn()} />);
+    render(<Navigation rando={r} suivi={{ ...suivi, d: 3000 }} reglages={REGLAGES_PAR_DEFAUT} surReglages={vi.fn()} surModifier={vi.fn()} suivre surRecentrer={vi.fn()} surPoser={vi.fn()} surCentrer={vi.fn()} />);
     vi.useRealTimers();
   };
   voir(19);

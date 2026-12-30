@@ -1,5 +1,5 @@
 // Partage d'une rando préparée, par fichier : tout sauf les cartes, trop lourdes, à retélécharger.
-import type { Commerce, ContactOsm, CategorieLieu, Desserte, Motif, Signalement, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Sommet, Sortie, Trace, Transport, Zone } from '../types';
+import type { Commerce, ContactOsm, CategorieLieu, Desserte, Motif, Signalement, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Repere, Sommet, Sortie, Trace, Transport, Zone } from '../types';
 import type { Brouillon } from './dessin';
 import { noter } from './erreurs';
 import { longueur } from './geo';
@@ -16,7 +16,7 @@ export const sansCartes = ({ cartes: _cartes, pentes: _pentes, releves, ...rando
 };
 
 export const ecrirePartage = (r: Randonnee): string => {
-  const { sac: _sac, sacPerso: _perso, signalements: _s, ...rando } = sansCartes(r); // le sac et les signalements sont personnels
+  const { sac: _sac, sacPerso: _perso, signalements: _s, reperes: _reperes, ...rando } = sansCartes(r); // le sac, les signalements et les repères sont personnels
   return JSON.stringify({ format: FORMAT, version: 1, rando });
 };
 
@@ -145,6 +145,13 @@ export const signalement = (v: unknown): Signalement => {
     motif: parmi<Motif>('ferme', 'horaires', 'absent', 'autre')(s.motif), ...option('texte', s.texte, chaine), ...(s.envoye === true ? { envoye: true } : {}),
   };
 };
+const repere = (v: unknown): Repere => {
+  const r = objet(v);
+  return {
+    id: chaine(r.id), type: parmi<Repere['type']>('bivouac', 'eau', 'sec', 'danger', 'beau', 'note')(r.type), position: position(r.position),
+    d: nombre(r.d), ecart: nombre(r.ecart), le: nombre(r.le), ...option('note', r.note, chaine),
+  };
+};
 const zone = (v: unknown): Zone => {
   const z = objet(v);
   const passages = liste(z.passages).map((x) => {
@@ -233,12 +240,13 @@ export const essayer = <T>(lire: () => T): T | undefined => {
   }
 };
 
-/** Avec ce qui reste personnel : sac et signalements. */
+/** Avec ce qui reste personnel : sac, signalements et repères. */
 export const lireFiche = (r: Objet, id: string): Randonnee => ({
   ...lireRando(r, id, nombre(r.creeLe)),
   ...option('sac', r.sac, (s) => liste(s).map(chaine)),
   ...option('sacPerso', r.sacPerso, (s) => liste(s).map(chaine)),
   ...option('signalements', r.signalements, (s) => liste(s).map(signalement)),
+  ...option('reperes', r.reperes, (s) => liste(s).map(repere)),
 });
 
 const TEMOIN: Position[] = [[0, 0], [0.01, 0]];

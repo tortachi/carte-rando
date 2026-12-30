@@ -42,6 +42,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
   en continuant ou en faisant demi-tour.
 - Échappatoires : le chemin le plus rapide vers une route, par les sentiers, en pointillés violets sur la carte.
 - « Quels sont ces sommets ? » : panorama dessiné tout autour de soi, avec le nom des montagnes visibles à 20 km à la ronde. Au centre, la direction du chemin.
+- Mes repères : poser un point avec une note (bivouac, eau, source à sec, danger), ici ou sur la carte. Annoncés à la voix, imprimés sur la fiche, exportés et relus en GPX ; jamais dans une rando partagée.
 - Montée en cours ou à venir : dénivelé, pente, durée, sommet. Lieux à voir dans les 3 km.
 - Allure du jour comparée aux temps prévus, hors pauses, pour corriger les réglages en un appui.
 - Trace réellement marchée, exportable en GPX avec les heures, coupée là où le suivi s'est interrompu.
@@ -206,6 +207,7 @@ src/
     allure.ts         allure réelle
     partage.ts        rando partagée par fichier
     relief.ts, ensoleillement.ts   relief IGN gardé sur le téléphone, soleil et ombre
+    reperes.ts        points posés par l'utilisateur
     panorama.ts       crêtes et sommets visibles autour d'un point
     annonces.ts, voix.ts  annonces vocales
     plan.ts               suites possibles quand on dort ailleurs que prévu

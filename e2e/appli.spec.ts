@@ -133,6 +133,32 @@ test('toucher la carte hors du tracé donne aux secours l’endroit touché', as
   await expect(page.getByText(/ces temps partent du point du tracé le plus proche/)).toBeVisible();
 });
 
+test('un repère se pose sur la carte, puis en marche à la position GPS, et survit à la fermeture', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ longitude: 6.81, latitude: 45.4, accuracy: 10 });
+  await importer(page, 'a.json', partage({ ligne: Array.from({ length: 101 }, (_, i) => [6.8 + i * 0.001, 45.4]) }));
+  await page.locator('#prep-reperes > summary').click();
+  const preparer = page.locator('#prep-reperes');
+  await preparer.getByLabel('Ce que c’est').selectOption('sec');
+  await preparer.getByLabel('Note (facultative)').fill('Fontaine du col');
+  await preparer.getByRole('button', { name: 'Placer sur la carte' }).click();
+  await expect(preparer.getByText('Touchez l’endroit sur la carte.')).toBeVisible();
+  const carte = (await page.locator('.carte').boundingBox())!;
+  await page.mouse.click(carte.x + carte.width * 0.6, carte.y + carte.height * 0.6);
+  await expect(preparer.getByText('🚱 Fontaine du col')).toBeVisible();
+  await expect(page.locator('.repere.mien')).toHaveCount(1);
+  await page.getByRole('button', { name: 'En rando', exact: true }).click();
+  await page.getByRole('button', { name: 'Démarrer le GPS' }).click();
+  await page.locator('#nav-reperes > summary').click();
+  const marche = page.locator('#nav-reperes');
+  await marche.getByLabel('Ce que c’est').selectOption('danger');
+  await marche.getByRole('button', { name: 'Poser ici' }).click();
+  await expect(marche.getByText('⚠️ Danger').first()).toBeVisible();
+  await expect(page.locator('.repere.mien')).toHaveCount(2);
+  await page.reload();
+  await expect(page.locator('.repere.mien')).toHaveCount(2);
+});
+
 test('quitter la marche prévient que le GPS s’arrête', async ({ page, context }) => {
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: 45.4, longitude: 6.8 });

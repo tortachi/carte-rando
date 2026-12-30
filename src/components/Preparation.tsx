@@ -1,6 +1,6 @@
 // Préparation, avec réseau : chercher ou importer un tracé, choisir la portion et les nuits.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
-import type { DureeCherchee, Randonnee, Trace } from '../types';
+import type { DureeCherchee, Position, Randonnee, Trace } from '../types';
 import AvantDepart from './AvantDepart';
 import Partie, { allerA } from './Partie';
 import PartagerLien from './PartagerLien';
@@ -28,6 +28,7 @@ import { MAX_TUILES_MONDE, OCTETS_PAR_TUILE_MONDE } from '../lib/planMonde';
 import { chercherPentes } from '../lib/pentes';
 import { perimes } from '../lib/ravitaillement';
 import type { Relief } from '../lib/relief';
+import { reperesDuGpx, versGpx } from '../lib/reperes';
 import { MASSIFS, massifDe } from '../lib/massifs';
 import { chercherPartout, deDuree, normaliser } from '../lib/recherche';
 import { traceIgn, type Resultat } from '../lib/sources/ign';
@@ -52,6 +53,7 @@ import OuPartir, { type Portion } from './OuPartir';
 import PentesRaides from './PentesRaides';
 import Profil, { Silhouette } from './Profil';
 import Ravitaillement from './Ravitaillement';
+import Reperes, { type Poser } from './Reperes';
 import Sac from './Sac';
 import Sauvegarde from './Sauvegarde';
 import Sources from './Sources';
@@ -78,6 +80,8 @@ interface Props {
   surReprendre: () => void;
   brouillon: boolean;
   surComparer: (r: [Randonnee, Randonnee] | null) => void;
+  surPoser: Poser;
+  surCentrer: (p: Position) => void;
 }
 
 /** Lu d'un bloc en mémoire. Une trace d'un point par seconde pendant dix jours reste au-dessous. */
@@ -346,6 +350,7 @@ function Apercu({ trace, ouverte, reglages, surDessiner, surTrace, surRando, sur
       nuits: [],
       manques: [profil.status === 'rejected' ? 'relief' : '', pois.status === 'rejected' ? 'refuges' : pois.value.ignLu ? '' : 'gîtes et campings'].filter(Boolean),
       ...(gr ? { gr } : {}),
+      ...(trace.points?.length ? { reperes: reperesDuGpx(portion, trace.points) } : {}),
       ...(ouverte.depart ?? trace.depart ? { depart: (ouverte.depart ?? trace.depart)! } : {}),
       origine: { source: trace.source, ...(trace.majLe ? { majLe: trace.majLe } : {}) },
       releves: pois.status === 'fulfilled' ? { refuges: Date.now(), ...(pois.value.ignLu ? { logements: Date.now() } : {}) } : {},
@@ -396,7 +401,7 @@ const mo = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1).replace('.', ',')}
 /** Place laissée à la trace marchée et aux photos. */
 const MARGE_OCTETS = 20e6;
 
-function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChangement, surSupprimer, surPartir }: Props & { rando: Randonnee }) {
+function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChangement, surSupprimer, surPartir, surPoser, surCentrer }: Props & { rando: Randonnee }) {
   const total = useMemo(() => longueur(rando.ligne), [rando.ligne]);
   const fond = useMemo(() => fondPour(FOND_HORS_LIGNE, rando.ligne), [rando.ligne]);
   const monde = fond !== FOND_HORS_LIGNE;
@@ -769,6 +774,9 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
         {rando.zones && <Zones zones={rando.zones} />}
         {rando.pentes && <PentesRaides pentes={rando.pentes} />}
       </Partie>
+      <Partie rando={rando.id} id="prep-reperes" icone="repere" titre="Mes repères" resume={rando.reperes?.length ? `${rando.reperes.length} posé${rando.reperes.length > 1 ? 's' : ''}` : 'bivouac, source, danger : à noter soi-même'}>
+        <Reperes key={rando.id} rando={rando} surModifier={modifier} surPoser={surPoser} surCentrer={surCentrer} />
+      </Partie>
       <div id="prep-acces"><Acces rando={rando} reglages={reglages} total={total} surCreer={ouvrirNouvelle} /></div>
       <div id="prep-sac"><Sac rando={rando} reglages={reglages} surModifier={modifier} /></div>
       <Partie rando={rando.id} id="prep-fichiers" icone="fichier" titre="Fichiers et sources" resume="variante, GPX, imprimer, partager, retirer">
@@ -776,7 +784,7 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
         <LienGr numero={rando.gr ?? numeroGr(rando.nom)} />
 
         <div className="ligne">
-          <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.gpx`, ecrireGpx(rando.nom, [rando.ligne]))}>Exporter en GPX</button>
+          <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.gpx`, ecrireGpx(rando.nom, [rando.ligne], undefined, versGpx(rando.reperes)))}>Exporter en GPX</button>
           <button type="button" className="btn" onClick={() => window.print()}>Imprimer la fiche</button>
           <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.rando.json`, ecrirePartage(rando), 'application/json')}>Partager par fichier</button>
           <button type="button" className="btn" disabled={arret !== null} onClick={() => confirm('Retirer cette rando, ses cartes et son carnet de photos du téléphone ?') && void surSupprimer(rando.id).catch((e) => {
