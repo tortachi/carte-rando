@@ -30,7 +30,7 @@ export async function actualiser(id: string, surPartiel?: (r: Randonnee) => void
   const reliefManquant = sansRelief(avant.profil);
   // Des trous restent quand le service des altitudes étrangères n'a pas répondu : on réessaie, sans rien perdre.
   const trous = (p: Randonnee['profil']) => p.filter((x) => x.alt === null).length;
-  const relu = reliefManquant || trous(avant.profil) ? await profilIgn(avant.ligne).catch(() => null) : null;
+  const relu = reliefManquant || trous(avant.profil) ? await profilIgn(avant.ligne).catch((e) => (noter('altitudes', e), null)) : null;
   const relief = relu && (reliefManquant || trous(relu) < trous(avant.profil)) ? relu : null;
   let retirees: string[] = [];
 
@@ -89,7 +89,7 @@ export async function actualiserCommerces(id: string): Promise<Randonnee | null>
   const avant = await lireRandonnee(id);
   if (!avant) return null;
   // Dans le doute, la demande la plus légère : commerces, arrêts de car, eau et contacts.
-  if (!(await horsDeFrance(avant.ligne).catch(() => false))) {
+  if (!(await horsDeFrance(avant.ligne).catch((e) => (noter('pays du parcours', e), false)))) {
     const { commerces, arrets, eaux, avecContacts } = await achatsEtArrets(avant.ligne);
     return (await modifierRandonnee(id, ({ releves, pois, lieux }) => ({
       commerces, arrets,

@@ -404,7 +404,7 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
   const [relief, setRelief] = useState<Relief | null>(null);
   useEffect(() => {
     let abandonne = false;
-    void lireRelief(rando.ligne).then((r) => !abandonne && setRelief(r)).catch(() => {});
+    void lireRelief(rando.ligne).then((r) => !abandonne && setRelief(r)).catch(noterDans('relief gardé'));
     return () => {
       abandonne = true;
     };
@@ -508,7 +508,8 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
       const besoin = (await compterManquantes(gabarit, tuiles)) * octets;
       if (!quota || quota - usage > besoin + MARGE_OCTETS) return true;
       return confirm(`Il manque sans doute de la place : ${mo(besoin)} à télécharger, ${mo(Math.max(0, quota - usage))} libres. Télécharger quand même ?`);
-    } catch {
+    } catch (e) {
+      noter('place libre', e);
       return true;
     }
   }
@@ -588,7 +589,7 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
   useEffect(() => {
     if (arret) return;
     let abandonne = false;
-    void compterManquantes(gabarit, tuiles).then((n) => !abandonne && setManquantes(n)).catch(() => {});
+    void compterManquantes(gabarit, tuiles).then((n) => !abandonne && setManquantes(n)).catch(noterDans('compte des cartes'));
     void navigator.storage?.persisted?.().then((garde) => !abandonne && setFragile(!garde)).catch(() => {});
     return () => {
       abandonne = true;

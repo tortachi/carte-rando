@@ -12,7 +12,9 @@ import { lireGpx } from '../src/lib/gpx';
 import { meteoEtape } from '../src/lib/meteo';
 import { controler } from '../src/lib/pret';
 import { assembler, lireSauvegarde } from '../src/lib/sauvegarde';
-import { sansRelief } from '../src/lib/temps';
+import { arriveeSansJour, sansRelief, soleil } from '../src/lib/temps';
+import { lireCouche, type Emprise } from '../src/lib/sources/bdtopo';
+import { replis } from '../src/lib/secours';
 import { REGLAGES_PAR_DEFAUT, type MeteoJour, type Position, type Randonnee } from '../src/types';
 
 afterEach(() => vi.restoreAllMocks());
@@ -86,4 +88,36 @@ it('toucher la carte garde l’endroit, l’heure et le bon passage d’un aller
   const avant = result.current.d;
   toucher([6.02, 45.05]);
   expect(result.current.d).toBe(avant);
+});
+
+it('un refuge à l’écart coûte le détour', () => {
+  const plat = [{ d: 0, alt: 100 }, { d: 9000, alt: 100 }];
+  const refuge = (ecart: number) => ({ id: 'a', nom: 'A', type: 'refuge' as const, detail: 'gîte', position: [6, 45] as Position, d: 4000, ecart });
+  const heures = (ecart: number) => replis([refuge(ecart)], plat, 1000, 9000, REGLAGES_PAR_DEFAUT).find((r) => r.poi)!;
+  expect(heures(900).heures - heures(0).heures).toBeCloseTo(0.9 / REGLAGES_PAR_DEFAUT.vitesseKmh);
+  expect([heures(900).metres, heures(30).metres]).toEqual([3900, 3000]);
+});
+
+it('une arrivée de nuit est signalée aussi après minuit', () => {
+  const ici: Position = [6.9, 45.47];
+  const midi = new Date('2026-12-30T12:00:00Z');
+  const { lever, coucher } = soleil(ici, midi)!;
+  const dans = (t: Date, h: number) => new Date(t.getTime() + h * 3_600_000);
+  expect(arriveeSansJour(ici, dans(lever, -2), dans(lever, -4))).toContain('avant le lever');
+  expect(arriveeSansJour(ici, dans(lever, 1), dans(lever, -4))).toBeNull();
+  expect(arriveeSansJour(ici, dans(coucher, 1), midi)).toContain('après le coucher');
+});
+
+it('une réponse de l’IGN coupée au maximum est redemandée par morceaux', async () => {
+  // 7 000 objets sur une ligne, dont un à cheval sur les deux moitiés.
+  const objets = Array.from({ length: 7000 }, (_, i) => ({ x: 6 + i / 7000, id: `T${i}` }));
+  const appels = vi.spyOn(globalThis, 'fetch').mockImplementation(async (url) => {
+    const [o, s, e] = /BBOX\(geometrie,([^']+),'/.exec(new URL(String(url)).searchParams.get('CQL_FILTER')!)![1]!.split(',').map(Number) as Emprise;
+    const features = s > 45 ? [] : objets.filter(({ x }) => x >= o - 0.001 && x <= e + 0.001).slice(0, 5000).map(({ id }) => ({ properties: { cleabs: id }, geometry: null }));
+    return new Response(JSON.stringify({ features }));
+  });
+  expect(await lireCouche('troncon_de_route', [6, 45, 7, 45.1])).toHaveLength(7000);
+  expect(appels).toHaveBeenCalledTimes(5);
+  appels.mockImplementation(async () => new Response(JSON.stringify({ features: objets.slice(0, 5000).map(({ id }) => ({ properties: { cleabs: id }, geometry: null })) })));
+  await expect(lireCouche('x', [6, 45, 6.004, 45.004])).rejects.toThrow('incomplète');
 });

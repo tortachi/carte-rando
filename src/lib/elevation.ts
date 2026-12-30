@@ -1,4 +1,5 @@
 // Profil altimétrique : altitudes du GPX si elles existent, sinon modèle de terrain de l'IGN.
+import { noter } from './erreurs';
 import type { PointProfil, Position } from '../types';
 import { cumul, echantillonner, longueur } from './geo';
 import { lireJson } from './http';
@@ -61,7 +62,7 @@ export async function profilIgn(ligne: Position[]): Promise<PointProfil[]> {
   }
   // De l'autre côté d'une frontière : les altitudes mondiales comblent les trous, si elles répondent.
   const trous = profil.flatMap((p, i) => (p.alt === null ? [i] : []));
-  const altitudes = trous.length ? await altitudesMonde(trous.map((i) => points[i]!)).catch(() => []) : [];
+  const altitudes = trous.length ? await altitudesMonde(trous.map((i) => points[i]!)).catch((e) => (noter('altitudes hors de France', e), [])) : [];
   altitudes.forEach((alt, n) => {
     profil[trous[n]!]!.alt = alt;
   });

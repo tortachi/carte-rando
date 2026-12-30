@@ -1,4 +1,5 @@
 // Découper un long itinéraire en morceaux de quelques jours, de préférence de gare à gare.
+import { noter } from '../lib/erreurs';
 import { useMemo, useState } from 'react';
 import { lireCatalogue } from '../lib/catalogue';
 import { profilIgn } from '../lib/elevation';
@@ -35,7 +36,8 @@ export default function Decoupage({ id, ligne, total, reglages, surChoisir }: Pr
         setFiche(creerFiche(ligne, profil, gares));
       }
       setEtat('');
-    } catch {
+    } catch (e) {
+      noter('découpage', e);
       setEtat('echec');
     }
   }

@@ -5,7 +5,7 @@ import { formaterInstant } from './dates';
 import type { PointJournal } from './db';
 import { positionA, projeter } from './geo';
 import type { Releve } from './gps';
-import { altitudeA, freinageSur, tempsRestant, type Restant } from './temps';
+import { altitudeA, avecDetour, freinageSur, tempsRestant, type Restant } from './temps';
 
 type Allure = Pick<Reglages, 'vitesseKmh' | 'monteeMh'>;
 
@@ -27,8 +27,8 @@ export function replis(pois: PoiSurTrace[], profil: PointProfil[], d: number, to
   const devant = abris.find((p) => p.d >= d);
   const derriere = abris.findLast((p) => p.d < d);
   const choix: Repli[] = [
-    { nom: devant?.nom ?? 'Arrivée', sens: 'avant', ...(devant ? { poi: devant } : {}), ...tempsRestant(profil, d, devant?.d ?? total, allure) },
-    { nom: derriere?.nom ?? 'Départ', sens: 'arriere', ...(derriere ? { poi: derriere } : {}), ...tempsRetour(profil, d, derriere?.d ?? 0, allure) },
+    { nom: devant?.nom ?? 'Arrivée', sens: 'avant', ...(devant ? { poi: devant } : {}), ...avecDetour(tempsRestant(profil, d, devant?.d ?? total, allure), devant?.ecart, allure) },
+    { nom: derriere?.nom ?? 'Départ', sens: 'arriere', ...(derriere ? { poi: derriere } : {}), ...avecDetour(tempsRetour(profil, d, derriere?.d ?? 0, allure), derriere?.ecart, allure) },
   ];
   return choix.sort((a, b) => a.heures - b.heures);
 }
