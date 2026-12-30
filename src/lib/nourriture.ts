@@ -1,5 +1,5 @@
 // Nourriture à porter : combien de repas acheter à chaque épicerie du parcours, et ce que pèse le sac chaque matin.
-import type { Commerce, Randonnee, Reglages } from '../types';
+import type { Commerce, Parties, Reglages } from '../types';
 import { etapesDe } from './etapes';
 import { haltes } from './ravitaillement';
 import { encoreLa } from './signalements';
@@ -30,7 +30,7 @@ export interface Vivres {
 }
 
 /** Null tant que les commerces ne sont pas lus : ne pas annoncer « rien à acheter » à tort. */
-export function prevoirVivres(rando: Randonnee, reglages: Reglages): Vivres | null {
+export function prevoirVivres(rando: Parties<'commerces' | 'signalements' | 'pois' | 'nuits' | 'ligne' | 'profil' | 'depart'>, reglages: Reglages): Vivres | null {
   if (!rando.commerces) return null;
   const etapes = etapesDe(rando, reglages);
   const total = etapes.at(-1)!.a;

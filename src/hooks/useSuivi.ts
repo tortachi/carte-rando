@@ -85,16 +85,17 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
     void ecrireValeur('enMarche', null).catch(noterDans('suivi en marche'));
   }, [couper]);
 
+  const id = rando?.id;
   // Changer de randonnée arrête le suivi et reprend l'avancement enregistré.
   useEffect(() => {
     couper();
     setD(0);
     setTouche(null);
     dernier.current = { d: null, enregistre: -Infinity, journal: null, alerte: 0, utile: 0, marque: 0, prevenu: false };
-    if (!rando) return;
+    if (id === undefined) return;
     let abandonne = false;
     void (async () => {
-      const x = await lireValeur<number>(`avancement:${rando.id}`);
+      const x = await lireValeur<number>(`avancement:${id}`);
       const marche = await lireValeur<EnMarche | null>('enMarche');
       if (abandonne) return;
       if (x !== undefined && dernier.current.d === null) {
@@ -102,14 +103,14 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
         setD(x);
       }
       // Le téléphone a fermé l'appli pendant la marche : le suivi reprend, sinon plus rien ne surveille le tracé.
-      if (marche?.rando !== rando.id || Date.now() - marche.date > REPRISE_MS || stop.current) return;
+      if (marche?.rando !== id || Date.now() - marche.date > REPRISE_MS || stop.current) return;
       demarrerRef.current();
       setRepris(true);
     })().catch(noterDans('reprise du suivi'));
     return () => {
       abandonne = true;
     };
-  }, [rando?.id, couper]);
+  }, [id, couper]);
 
   useEffect(() => () => stop.current?.(), []);
 

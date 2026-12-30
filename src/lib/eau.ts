@@ -1,5 +1,5 @@
 // Combien d'eau porter : d'après les heures de marche jusqu'au prochain point connu, pas les kilomètres.
-import type { Commerce, Meteo, PointProfil, Randonnee, Reglages } from '../types';
+import type { Commerce, Meteo, PointProfil, Parties, Reglages } from '../types';
 import { estGarde } from './etapes';
 import { pointsEau } from './lieux';
 import { tempsRestant } from './temps';
@@ -32,7 +32,7 @@ export function tronconSec(profil: PointProfil[], commerces: Commerce[] | undefi
 }
 
 /** Le plus long moment sans eau connue ni refuge gardé, entre deux ravitaillements ou les extrémités. */
-export function plusLongSansEau(rando: Randonnee, total: number, reglages: Pick<Reglages, 'vitesseKmh' | 'monteeMh'>): Sec {
+export function plusLongSansEau(rando: Parties<'pois' | 'lieux' | 'commerces' | 'profil'>, total: number, reglages: Pick<Reglages, 'vitesseKmh' | 'monteeMh'>): Sec {
   const points = [0, ...pointsEau(rando.pois, rando.lieux).map((e) => e.d), ...rando.pois.filter((p) => estGarde(p) && p.ecart <= 300).map((p) => p.d), total].sort((a, b) => a - b);
   return points.slice(1)
     .map((a, i) => tronconSec(rando.profil, rando.commerces, points[i]!, a, reglages))

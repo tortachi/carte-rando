@@ -1,5 +1,5 @@
 // Écran principal : bascule entre « Préparer » et « En rando », carte commune aux deux.
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Barriere from './components/Barriere';
 import Calques from './components/Calques';
 import Carte from './components/Map';
@@ -14,6 +14,7 @@ import { useMiseAJour } from './hooks/useMiseAJour';
 import { useSuivi } from './hooks/useSuivi';
 import { CALQUES_PAR_DEFAUT, lireChoix, type CalqueId, type ChoixCalques } from './lib/calques';
 import * as db from './lib/db';
+import { useFigee } from './hooks/useFigee';
 import { noter, noterDans } from './lib/erreurs';
 import { assainir } from './lib/partage';
 import { demanderSansRando, sansRando } from './lib/relance';
@@ -105,18 +106,21 @@ export default function App() {
     return () => clearTimeout(attente);
   }, [recharger]);
 
+  const ouverte = useRef(rando);
+  ouverte.current = rando;
   // Un peu après l'ouverture, pour ne pas ralentir l'affichage.
   useEffect(() => {
     if (!rando?.cartes) return;
     const attente = setTimeout(() => {
-      void verifierCartes(rando).then((r) => {
+      if (!ouverte.current) return;
+      void verifierCartes(ouverte.current).then((r) => {
         if (!r) return;
         setRando((actuelle) => (actuelle?.id === r.id ? { ...actuelle, cartes: false } : actuelle));
         return recharger();
       }).catch(noterDans('contrôle des cartes'));
     }, 1000);
     return () => clearTimeout(attente);
-  }, [rando?.id, rando?.cartes, mode]);
+  }, [rando?.id, rando?.cartes, mode, recharger]);
 
   const choisirMode = (m: Mode) => {
     if (m === 'preparer') {
@@ -169,9 +173,10 @@ export default function App() {
   }, [rando, transports, carnet.photos]);
 
   // Les références stables évitent que la carte se recadre à chaque rendu.
+  const ligne = useFigee(rando)?.ligne;
   const morceaux = useMemo(
-    () => (dessin.actif ? (dessin.base?.morceaux ?? AUCUN_TRACE) : rando ? [rando.ligne] : (trace?.morceaux ?? comparees?.map((r) => r.ligne) ?? AUCUN_TRACE)),
-    [rando?.id, trace, dessin.actif, dessin.base, comparees],
+    () => (dessin.actif ? (dessin.base?.morceaux ?? AUCUN_TRACE) : ligne ? [ligne] : (trace?.morceaux ?? comparees?.map((r) => r.ligne) ?? AUCUN_TRACE)),
+    [ligne, trace, dessin.actif, dessin.base, comparees],
   );
   const preparer = mode === 'preparer';
 

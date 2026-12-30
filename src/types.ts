@@ -327,3 +327,8 @@ export const REGLAGES_PAR_DEFAUT: Reglages = {
   repasRefuge: true,
   duree: 'longue',
 };
+
+/** Ce qu'un calcul lit d'une rando, et rien d'autre. */
+export type Parties<K extends keyof Randonnee> = { [P in keyof Pick<Randonnee, K>]: Randonnee[P] | (Record<never, never> extends Pick<Randonnee, P> ? undefined : never) };
+/** Tous les champs lus par un calcul, facultatifs compris : en oublier un laisserait un ancien résultat à l'écran. */
+export type Complet<F extends (rando: never, ...reste: never[]) => unknown> = { [P in keyof Required<Parameters<F>[0]>]: Parameters<F>[0][P] };

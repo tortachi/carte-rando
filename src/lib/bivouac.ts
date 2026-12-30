@@ -1,5 +1,5 @@
 // Dormir sous la tente : ce que l'on sait des règles à un endroit du parcours, et où poser un bivouac.
-import type { PoiSurTrace, Position, Randonnee, Reglages } from '../types';
+import type { PoiSurTrace, Position, Parties, Randonnee, Reglages } from '../types';
 import { ajouterJours } from './dates';
 import { candidats, estBivouac, estCamping, proposerNuits, PREFIXE_BIVOUAC } from './etapes';
 import { longueur, positionA } from './geo';
@@ -40,8 +40,10 @@ const ECOSSE: [number, number, number, number] = [-8.8, 55.85, -0.6, 61];
 export const REGLE_FRANCE = 'En France, une nuit est en général admise avec l’accord du propriétaire, sauf au bord de la mer, dans un site classé ou inscrit, près d’un monument historique, à moins de 200 m d’un captage d’eau, ou si la commune l’interdit.';
 const GRAVITE: Avis['etat'][] = ['permis', 'libre', 'verifier', 'interdit'];
 
+type PourAvis = Parties<'ligne' | 'profil' | 'zones' | 'sorties' | 'depart' | 'nuits'>;
+
 /** Marche jusqu'à la limite de la zone ou à la route connue la plus proche, en heures. */
-function heuresDAcces(rando: Randonnee, d: number, passage: { de: number; a: number }, reglages: Reglages): number {
+function heuresDAcces(rando: Parties<'sorties' | 'profil'>, d: number, passage: { de: number; a: number }, reglages: Reglages): number {
   const proches = (rando.sorties ?? []).filter((s) => Math.abs(s.d - d) < LOIN_M);
   return Math.min(
     tempsRestant(rando.profil, d, passage.a, reglages).heures,
@@ -51,13 +53,13 @@ function heuresDAcces(rando: Randonnee, d: number, passage: { de: number; a: num
 }
 
 /** Jours où l'on peut dormir en route, large : les nuits ne sont pas encore choisies quand on cherche où les passer. */
-export function joursPossibles(rando: Randonnee): string[] | null {
+export function joursPossibles(rando: Parties<'depart' | 'nuits' | 'ligne'>): string[] | null {
   if (!rando.depart) return null;
   const jours = Math.max(rando.nuits.length, Math.ceil(longueur(rando.ligne) / 10_000)) + 1;
   return Array.from({ length: jours }, (_, i) => ajouterJours(rando.depart!, i));
 }
 
-function avisLocaux(rando: Randonnee, d: number, ici: Position, reglages: Reglages): Avis[] {
+function avisLocaux(rando: PourAvis, d: number, ici: Position, reglages: Reglages): Avis[] {
   return reglesLocales(ici, joursPossibles(rando)).map(({ nom, tente, texte, lien }): Avis => {
     const dire = `${nom} : ${texte}`;
     if (tente !== 'une-heure') return { etat: tente, texte: dire, lien };
@@ -70,7 +72,7 @@ function avisLocaux(rando: Randonnee, d: number, ici: Position, reglages: Reglag
 }
 
 /** Le plus sévère de ce qui s'applique au kilomètre demandé. */
-export function avisBivouac(rando: Randonnee, d: number, reglages: Reglages): Avis {
+export function avisBivouac(rando: PourAvis, d: number, reglages: Reglages): Avis {
   const ici = positionA(rando.ligne, d);
   if (dansCadre(ici, BELLE_ILE)) return { etat: 'interdit', texte: 'Interdit sur toute l’île : dormez au camping, et réservez.', lien: 'https://www.ffrandonnee.fr/s-informer/actualites/dans-le-morbihan-belle-ile-en-mer-souffre-de-la-surfrequentation-des-randonneurs' };
   if (dansCadre(ici, ECOSSE)) return { etat: 'permis', texte: 'Permis en Écosse avec une petite tente, à peu de personnes, deux ou trois nuits au plus, loin des maisons, des routes, des cultures et du bétail.', lien: 'https://www.outdooraccess-scotland.scot/practical-guide-all/camping' };

@@ -8,21 +8,22 @@ import { positionA } from '../lib/geo';
 import type { Relief } from '../lib/relief';
 import { fuseauDe, ignPossible } from '../lib/territoires';
 import { altitudeA, departLimite, direDetour, formaterDistance, formaterDuree, formaterHeure } from '../lib/temps';
-import type { Randonnee, Reglages } from '../types';
+import type { Complet, Randonnee, Reglages } from '../types';
 import { AvisBivouac } from './Bivouac';
 import { meteoNuit, peuSure, vieille } from '../lib/meteo';
 import LigneMeteo, { LigneNuit } from './LigneMeteo';
 import Soleil from './Soleil';
 
 function Etapes({ rando, reglages, relief }: { rando: Randonnee; reglages: Reglages; relief: Relief | null }) {
-  const etapes = useMemo(() => etapesDe(rando, reglages), [rando.ligne, rando.profil, rando.pois, rando.nuits, rando.depart, rando.meteo, reglages]);
+  const { ligne, profil, pois, nuits, depart, meteo } = rando;
+  const etapes = useMemo(() => etapesDe({ ligne, profil, pois, nuits, depart, meteo } satisfies Complet<typeof etapesDe>, reglages), [ligne, profil, pois, nuits, depart, meteo, reglages]);
   const heure = rando.heureDepart ?? '08:00';
   // L'heure du parcours, pas celle du téléphone : on prépare souvent La Réunion depuis la métropole.
   const fuseau = fuseauDe(rando.ligne[0]!);
   const decale = fuseau !== undefined && etapes[0] !== undefined && instantA(etapes[0].date, heure, fuseau).getTime() !== instantA(etapes[0].date, heure).getTime();
   const soleils = useMemo(
-    () => etapes.map((e) => relief && ensoleillement(relief, rando.ligne, rando.profil, e.de, e.a, instantA(e.date, heure, fuseau), reglages)),
-    [relief, etapes, heure],
+    () => etapes.map((e) => relief && ensoleillement(relief, ligne, profil, e.de, e.a, instantA(e.date, heure, fuseau), reglages)),
+    [relief, ligne, profil, etapes, heure, fuseau, reglages],
   );
 
   return (

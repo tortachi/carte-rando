@@ -39,7 +39,7 @@ export function useAnnonces(rando: Randonnee, total: number, suivi: Suivi, regla
     if (parle && suivi.hors !== horsAvant.current)
       dire(suivi.hors ? `Attention, vous quittez le tracé. Il est à ${Math.round(suivi.ecart ?? 0)} mètres.` : 'Vous êtes de retour sur le tracé.', true);
     horsAvant.current = suivi.hors;
-  }, [parle, suivi.hors]);
+  }, [parle, suivi.hors, suivi.ecart]);
 
   useEffect(() => {
     if (!parle) return;

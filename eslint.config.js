@@ -15,8 +15,7 @@ export default tseslint.config(
       '@typescript-eslint/no-non-null-assertion': 'off',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_' }],
       'react-hooks/rules-of-hooks': 'error',
-      // Les dépendances laissées de côté l'ont été exprès (calculs lourds) ; « npm run lint » en plafonne le nombre.
-      'react-hooks/exhaustive-deps': 'warn',
+      'react-hooks/exhaustive-deps': 'error',
     },
   },
   // « act » rend une fausse promesse quand l'action est synchrone.

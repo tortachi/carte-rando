@@ -4,6 +4,7 @@ import { addProtocol, Map as Carte3D, Marker, Popup, removeProtocol, setWorkerUr
 import urlWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { getBlobByKey } from 'leaflet.offline';
+import { useFigee } from '../hooks/useFigee';
 import { noter } from '../lib/erreurs';
 import { lireRelief } from '../lib/db';
 import { demanderTuile } from '../lib/demander';
@@ -56,7 +57,8 @@ interface Props {
   surFermer: () => void;
 }
 
-export default function Vue3D({ rando, position, surFermer }: Props) {
+export default function Vue3D({ rando: recue, position, surFermer }: Props) {
+  const rando = useFigee(recue);
   const conteneur = useRef<HTMLDivElement>(null);
   const carte = useRef<Carte3D | null>(null);
   const boite = useRef<HTMLDivElement>(null);
@@ -141,7 +143,7 @@ export default function Vue3D({ rando, position, surFermer }: Props) {
       removeProtocol('relief');
       removeProtocol('plan');
     };
-  }, [rando.id]);
+  }, [rando]);
 
   useEffect(() => {
     if (etat) return;

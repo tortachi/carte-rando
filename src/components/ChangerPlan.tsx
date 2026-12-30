@@ -1,4 +1,5 @@
 // En route : choisir où dormir ce soir, comparer les suites possibles et adopter l'une d'elles.
+import { useFigee } from '../hooks/useFigee';
 import { noterDans } from '../lib/erreurs';
 import { useEffect, useMemo, useState } from 'react';
 import { creerBivouac, emplacements, garderBivouacs } from '../lib/bivouac';
@@ -48,9 +49,10 @@ export default function ChangerPlan({ rando: preparee, reglages, d, surModifier 
   // Le GPS bouge chaque seconde : un calcul tous les 100 m suffit.
   const ici = Math.round(d / 100) * 100;
   const [relief, setRelief] = useState<Relief | null>(null);
+  const { ligne } = useFigee(preparee);
   useEffect(() => {
-    if (ouvert && reglages.tente) void lireRelief(preparee.ligne).then(setRelief).catch(noterDans('relief gardé'));
-  }, [ouvert, reglages.tente, preparee.id]);
+    if (ouvert && reglages.tente) void lireRelief(ligne).then(setRelief).catch(noterDans('relief gardé'));
+  }, [ouvert, reglages.tente, ligne]);
   // Sous la tente, on peut aussi s'arrêter hors des refuges, y compris ici même.
   const libres = useMemo(() => (ouvert && reglages.tente ? emplacements(preparee, reglages, relief) : []), [ouvert, preparee, reglages, relief]);
   const rando = useMemo(() => {

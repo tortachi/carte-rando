@@ -1,5 +1,5 @@
 // Proposition des nuits selon la durée de marche visée par jour.
-import type { PointProfil, PoiSurTrace, Randonnee, Reglages } from '../types';
+import type { PointProfil, PoiSurTrace, Parties, Randonnee, Reglages } from '../types';
 import { ajouterJours, aujourdHui, instantA } from './dates';
 import { longueur, positionA } from './geo';
 import { meteoEtape, type Prevision } from './meteo';
@@ -24,11 +24,11 @@ export interface Etape {
 export const MAX_NUITS_SUR_PLACE = 5;
 
 /** Nuits prévues dans l'ordre du parcours, un refuge autant de fois qu'on y dort. */
-export const nuitsPrevues = (rando: Randonnee, total: number): PoiSurTrace[] =>
+export const nuitsPrevues = (rando: Parties<'pois' | 'nuits'>, total: number): PoiSurTrace[] =>
   candidats(rando.pois, total).flatMap((p) => Array<PoiSurTrace>(Math.min(MAX_NUITS_SUR_PLACE, rando.nuits.filter((n) => n === p.id).length)).fill(p));
 
 /** Les journées de marche, découpées aux nuits choisies. */
-export function etapesDe(rando: Randonnee, reglages: Reglages): Etape[] {
+export function etapesDe(rando: Parties<'ligne' | 'profil' | 'pois' | 'nuits' | 'depart' | 'meteo'>, reglages: Reglages): Etape[] {
   const total = longueur(rando.ligne);
   const nuits = nuitsPrevues(rando, total);
   const depart = rando.depart ?? aujourdHui();
