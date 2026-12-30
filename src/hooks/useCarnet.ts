@@ -1,4 +1,5 @@
 // Photos d'une rando, avec leurs adresses d'affichage.
+import { noter, noterDans } from '../lib/erreurs';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { positionALHeure } from '../lib/carnet';
 import { enregistrerPhoto, lireJournal, listerPhotos, supprimerPhoto, type Photo } from '../lib/db';
@@ -50,7 +51,7 @@ export function useCarnet(rando: Randonnee | null): Carnet {
 
   useEffect(() => {
     setPhotos([]);
-    void relire().catch(() => {});
+    void relire().catch(noterDans('photos'));
     const a = adresses.current;
     return () => {
       for (const url of a.values()) URL.revokeObjectURL(url);
@@ -66,7 +67,8 @@ export function useCarnet(rando: Randonnee | null): Carnet {
       let image: Blob;
       try {
         image = await reduire(f);
-      } catch {
+      } catch (e) {
+        noter('photo illisible', e);
         illisibles++;
         continue;
       }

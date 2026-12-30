@@ -1,4 +1,5 @@
 // Partir de la gare : ajoute au parcours le chemin à pied entre une gare et le départ, ou entre l'arrivée et une gare.
+import { noter } from './erreurs';
 import type { PointProfil, Position, Randonnee, Transport } from '../types';
 import { sansTrain } from './desserte';
 import { profilIgn } from './elevation';
@@ -59,7 +60,7 @@ export async function relier(rando: Randonnee, depart: Transport | undefined, ar
   const { ligne, profil } = enchainer([...(avant ? [avant] : []), milieu, ...(apres ? [apres] : [])]);
   const decalage = avant ? longueur(avant.ligne) + distance(avant.ligne.at(-1)!, rando.ligne[0]!) : 0;
   const anciens = rando.pois.map((p) => ({ ...p, d: p.d + decalage }));
-  const lus = await hebergementsLeLong(ligne, anciens).catch(() => null);
+  const lus = await hebergementsLeLong(ligne, anciens).catch((e) => (noter('refuges de gare à gare', e), null));
   const pois = lus ? [...lus.pois, ...anciens.filter(estBivouac)].sort((a, b) => a.d - b.d) : anciens;
   const nom = rando.nom.replace(/ \([\d\s,.]+ k?m\)$/, '');
   const { depart: jour, heureDepart, gr, sac, sacPerso, origine } = rando;

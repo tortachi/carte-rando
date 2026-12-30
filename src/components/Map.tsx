@@ -1,4 +1,5 @@
 // Carte Leaflet dont les tuiles sont lues d'abord dans IndexedDB (leaflet.offline).
+import { noterDans } from '../lib/erreurs';
 import { useEffect, useRef } from 'react';
 import L from 'leaflet';
 import { tileLayerOffline } from 'leaflet.offline';
@@ -167,7 +168,10 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCoule
       }
       // Plus loin encore : l'appli la dessine, d'après OpenStreetMap.
       image.dataset.dessin = 'oui';
-      void dessinerPour(adresse).then((b) => b && (image.src = URL.createObjectURL(b))).catch(() => {});
+      void dessinerPour(adresse).then((b) => {
+        // Image sortie de l'écran entre-temps : son adresse ne serait jamais libérée.
+        if (b && image.isConnected) image.src = URL.createObjectURL(b);
+      }).catch(noterDans('carte dessinée'));
     });
     couche.addTo(carte.current!);
     return () => {

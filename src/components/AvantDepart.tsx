@@ -1,4 +1,5 @@
 // « Prêt à partir ? » : ce qui manque d'abord, chaque point avec le bouton qui le règle.
+import { noterDans } from '../lib/erreurs';
 import { useEffect, useMemo, useState } from 'react';
 import { allerA } from './Partie';
 import { aujourdHui } from '../lib/dates';
@@ -40,7 +41,7 @@ export default function AvantDepart({ rando, reglages, manquantes, tropGrand, me
     let abandonne = false;
     const noter = (t: Partial<Telephone>) => !abandonne && setTel((avant) => ({ ...avant, ...t }));
     const relire = () => {
-      void lireValeur<number>('sauvegarde').then((d) => noter({ sauvegarde: d ?? null })).catch(() => {});
+      void lireValeur<number>('sauvegarde').then((d) => noter({ sauvegarde: d ?? null })).catch(noterDans('date de sauvegarde'));
       // L'iPhone répond parfois « à demander » même après un oui : un essai réussi, lui, est gardé.
       void navigator.permissions?.query({ name: 'geolocation' }).then(({ state }) =>
         !abandonne && setTel((avant) => (avant.position === 'granted' && state === 'prompt' ? avant : { ...avant, position: state }))).catch(() => {});
@@ -76,7 +77,8 @@ export default function AvantDepart({ rando, reglages, manquantes, tropGrand, me
       const { quand, texte } = await exporterSauvegarde();
       setTel((t) => ({ ...t, sauvegarde: quand }));
       setEtat(texte);
-    } catch {
+    } catch (e) {
+      noterDans('sauvegarde avant départ')(e);
       setEtat('Sauvegarde impossible.');
     }
     setSauve(false);

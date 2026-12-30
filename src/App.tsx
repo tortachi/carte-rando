@@ -70,7 +70,7 @@ export default function App() {
   // Un tracé commencé, fermé avant la fin, se reprend plus tard.
   const [brouillon, setBrouillon] = useState(false);
   useEffect(() => {
-    if (!dessin.actif) void db.lireValeur<Brouillon | null>('dessin').then((b) => setBrouillon(Boolean(b?.dessin?.points?.length)), () => {});
+    if (!dessin.actif) void db.lireValeur<Brouillon | null>('dessin').then((b) => setBrouillon(Boolean(b?.dessin?.points?.length)), noterDans('tracé commencé'));
   }, [dessin.actif]);
 
   // Téléphone plein à ras bord : la base ne répond ni oui ni non. Mieux vaut le dire qu'une liste vide.
@@ -119,7 +119,10 @@ export default function App() {
   }, [rando?.id, rando?.cartes, mode]);
 
   const choisirMode = (m: Mode) => {
-    if (m === 'preparer') suivi.arreter();
+    if (m === 'preparer') {
+      if (suivi.actif && !confirm('Le GPS va s’arrêter : le tracé ne sera plus surveillé et la trace marchée ne s’enregistrera plus. Quitter « En rando » ?')) return;
+      suivi.arreter();
+    }
     setSuivre(true);
     setMode(m);
     garder('mode', db.ecrireValeur('mode', m));

@@ -1,4 +1,5 @@
 // État du tracé en cours : points touchés, calculs l'un après l'autre, annulation, brouillon gardé sur le téléphone.
+import { noter, noterDans } from '../lib/erreurs';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ecrireValeur, lireValeur } from '../lib/db';
 import { ajouter, allerRetour, appliquerVariante, DESSIN_VIDE, deplacer, grandDetour, ligneDe, PasDeChemin, retirer, SUR_PARCOURS_M, type Brouillon, type Chemin, type Dessin, type Variante } from '../lib/dessin';
@@ -104,7 +105,7 @@ export function useDessin(): EtatDessin {
     for (const { ligne: l, profil } of vivant.current.troncons) {
       if (profil || profils.current.has(l)) continue;
       profils.current.set(l, null);
-      void profilIgn(l).catch(() => []).then((lu) => {
+      void profilIgn(l).catch((e) => (noter('relief du tracé', e), [])).then((lu) => {
         profils.current.set(l, lu);
         completer();
       });
@@ -113,7 +114,7 @@ export function useDessin(): EtatDessin {
 
   useEffect(() => {
     if (!actif || !dessin.points.length) return;
-    const attente = setTimeout(() => void ecrireValeur(CLE, { base, dessin } satisfies Brouillon).catch(() => {}), 400);
+    const attente = setTimeout(() => void ecrireValeur(CLE, { base, dessin } satisfies Brouillon).catch(noterDans('garder le tracé')), 400);
     return () => clearTimeout(attente);
   }, [actif, base, dessin]);
 
@@ -142,7 +143,7 @@ export function useDessin(): EtatDessin {
     actif, base, dessin, ligne, variante, droit, occupe: enCours > 0, message, peutAnnuler: passe.length > 0, setDroit,
     commencer: useCallback((b: Trace | null) => ouvrir(b, DESSIN_VIDE), [ouvrir]),
     reprendre: useCallback(async () => {
-      const b = await lireValeur<Brouillon>(CLE).catch(() => undefined);
+      const b = await lireValeur<Brouillon>(CLE).catch((e) => (noter('reprendre le tracé', e), undefined));
       if (!b?.dessin?.points?.length) return null;
       ouvrir(b.base, b.dessin);
       return b.dessin.points.at(-1)!;
@@ -170,7 +171,7 @@ export function useDessin(): EtatDessin {
     fermer: useCallback((oublier: boolean) => {
       seance.current++;
       setActif(false);
-      if (oublier || vivant.current.points.length) void ecrireValeur(CLE, oublier ? null : ({ base, dessin: vivant.current } satisfies Brouillon)).catch(() => {});
+      if (oublier || vivant.current.points.length) void ecrireValeur(CLE, oublier ? null : ({ base, dessin: vivant.current } satisfies Brouillon)).catch(noterDans('garder le tracé'));
     }, [base]),
   };
 }

@@ -1,4 +1,5 @@
 // En route : choisir où dormir ce soir, comparer les suites possibles et adopter l'une d'elles.
+import { noterDans } from '../lib/erreurs';
 import { useEffect, useMemo, useState } from 'react';
 import { creerBivouac, emplacements, garderBivouacs } from '../lib/bivouac';
 import { lireRelief } from '../lib/db';
@@ -6,7 +7,7 @@ import { aujourdHui, formaterJour } from '../lib/dates';
 import { estBivouac } from '../lib/etapes';
 import { longueur, positionA } from '../lib/geo';
 import { ARRIVEE, changerPlan, nuitsPossibles, type Plan, type Reservation } from '../lib/plan';
-import { coucherSoleil, departLimite, formaterDistance, formaterDuree, formaterHeure, PART_PAUSES } from '../lib/temps';
+import { arriveeSansJour, departLimite, formaterDistance, formaterDuree, formaterHeure, PART_PAUSES } from '../lib/temps';
 import { telephonesDe } from '../lib/sources/overpass';
 import type { Relief } from '../lib/relief';
 import type { Randonnee, Reglages } from '../types';
@@ -48,7 +49,7 @@ export default function ChangerPlan({ rando: preparee, reglages, d, surModifier 
   const ici = Math.round(d / 100) * 100;
   const [relief, setRelief] = useState<Relief | null>(null);
   useEffect(() => {
-    if (ouvert && reglages.tente) void lireRelief(preparee.ligne).then(setRelief).catch(() => {});
+    if (ouvert && reglages.tente) void lireRelief(preparee.ligne).then(setRelief).catch(noterDans('relief gardé'));
   }, [ouvert, reglages.tente, preparee.id]);
   // Sous la tente, on peut aussi s'arrêter hors des refuges, y compris ici même.
   const libres = useMemo(() => (ouvert && reglages.tente ? emplacements(preparee, reglages, relief) : []), [ouvert, preparee, reglages, relief]);
@@ -69,7 +70,6 @@ export default function ChangerPlan({ rando: preparee, reglages, d, surModifier 
     surModifier({ nuits: p.nuits, depart: p.depart, ...(tentes ? { pois: garderBivouacs(preparee.pois, rando.pois, p.nuits) } : {}) });
     setSoir('');
   };
-  const coucher = coucherSoleil(rando.ligne[0]!);
   const pasPartie = rando.depart !== undefined && rando.depart > jour;
 
   return (
@@ -105,12 +105,13 @@ export default function ChangerPlan({ rando: preparee, reglages, d, surModifier 
           <ol className="etapes">
             {p.etapes.map((e, n) => {
               const arrivee = new Date(Date.now() + e.temps.heures * (1 + PART_PAUSES) * 3_600_000);
+              const tard = n === 0 && e.temps.heures > 0.05 ? arriveeSansJour(rando.ligne[0]!, arrivee) : null;
               const limite = n > 0 && !e.repos ? departLimite(positionA(rando.ligne, e.a), e.date, e.temps.heures) : null;
               return (
                 <li key={e.date}>
                   <strong>{n === 0 ? 'Aujourd’hui' : formaterJour(e.date)} · {e.id === ARRIVEE ? 'arrivée' : `${e.repos ? 'repos, ' : ''}${e.nom}`}</strong>
                   {!e.repos && <span>{formaterDistance(e.temps.metres)} · + {e.temps.plus} m · − {e.temps.moins} m · {formaterDuree(e.temps.heures)}</span>}
-                  {n === 0 && coucher && arrivee > coucher && e.temps.heures > 0.05 && <span className="trop">⚠ Arrivée après le coucher du soleil ({formaterHeure(coucher)}).</span>}
+                  {tard && <span className="trop">⚠ Arrivée {tard}.</span>}
                   {e.temps.heures > reglages.heuresParJour + 0.01 && <span className="trop">⚠ Plus de {reglages.heuresParJour} h de marche.</span>}
                   {limite && <span className={limite.deNuit ? 'trop' : 'note'}>{limite.deNuit ? '⚠ Le jour est trop court pour cette étape.' : `Partir avant ${formaterHeure(limite.limite)}, pauses comprises.`}</span>}
                   {estBivouac(e) && <AvisBivouac rando={rando} d={e.a} reglages={reglages} />}

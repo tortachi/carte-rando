@@ -16,9 +16,9 @@ import { encoreLa } from '../lib/signalements';
 import { CATEGORIES, pointsEau } from '../lib/lieux';
 import { meteoEtape, meteoNuit, peuSure, vieille } from '../lib/meteo';
 import { montees, monteeSuivante } from '../lib/montee';
-import { altitudeA, coucherSoleil, formaterDistance, formaterDuree, formaterHeure, PART_PAUSES, tempsRestant } from '../lib/temps';
+import { altitudeA, arriveeSansJour, avecDetour, direDetour, formaterDistance, formaterDuree, formaterHeure, PART_PAUSES, tempsRestant } from '../lib/temps';
 import type { PoiSurTrace, Randonnee, Reglages } from '../types';
-import { noter } from '../lib/erreurs';
+import { noter, noterDans } from '../lib/erreurs';
 import { dire, taire, voixDisponible } from '../lib/voix';
 import Barriere from './Barriere';
 import ChangerPlan from './ChangerPlan';
@@ -114,7 +114,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
   const age = rando.meteo && vieille(rando.meteo);
 
   const prochain = soir ?? refuge;
-  const enPoche = tempsRestant(rando.profil, suivi.d, prochain?.d ?? total, reglages);
+  const enPoche = avecDetour(tempsRestant(rando.profil, suivi.d, prochain?.d ?? total, reglages), prochain?.ecart, reglages);
 
   const bandeau = !suivi.actif && !suivi.message ? 'GPS arrêté. Touchez la carte pour vous situer.' : texteSuivi(suivi);
 
@@ -128,7 +128,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
         const duJour = points.filter((p) => aujourdHui(new Date(p.date)) === jour);
         if (!abandonne) setAllure(allureReelle(duJour, rando.profil, reglages));
       })
-      .catch(() => {});
+      .catch(noterDans('allure du jour'));
     return () => {
       abandonne = true;
     };
@@ -168,18 +168,17 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
   );
 
   const voirBut = (b: But, principal = false) => {
-      const t = tempsRestant(rando.profil, suivi.d, b.d, reglages);
+      const t = avecDetour(tempsRestant(rando.profil, suivi.d, b.d, reglages), b.poi?.ecart, reglages);
       const arrivee = new Date(Date.now() + t.heures * (1 + PART_PAUSES) * 3_600_000);
-      const coucher = coucherSoleil(rando.ligne[0]!, new Date());
       const longue = t.heures > 12;
-      const tard = !longue && coucher !== null && arrivee > coucher;
+      const tard = longue ? null : arriveeSansJour(rando.ligne[0]!, arrivee);
       return (
         <section key={b.titre} className={`but${tard ? ' tard' : ''}${principal ? ' principal' : ''}`} aria-label={b.titre}>
           <small>{b.titre}</small>
           <strong>{b.nom}</strong>
           <p className="temps">{formaterDuree(t.heures)} <span>{longue ? 'sur plusieurs jours' : `arrivée vers ${formaterHeure(arrivee)}`}</span></p>
-          <p>{formaterDistance(t.metres)}{t.reliefConnu ? ` · + ${t.plus} m · − ${t.moins} m` : ' · relief inconnu'}</p>
-          {tard && <p>⚠ Après le coucher du soleil ({formaterHeure(coucher)}).</p>}
+          <p>{formaterDistance(t.metres)}{t.reliefConnu ? ` · + ${t.plus} m · − ${t.moins} m` : ' · relief inconnu'}{direDetour(b.poi?.ecart) && ` · ${direDetour(b.poi?.ecart)}`}</p>
+          {tard && <p>⚠ Arrivée {tard}.</p>}
           {b.poi && <FicheRefuge poi={b.poi} />}
         </section>
       );

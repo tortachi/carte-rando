@@ -33,6 +33,9 @@ export function emprises(ligne: Position[], marge: number, longueurM = 5000): Em
   return sortie;
 }
 
+/** Plus petit rectangle redemandé, en degrés (300 m environ). */
+const COTE_MIN = 0.003;
+
 export async function lireCouche(couche: string, e: Emprise, filtre = '', champs = ''): Promise<Entite[]> {
   const q = new URLSearchParams({
     SERVICE: 'WFS', VERSION: '2.0.0', REQUEST: 'GetFeature', TYPENAMES: `BDTOPO_V3:${couche}`,
@@ -42,7 +45,15 @@ export async function lireCouche(couche: string, e: Emprise, filtre = '', champs
   });
   const { features } = await lireJson<{ features: Entite[] }>(`${WFS}?${q}`, 'BD TOPO');
   if (!Array.isArray(features)) throw new Error('BD TOPO : réponse illisible');
-  return features;
+  if (features.length < MAX_OBJETS) return features;
+  // Réponse coupée au maximum : sans la suite, un sentier ou une source manquerait sans que rien ne le dise.
+  const [o, s, est, n] = e;
+  if (est - o < COTE_MIN) throw new Error('BD TOPO : réponse incomplète');
+  const [x, y] = [(o + est) / 2, (s + n) / 2];
+  const quarts = await parLots<Emprise, Entite[]>([[o, s, x, y], [x, s, est, y], [o, y, x, n], [x, y, est, n]], (q) => lireCouche(couche, q, filtre, champs), 2);
+  // À cheval sur deux quarts, un objet est rendu deux fois.
+  const vus = new Set<unknown>();
+  return quarts.flat().filter(({ properties: { cleabs } }) => cleabs === undefined || (!vus.has(cleabs) && vus.add(cleabs)));
 }
 
 /** Exécute des tâches en limitant le nombre de requêtes simultanées. */

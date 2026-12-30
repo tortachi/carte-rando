@@ -88,3 +88,17 @@ test('toucher la carte hors du tracé donne aux secours l’endroit touché', as
   expect(lat).toBeGreaterThan(45.405);
   await expect(page.getByText(/ces temps partent du point du tracé le plus proche/)).toBeVisible();
 });
+
+test('quitter la marche prévient que le GPS s’arrête', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 45.4, longitude: 6.8 });
+  await importer(page, 'a.json', partage({}));
+  await page.getByRole('button', { name: 'En rando', exact: true }).click();
+  await page.getByRole('button', { name: 'Démarrer le GPS' }).click();
+  page.once('dialog', (d) => void d.dismiss());
+  await page.getByRole('button', { name: 'Préparer', exact: true }).click();
+  await expect(page.getByRole('button', { name: 'Arrêter le GPS' })).toBeVisible();
+  page.once('dialog', (d) => void d.accept());
+  await page.getByRole('button', { name: 'Préparer', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Essai' })).toBeVisible();
+});

@@ -95,6 +95,14 @@ export function tempsRestant(
   return { metres, plus, moins, reliefConnu, heures: metres / 1000 / vitesseKmh + plus / monteeMh + (reliefConnu ? freinageSur(profil, de, a, allure) : 0) };
 }
 
+/** En dessous, l'hébergement est au bord du chemin. */
+const DETOUR_M = 50;
+/** Ajoute la marche du tracé jusqu'à l'hébergement, à vol d'oiseau et à plat : un minimum. */
+export const avecDetour = (t: Restant, ecart = 0, { vitesseKmh }: Pick<Allure, 'vitesseKmh'>): Restant =>
+  ecart > DETOUR_M ? { ...t, metres: t.metres + ecart, heures: t.heures + ecart / 1000 / vitesseKmh } : t;
+/** « dont 800 m hors du tracé » ; vide si l'hébergement est au bord. */
+export const direDetour = (ecart = 0): string => (ecart > DETOUR_M ? `dont ${Math.round(ecart / 10) * 10} m au moins hors du tracé` : '');
+
 export const formaterDistance = (m: number): string =>
   `${(m / 1000).toFixed(m < 10_000 ? 1 : 0).replace('.', ',')} km`;
 
@@ -117,6 +125,14 @@ export function soleil([lon, lat]: [number, number], date = new Date()): { lever
   const angle = (Math.acos(c) * 180) / Math.PI;
   const a = (h: number) => new Date(jour + (720 - 4 * (lon + h) - eq) * 60_000);
   return { lever: a(angle), coucher: a(-angle) };
+}
+
+/** Pourquoi une arrivée aujourd'hui ou cette nuit se fera sans jour ; null s'il fera jour. Après minuit, la nuit en cours compte aussi. */
+export function arriveeSansJour(p: [number, number], arrivee: Date, maintenant = new Date()): string | null {
+  const s = soleil(p, maintenant);
+  if (!s) return null;
+  if (arrivee > s.coucher) return `après le coucher du soleil (${formaterHeure(s.coucher)})`;
+  return arrivee < s.lever ? `avant le lever du soleil (${formaterHeure(s.lever)})` : null;
 }
 
 export const coucherSoleil = (p: [number, number], date = new Date()): Date | null => soleil(p, date)?.coucher ?? null;

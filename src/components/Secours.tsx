@@ -1,11 +1,12 @@
 // Panneau de secours : position à transmettre, numéros d'urgence et abri le plus proche. Marche sans réseau de données.
+import { noterDans } from '../lib/erreurs';
 import { useEffect, useState } from 'react';
 import type { Suivi } from '../hooks/useSuivi';
 import { echappatoires, nomRoute } from '../lib/lieux';
 import { formaterInstant } from '../lib/dates';
 import { dernierPoint, type PointJournal } from '../lib/db';
 import { coordonnees, lienSms, localiser, messageSecours, replis } from '../lib/secours';
-import { formaterDistance, formaterDuree } from '../lib/temps';
+import { direDetour, formaterDistance, formaterDuree } from '../lib/temps';
 import { enGrandeBretagne, sms114Possible } from '../lib/territoires';
 import type { Randonnee, Reglages } from '../types';
 
@@ -28,7 +29,7 @@ export default function Secours({ rando, suivi, total, reglages }: Props) {
   useEffect(() => {
     let abandonne = false;
     setDernier(undefined);
-    void dernierPoint(rando.id).then((p) => !abandonne && setDernier(p)).catch(() => {});
+    void dernierPoint(rando.id).then((p) => !abandonne && setDernier(p)).catch(noterDans('dernière position'));
     return () => {
       abandonne = true;
     };
@@ -94,6 +95,7 @@ export default function Secours({ rando, suivi, total, reglages }: Props) {
           <li key={r.sens}>
             <strong>{r.sens === 'avant' ? 'Continuer' : 'Faire demi-tour'} : {r.nom}</strong>
             <span>{formaterDuree(r.heures)} · {formaterDistance(r.metres)}{r.reliefConnu && ` · + ${r.plus} m · − ${r.moins} m`}</span>
+            {r.poi && direDetour(r.poi.ecart) && <span className="note">{direDetour(r.poi.ecart)}</span>}
             {r.poi && <span className="note">{r.poi.detail}</span>}
           </li>
         ))}

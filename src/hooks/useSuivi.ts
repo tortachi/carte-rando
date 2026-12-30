@@ -82,7 +82,7 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
 
   const arreter = useCallback(() => {
     couper();
-    void ecrireValeur('enMarche', null).catch(() => {});
+    void ecrireValeur('enMarche', null).catch(noterDans('suivi en marche'));
   }, [couper]);
 
   // Changer de randonnée arrête le suivi et reprend l'avancement enregistré.
@@ -121,9 +121,10 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
       dernier.current.enregistre = x;
       if (stop.current && Date.now() - dernier.current.marque > SILENCE_MS) {
         dernier.current.marque = Date.now();
-        void ecrireValeur('enMarche', { rando: rando.id, date: Date.now() } satisfies EnMarche).catch(() => {});
+        void ecrireValeur('enMarche', { rando: rando.id, date: Date.now() } satisfies EnMarche).catch(noterDans('suivi en marche'));
       }
-      void ecrireValeur(`avancement:${rando.id}`, x).catch(() => {
+      void ecrireValeur(`avancement:${rando.id}`, x).catch((e) => {
+        noter('avancement', e);
         dernier.current.enregistre = -Infinity; // réessayé au prochain relevé
       });
     },
@@ -141,7 +142,7 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
     setActif(true);
     setTouche(null);
     setMessage('Recherche du GPS…');
-    void ecrireValeur('enMarche', { rando: rando.id, date: Date.now() } satisfies EnMarche).catch(() => {});
+    void ecrireValeur('enMarche', { rando: rando.id, date: Date.now() } satisfies EnMarche).catch(noterDans('suivi en marche'));
     dernier.current.utile = dernier.current.marque = Date.now();
     dernier.current.prevenu = false;
     const lancer = () => suivrePosition(

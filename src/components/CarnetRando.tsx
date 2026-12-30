@@ -5,7 +5,7 @@ import type { Suivi } from '../hooks/useSuivi';
 import { journees, pageCarnet, pages, resumer, type Journee } from '../lib/carnet';
 import { formaterJour } from '../lib/dates';
 import { lireJournal } from '../lib/db';
-import { noter } from '../lib/erreurs';
+import { noter, noterDans } from '../lib/erreurs';
 import { nomFichier, telechargerFichier } from '../lib/gpx';
 import { enAdresse } from '../lib/image';
 import { formaterHeure } from '../lib/temps';
@@ -21,7 +21,7 @@ export default function CarnetRando({ rando, carnet, suivi }: { rando: Randonnee
   useEffect(() => {
     if (!ouvert) return;
     let abandonne = false;
-    void lireJournal(rando.id).then((p) => !abandonne && setJours(journees(p, rando.profil))).catch(() => {});
+    void lireJournal(rando.id).then((p) => !abandonne && setJours(journees(p, rando.profil))).catch(noterDans('trace marchée'));
     return () => {
       abandonne = true;
     };
