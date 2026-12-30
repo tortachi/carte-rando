@@ -16,6 +16,7 @@ import { CALQUES_PAR_DEFAUT, lireChoix, type CalqueId, type ChoixCalques } from 
 import * as db from './lib/db';
 import { useFigee } from './hooks/useFigee';
 import { noter, noterDans } from './lib/erreurs';
+import { contientLien, LIEN_ABIME, lireLien } from './lib/lien';
 import { assainir } from './lib/partage';
 import { demanderSansRando, sansRando } from './lib/relance';
 import { viderReserve } from './lib/reserve';
@@ -59,6 +60,17 @@ export default function App() {
   const miseAJour = useMiseAJour();
   const dessin = useDessin();
   const [centre, setCentre] = useState<{ position: Position } | null>(null);
+  /** Parcours écrit dans l'adresse d'ouverture : à montrer, ou « abime ». */
+  const [recu] = useState(() => {
+    if (!contientLien(location.hash)) return null;
+    try {
+      return lireLien(location.hash);
+    } catch (e) {
+      noter('lien reçu', e);
+      return 'abime' as const;
+    }
+  });
+  const [avisLien, setAvisLien] = useState(recu === 'abime');
 
   /** Écriture sans attente : un échec est dit, jamais passé sous silence. */
   const garder = (quoi: string, ecriture: Promise<unknown>) => void ecriture.catch((e) => {
@@ -92,6 +104,8 @@ export default function App() {
         await db.ecrireValeur('active', null);
         return;
       }
+      // La rando en cours et le mode restent notés : on les retrouve à la prochaine ouverture.
+      if (recu && recu !== 'abime') return setTrace(recu);
       const id = await db.lireValeur<string>('active');
       const gardee = id ? await db.lireRandonnee(id) : undefined;
       const active = gardee && assainir(gardee);
@@ -104,7 +118,20 @@ export default function App() {
       setPanne(true);
     });
     return () => clearTimeout(attente);
-  }, [recharger]);
+  }, [recharger, recu]);
+
+  // Un lien touché alors que l'appli est déjà ouverte. Le tracé à la main est gardé ; le GPS, lui, s'arrêterait.
+  const enSuivi = suivi.actif;
+  useEffect(() => {
+    if (recu) history.replaceState(null, '', location.pathname + location.search);
+    const relire = () => {
+      if (!contientLien(location.hash)) return;
+      if (!enSuivi || confirm('Ouvrir le parcours reçu ? Le GPS va s’arrêter.')) location.reload();
+      else history.replaceState(null, '', location.pathname + location.search);
+    };
+    addEventListener('hashchange', relire);
+    return () => removeEventListener('hashchange', relire);
+  }, [recu, enSuivi]);
 
   const ouverte = useRef(rando);
   ouverte.current = rando;
@@ -195,6 +222,7 @@ export default function App() {
           <button type="button" className="btn" onClick={() => location.reload()}>Recharger</button>
         </p>
       )}
+      {avisLien && <p className="maj" role="alert">{LIEN_ABIME} <button type="button" className="btn" onClick={() => setAvisLien(false)}>OK</button></p>}
       {muette && <p className="maj" role="alert">Vos randos ne s’ouvrent pas : le téléphone est sans doute plein. Libérez de la place, puis rouvrez l’appli.</p>}
       {panne && <p className="maj" role="alert">Stockage du téléphone inaccessible (plein, ou navigation privée ?) : rien ne sera enregistré.</p>}
       <main className={mode === 'marche' ? 'marche' : undefined}>

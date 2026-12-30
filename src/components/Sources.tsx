@@ -5,7 +5,7 @@ import { vientDOsm } from '../lib/sources/overpass';
 import { loinDeFrance } from '../lib/territoires';
 import type { Randonnee } from '../types';
 
-const ORIGINES = { ign: 'IGN BD TOPO', waymarked: 'OpenStreetMap, par Waymarked Trails', gpx: 'Fichier GPX importé', dessin: 'tracé à la main, chemins IGN BD TOPO' };
+const ORIGINES = { ign: 'IGN BD TOPO', waymarked: 'OpenStreetMap, par Waymarked Trails', gpx: 'Fichier GPX ou lien reçu', dessin: 'tracé à la main, chemins IGN BD TOPO' };
 const jour = (t: number | undefined) =>
   t === undefined ? 'date inconnue' : `lu le ${new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' })}`;
 

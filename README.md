@@ -27,6 +27,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - « Prêt à partir ? » : cartes, données, jour, nuits, météo, eau, trains, sac, GPS et sauvegarde contrôlés d'un coup, avec le bouton qui règle chaque point.
 - Tout sauvegarder dans un fichier (randos, sac, traces, photos, réglages) et le restaurer sur un autre téléphone.
 - Imprimer une fiche A4 (ou l'enregistrer en PDF) : étapes, téléphones des refuges, eau, routes proches, profil.
+- Partager un parcours par lien : le tracé est écrit dans l'adresse, aucun serveur ne le reçoit (`src/lib/lien.ts`). Trop long, il part par fichier.
 - Partager une rando préparée par fichier (sans les cartes, à retélécharger sur l'autre téléphone).
 - Télécharger les cartes du parcours, avec le nombre d'images, la taille estimée et la place restante ; les supprimer sans perdre la rando.
 

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import type { DureeCherchee, Randonnee, Trace } from '../types';
 import AvantDepart from './AvantDepart';
 import Partie, { allerA } from './Partie';
+import PartagerLien from './PartagerLien';
 import { actualiser, actualiserCommerces, revoirVillage } from '../lib/actualiser';
 import { aujourdHui } from '../lib/dates';
 import { useFigee } from '../hooks/useFigee';
@@ -21,6 +22,7 @@ import { ecrireGpx, lireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
 import { lireCatalogue } from '../lib/catalogue';
 import { resituer } from '../lib/fiche';
 import { numeroGr } from '../lib/gr';
+import { contientLien, LIEN_ABIME, lireLien } from '../lib/lien';
 import { ecrirePartage, lirePartage, POINTS_MAX } from '../lib/partage';
 import { MAX_TUILES_MONDE, OCTETS_PAR_TUILE_MONDE } from '../lib/planMonde';
 import { chercherPentes } from '../lib/pentes';
@@ -104,6 +106,17 @@ export default function Preparation(p: Props) {
   const chercher = (e: FormEvent) => {
     e.preventDefault();
     if (!texte.trim()) return;
+    if (contientLien(texte)) {
+      try {
+        p.surTrace(lireLien(texte));
+        setTexte('');
+        setEtat('');
+      } catch (e) {
+        noter('lien collé', e);
+        setEtat(LIEN_ABIME);
+      }
+      return;
+    }
     setGrCherche(numeroGr(normaliser(texte)));
     void essayer('Recherche…', 'La recherche n’a pas répondu. Réessayez.', async () => {
       const { resultats: trouves, enPanne } = await chercherPartout(texte);
@@ -333,7 +346,7 @@ function Apercu({ trace, ouverte, reglages, surDessiner, surTrace, surRando, sur
       nuits: [],
       manques: [profil.status === 'rejected' ? 'relief' : '', pois.status === 'rejected' ? 'refuges' : pois.value.ignLu ? '' : 'gîtes et campings'].filter(Boolean),
       ...(gr ? { gr } : {}),
-      ...(ouverte.depart ? { depart: ouverte.depart } : {}),
+      ...(ouverte.depart ?? trace.depart ? { depart: (ouverte.depart ?? trace.depart)! } : {}),
       origine: { source: trace.source, ...(trace.majLe ? { majLe: trace.majLe } : {}) },
       releves: pois.status === 'fulfilled' ? { refuges: Date.now(), ...(pois.value.ignLu ? { logements: Date.now() } : {}) } : {},
     };
@@ -765,12 +778,13 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
         <div className="ligne">
           <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.gpx`, ecrireGpx(rando.nom, [rando.ligne]))}>Exporter en GPX</button>
           <button type="button" className="btn" onClick={() => window.print()}>Imprimer la fiche</button>
-          <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.rando.json`, ecrirePartage(rando), 'application/json')}>Partager (fichier)</button>
+          <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.rando.json`, ecrirePartage(rando), 'application/json')}>Partager par fichier</button>
           <button type="button" className="btn" disabled={arret !== null} onClick={() => confirm('Retirer cette rando, ses cartes et son carnet de photos du téléphone ?') && void surSupprimer(rando.id).catch((e) => {
             noter('retirer une rando', e);
             setActu('Suppression incomplète. Réessayez.');
           })}>Retirer</button>
         </div>
+        <PartagerLien rando={rando} />
         <Sources rando={rando} />
       </Partie>
       <FichePapier rando={rando} reglages={reglages} />
