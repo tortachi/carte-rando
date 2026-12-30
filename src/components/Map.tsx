@@ -26,6 +26,8 @@ interface Props {
   /** Le fond choisi ne se charge pas : revenir au plan. */
   surFondEnPanne: () => void;
   morceaux: Position[][];
+  /** Deux randos comparées : la seconde en bleu, en tirets pour laisser voir la première dessous. */
+  deuxCouleurs?: boolean;
   pois: PoiSurTrace[];
   lieux: Lieu[];
   commerces?: Commerce[] | undefined;
@@ -67,7 +69,7 @@ function bulle(p: { nom: string; detail: string; note?: string; lien?: string; t
   return boite;
 }
 
-export default function Carte({ fond, choix, surFondEnPanne, morceaux, pois, lieux, commerces, transports, sorties, pentes, zones, photos, releve, suivre, surDeplacement, surAppui, dessin, surPointDeplace, centre: cible }: Props) {
+export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCouleurs = false, pois, lieux, commerces, transports, sorties, pentes, zones, photos, releve, suivre, surDeplacement, surAppui, dessin, surPointDeplace, centre: cible }: Props) {
   const conteneur = useRef<HTMLDivElement>(null);
   const carte = useRef<L.Map | null>(null);
   const calques = useRef({ trace: L.layerGroup(), pois: L.layerGroup(), position: L.layerGroup(), photos: L.layerGroup(), dessin: L.layerGroup() });
@@ -183,13 +185,14 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, pois, lie
 
   useEffect(() => {
     const groupe = calques.current.trace.clearLayers();
-    for (const m of morceaux) {
-      L.polyline(m.map(latlng), { color: '#fff', weight: 8, opacity: 0.9 }).addTo(groupe);
-      L.polyline(m.map(latlng), { color: '#b4235a', weight: 4 }).addTo(groupe);
-    }
+    morceaux.forEach((m, i) => {
+      const second = deuxCouleurs && i === 1;
+      if (!second) L.polyline(m.map(latlng), { color: '#fff', weight: 8, opacity: 0.9 }).addTo(groupe);
+      L.polyline(m.map(latlng), second ? { color: '#1668d9', weight: 4, dashArray: '10 10' } : { color: '#b4235a', weight: 4 }).addTo(groupe);
+    });
     const tous = morceaux.flat();
     if (tous.length) carte.current!.fitBounds(L.latLngBounds(tous.map(latlng)), { padding: [30, 30] });
-  }, [morceaux]);
+  }, [morceaux, deuxCouleurs]);
 
   useEffect(() => {
     const groupes = categories.current;

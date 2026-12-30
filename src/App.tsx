@@ -40,6 +40,7 @@ export default function App() {
   const [randos, setRandos] = useState<Randonnee[]>([]);
   const [reglages, setReglages] = useState<Reglages>(REGLAGES_PAR_DEFAUT);
   const [calques, setCalques] = useState<ChoixCalques>(CALQUES_PAR_DEFAUT);
+  const [comparees, setComparees] = useState<[Randonnee, Randonnee] | null>(null);
   const [avisFond, setAvisFond] = useState(false);
   const [suivre, setSuivre] = useState(true);
   const [en3D, setEn3D] = useState(false);
@@ -115,8 +116,8 @@ export default function App() {
 
   // Les références stables évitent que la carte se recadre à chaque rendu.
   const morceaux = useMemo(
-    () => (dessin.actif ? (dessin.base?.morceaux ?? AUCUN_TRACE) : rando ? [rando.ligne] : (trace?.morceaux ?? AUCUN_TRACE)),
-    [rando?.id, trace, dessin.actif, dessin.base],
+    () => (dessin.actif ? (dessin.base?.morceaux ?? AUCUN_TRACE) : rando ? [rando.ligne] : (trace?.morceaux ?? comparees?.map((r) => r.ligne) ?? AUCUN_TRACE)),
+    [rando?.id, trace, dessin.actif, dessin.base, comparees],
   );
   const preparer = mode === 'preparer';
 
@@ -143,6 +144,7 @@ export default function App() {
             choix={calques}
             surFondEnPanne={fondEnPanne}
             morceaux={morceaux}
+            deuxCouleurs={!dessin.actif && !rando && !trace && comparees !== null}
             pois={rando?.pois ?? AUCUN_POI}
             lieux={rando?.lieux ?? AUCUN_LIEU}
             commerces={rando?.commerces}
@@ -198,6 +200,7 @@ export default function App() {
               surDessiner={dessin.commencer}
               surReprendre={() => void dessin.reprendre().then((position) => position && setCentre({ position }))}
               brouillon={brouillon}
+              surComparer={setComparees}
               trace={trace}
               rando={rando}
               randos={randos}

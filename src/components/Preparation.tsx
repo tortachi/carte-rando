@@ -28,6 +28,7 @@ import { cleTuile, creerPool, MAX_TUILES, OCTETS_PAR_TUILE, telecharger, tuilesC
 import type { Reglages } from '../types';
 import Acces from './Acces';
 import { AjouterBivouac, AvisBivouac } from './Bivouac';
+import Comparer from './Comparer';
 import Decoupage from './Decoupage';
 import Etapes from './Etapes';
 import FichePapier from './FichePapier';
@@ -59,6 +60,7 @@ interface Props {
   surDessiner: (base: Trace | null) => void;
   surReprendre: () => void;
   brouillon: boolean;
+  surComparer: (r: [Randonnee, Randonnee] | null) => void;
 }
 
 export default function Preparation(p: Props) {
@@ -215,6 +217,7 @@ export default function Preparation(p: Props) {
               </li>
             ))}
           </ul>
+          <Comparer randos={p.randos} reglages={p.reglages} surComparer={p.surComparer} />
           <Sauvegarde vide={p.randos.length === 0} surRestaure={p.surRestaure} />
           <p className="note version">Version {__VERSION_APPLI__}</p>
         </>
