@@ -1,6 +1,7 @@
 // Deux randos côte à côte : les mêmes mesures pour chacune, et ce qui n'est pas encore connu dit comme tel.
 import type { Randonnee, Reglages } from '../types';
 import { avisBivouac } from './bivouac';
+import { sansTrain } from './desserte';
 import { estBivouac, estCamping } from './etapes';
 import { distance, echantillonner, longueur, projeter } from './geo';
 import { pointsEau } from './lieux';
@@ -36,7 +37,7 @@ function gare(r: Randonnee, cle: 'depart' | 'arrivee'): Mesure {
   // Une boucle n'a qu'un bout : les gares sont rangées au départ.
   const boucle = distance(r.ligne[0]!, r.ligne.at(-1)!) < 1000;
   const bout = boucle ? 'depart' : cle;
-  const g = r.gares.filter((x) => x.type === 'train' && x[bout]).sort((a, b) => (a[bout]!.pied ?? a[bout]!.vol + 50_000) - (b[bout]!.pied ?? b[bout]!.vol + 50_000))[0];
+  const g = r.gares.filter((x) => x.type === 'train' && !sansTrain(x) && x[bout]).sort((a, b) => (a[bout]!.pied ?? a[bout]!.vol + 50_000) - (b[bout]!.pied ?? b[bout]!.vol + 50_000))[0];
   if (!g) return { texte: 'aucune à moins de 45 km', cout: 200_000 };
   const { pied, vol } = g[bout]!;
   return pied !== undefined ? { texte: `${g.nom}, ${pied < 200 ? 'sur place' : `${formaterDistance(pied)} à pied`}`, cout: pied } : { texte: `${g.nom}, ${formaterDistance(vol)} à vol d’oiseau`, cout: vol + 50_000 };

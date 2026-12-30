@@ -54,3 +54,4 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 - Secours : origine et âge de la position toujours dits, quoi dire, signaux de détresse, consignes pour la Grande-Bretagne.
 - Eau et temps : eau potable d'OpenStreetMap en France, litres à porter selon les heures, descentes raides comptées dans les temps.
 - Météo : heures d'orage, nuit sous la tente, âge de la prévision, relecture en marche.
+- Venir en train : trains par jour et dernier départ par gare, heure à laquelle quitter la gare et y revenir, gares à l'étranger.

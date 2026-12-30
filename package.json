@@ -8,6 +8,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "typecheck": "tsc",
+    "gares": "node scripts/gares.ts",
     "catalogue": "vite build --config scripts/vite.config.ts && node node_modules/.catalogue/catalogue.js"
   },
   "dependencies": {

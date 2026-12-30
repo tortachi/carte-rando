@@ -1,5 +1,6 @@
 // Partir de la gare : ajoute au parcours le chemin à pied entre une gare et le départ, ou entre l'arrivée et une gare.
 import type { PointProfil, Position, Randonnee, Transport } from '../types';
+import { sansTrain } from './desserte';
 import { profilIgn } from './elevation';
 import { estBivouac } from './etapes';
 import { distance, longueur } from './geo';
@@ -19,7 +20,7 @@ export interface GareReliable {
 /** Gares que l'on peut relier à pied à chaque bout ; une boucle finit où elle commence. */
 export function garesARelier(rando: Pick<Randonnee, 'ligne' | 'gares'>): { depart: GareReliable[]; arrivee: GareReliable[] } {
   const boucle = distance(rando.ligne[0]!, rando.ligne.at(-1)!) < 1000;
-  const pour = (cle: 'depart' | 'arrivee') => (rando.gares ?? []).map((gare) => ({ gare, pied: gare[cle]?.pied ?? 0 })).filter((g) => g.pied > MIN_M).sort((a, b) => a.pied - b.pied);
+  const pour = (cle: 'depart' | 'arrivee') => (rando.gares ?? []).map((gare) => ({ gare, pied: gare[cle]?.pied ?? 0 })).filter((g) => g.pied > MIN_M).sort((a, b) => Number(sansTrain(a.gare)) - Number(sansTrain(b.gare)) || a.pied - b.pied);
   const depart = pour('depart');
   return { depart, arrivee: boucle ? depart : pour('arrivee') };
 }

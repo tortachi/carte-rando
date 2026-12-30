@@ -186,7 +186,8 @@ async function preparer(id: string, nom: string): Promise<[string, FicheItinerai
   const total = longueur(ligne);
   const [profil, gares, zones] = [
     await garder(`profil-${id}`, () => (loinDeFrance(ligne) ? profilMonde(ligne) : profilIgn(ligne))),
-    await garder(`gares-${id}`, () => garesLeLong(ligne)),
+    // À l’étranger, les gares au bord du chemin sont lues avec les cars.
+    await garder(`gares2-${id}`, () => (loinDeFrance(ligne) ? Promise.resolve([]) : garesLeLong(ligne))),
     await garder(`zones-${id}`, () => (loinDeFrance(ligne) ? Promise.resolve([]) : zonesLeLong(ligne))),
   ];
   // Les routes ne servent qu'à la règle « à plus d'une heure » : on les lit seulement dans ces parcs.

@@ -1,5 +1,6 @@
 // Résumé d'un long itinéraire, kilomètre par kilomètre : de quoi le découper et le comparer aux autres sans tout relire.
 import type { PointProfil, Position, Reglages, Transport } from '../types';
+import { sansTrain } from './desserte';
 import { distance, longueur, positionA, projeter } from './geo';
 import { freinage } from './temps';
 
@@ -69,7 +70,7 @@ export function accesDe(ligne: Position[], total: number, transports: Transport[
   const boucle = distance(ligne[0]!, ligne.at(-1)!) < KM;
   const rang = { train: 0, bateau: 1, car: 2, bout: 3 };
   // En chemin, un embarcadère est surtout celui d'une excursion ou d'une île voisine : il ne ramène pas chez soi.
-  const utiles = transports.filter((t) => !/touristique/i.test(t.nom) && !t.saisonnier && (t.type !== 'bateau' || t.depart || t.arrivee));
+  const utiles = transports.filter((t) => !/touristique/i.test(t.nom) && !t.saisonnier && !sansTrain(t) && (t.type !== 'bateau' || t.depart || t.arrivee));
   const bout = (cle: 'depart' | 'arrivee', d: number, nom: string): Acces => {
     const pres = utiles
       .map((t) => ({ t, m: t[cle]?.pied ?? (Math.abs(t.d - d) < 1500 && t.ecart < 1000 ? t.ecart + Math.abs(t.d - d) : Infinity) }))

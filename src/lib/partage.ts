@@ -1,5 +1,5 @@
 // Partage d'une rando préparée, par fichier : tout sauf les cartes, trop lourdes, à retélécharger.
-import type { Commerce, ContactOsm, CategorieLieu, Motif, Signalement, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Sortie, Trace, Transport, Zone } from '../types';
+import type { Commerce, ContactOsm, CategorieLieu, Desserte, Motif, Signalement, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Sortie, Trace, Transport, Zone } from '../types';
 import type { Brouillon } from './dessin';
 import { longueur } from './geo';
 
@@ -117,12 +117,17 @@ const commerce = (v: unknown): Commerce => {
     ...option('horaires', c.horaires, chaine), ...option('tel', c.tel, chaine), ...option('majLe', c.majLe, date), ...option('verifieLe', c.verifieLe, nombre),
   };
 };
+const desserte = (v: unknown): Desserte => {
+  const x = objet(v);
+  const [a, b, c] = liste(x.trains).map(nombre);
+  return { trains: [a ?? 0, b ?? 0, c ?? 0], cars: nombre(x.cars), du: date(x.du), au: date(x.au), ...option('dernier', x.dernier, nombre) };
+};
 const transport = (v: unknown): Transport => {
   const t = objet(v);
-  const bout = (x: unknown) => ({ vol: nombre(objet(x).vol), ...option('pied', objet(x).pied, nombre) });
+  const bout = (x: unknown) => ({ vol: nombre(objet(x).vol), ...option('pied', objet(x).pied, nombre), ...(objet(x).nonCalcule === true ? { nonCalcule: true } : {}) });
   return {
     id: chaine(t.id), nom: chaine(t.nom), type: parmi<Transport['type']>('train', 'car', 'bateau')(t.type), position: position(t.position), d: nombre(t.d), ecart: nombre(t.ecart),
-    ...option('depart', t.depart, bout), ...option('arrivee', t.arrivee, bout), ...(t.saisonnier === true ? { saisonnier: true } : {}), ...option('majLe', t.majLe, date),
+    ...option('depart', t.depart, bout), ...option('arrivee', t.arrivee, bout), ...(t.saisonnier === true ? { saisonnier: true } : {}), ...option('desserte', t.desserte, desserte), ...option('majLe', t.majLe, date),
   };
 };
 export const signalement = (v: unknown): Signalement => {

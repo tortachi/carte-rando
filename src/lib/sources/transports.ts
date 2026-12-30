@@ -1,10 +1,11 @@
 // Gares, gares routières et embarcadères de l'IGN, arrêts de car d'OpenStreetMap : venir et repartir sans voiture.
-import type { Position, Transport } from '../../types';
+import type { AccesBout, Position, Transport } from '../../types';
+import { avecDesserte, sansTrain } from '../desserte';
 import { distance, projeter } from '../geo';
 import { lireJson } from '../http';
 import { loinDeFrance } from '../territoires';
 import { creerProche, degresLat, degresLon, emprises, jourDe, lireCouche, parLots, sommets, type Emprise, type Entite } from './bdtopo';
-import { ficheLe, idOsm, lieuDe, type Element } from './overpass';
+import { ficheLe, idOsm, interrogerOverpass, lieuDe, type Element } from './overpass';
 
 /** À vol d'oiseau, autour du départ et de l'arrivée. */
 const RAYON_BOUT = 20_000;
@@ -56,15 +57,15 @@ export async function cheminAPied(de: Position, a: Position, maxM = MAX_A_PIED, 
   return { distance: r.distance, ligne: r.geometry.coordinates };
 }
 
-const aPied = (de: Position, a: Position): Promise<number | undefined> =>
-  cheminAPied(de, a).then((c) => c && Math.round(c.distance), () => undefined);
+const aPied = (de: Position, a: Position): Promise<Omit<AccesBout, 'vol'>> =>
+  cheminAPied(de, a).then((c) => (c ? { pied: Math.round(c.distance) } : {}), () => ({ nonCalcule: true }));
 
 const autour = ([lon, lat]: Position, m = RAYON_BOUT): Emprise => [lon - degresLon(m, lat), lat - degresLat(m), lon + degresLon(m, lat), lat + degresLat(m)];
 
 export async function garesLeLong(ligne: Position[]): Promise<Transport[]> {
-  if (loinDeFrance(ligne)) return [];
   const [depart, arrivee] = [ligne[0]!, ligne.at(-1)!];
   const boucle = distance(depart, arrivee) < 1000;
+  const etranger = loinDeFrance(ligne);
   const cadres = [autour(depart), ...(boucle ? [] : [autour(arrivee)]), ...emprises(ligne, MARGE_CHEMIN, 25_000)];
   const gares = new Map<string, Transport>();
   const lire = async (ou: Emprise[]) => {
@@ -73,26 +74,39 @@ export async function garesLeLong(ligne: Position[]): Promise<Transport[]> {
       const g = gares.has(id) ? null : versGare(e, ligne);
       if (g) gares.set(id, g);
     }
+    for (const g of await avecDesserte([...gares.values()])) gares.set(g.id, g);
   };
-  await lire(cadres);
+  if (etranger) {
+    // Hors de l'IGN : gares et embarcadères d'OpenStreetMap autour des deux bouts, le reste est lu avec les arrêts.
+    for (const p of boucle ? [depart] : [depart, arrivee]) {
+      for (const e of await interrogerOverpass([p, p], RAYON_LOIN, criteresGares)) {
+        const g = versArret(e, (q) => projeter(ligne, q));
+        if (g && !gares.has(g.id)) gares.set(g.id, g);
+      }
+    }
+  } else await lire(cadres);
   const bouts = [['depart', depart], ...(boucle ? [] : [['arrivee', arrivee]])] as ['depart' | 'arrivee', Position][];
-  const sansTrain = bouts.filter(([, p]) => ![...gares.values()].some((g) => g.type === 'train' && distance(p, g.position) <= RAYON_BOUT));
-  await lire(sansTrain.map(([, p]) => autour(p, RAYON_LOIN)));
+  const boutsSansGare = bouts.filter(([, p]) => ![...gares.values()].some((g) => g.type === 'train' && !sansTrain(g) && distance(p, g.position) <= RAYON_BOUT));
+  if (!etranger) await lire(boutsSansGare.map(([, p]) => autour(p, RAYON_LOIN)));
   const taches: (() => Promise<void>)[] = [];
   for (const [bout, p] of bouts) {
-    const proches = [...gares.values()].map((g) => ({ g, vol: distance(p, g.position) })).filter((x) => x.vol <= (x.g.type === 'train' ? RAYON_LOIN : RAYON_BOUT)).sort((a, b) => a.vol - b.vol);
+    const proches = [...gares.values()].map((g) => ({ g, vol: distance(p, g.position) })).filter((x) => x.vol <= (x.g.type === 'train' ? RAYON_LOIN : RAYON_BOUT))
+      // Une gare où plus rien ne passe ne prend la place d'une vraie que s'il n'y a qu'elle.
+      .sort((a, b) => Number(sansTrain(a.g)) - Number(sansTrain(b.g)) || a.vol - b.vol);
     for (const [type, n] of [['train', 2], ['car', 1], ['bateau', 1]] as const) {
-      for (const { g, vol } of proches.filter((x, _, l) => x.g.type === type && (x.vol <= RAYON_BOUT || !l.some((y) => y.g.type === type && y.vol <= RAYON_BOUT))).slice(0, n)) {
+      for (const { g, vol } of proches.filter((x, _, l) => x.g.type === type && (x.vol <= RAYON_BOUT || !l.some((y) => y.g.type === type && !sansTrain(y.g) && y.vol <= RAYON_BOUT))).slice(0, n)) {
         taches.push(async () => {
-          const pied = vol <= MAX_A_PIED ? await aPied(p, g.position) : undefined;
-          g[bout] = { vol: Math.round(vol), ...(pied === undefined ? {} : { pied }) };
+          g[bout] = { vol: Math.round(vol), ...(vol > MAX_A_PIED ? {} : etranger ? { nonCalcule: true } : await aPied(p, g.position)) };
         });
       }
     }
   }
   await parLots(taches, (t) => t());
-  return [...gares.values()].filter((g) => g.depart || g.arrivee || g.ecart <= MARGE_CHEMIN).sort((a, b) => a.d - b.d);
+  // À l'étranger, ce qui borde le chemin est lu avec les arrêts : ne pas le compter deux fois.
+  return [...gares.values()].filter((g) => g.depart || g.arrivee || (!etranger && g.ecart <= MARGE_CHEMIN)).sort((a, b) => a.d - b.d);
 }
+
+const criteresGares = (cadre: string): string[] => [`nwr[railway~"^(station|halt)$"][name][station!~"subway|light_rail|miniature"][usage!=tourism](${cadre});`, `nwr[amenity=ferry_terminal][name](${cadre});`];
 
 /** Critères de recherche dans OpenStreetMap ; à l'étranger, les gares aussi, que l'IGN ne connaît pas. */
 export const criteresArrets = (cadre: string, etranger = false): string[] => [

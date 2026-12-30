@@ -1,6 +1,7 @@
 // Choix des gares à relier à pied au parcours, puis création d'une rando qui part de là.
 import { useMemo, useState } from 'react';
 import { SIGNES_TRANSPORT } from '../lib/calques';
+import { sansTrain } from '../lib/desserte';
 import { garesARelier, relier, type GareReliable } from '../lib/gareAGare';
 import { formaterDistance } from '../lib/temps';
 import type { Randonnee } from '../types';
@@ -30,7 +31,7 @@ export default function GareAGare({ rando, surCreer }: { rando: Randonnee; surCr
   const choix = (titre: string, liste: GareReliable[], valeur: string, changer: (v: string) => void) => liste.length > 0 && (
     <label className="bloc">{titre}{' '}
       <select value={valeur} onChange={(e) => changer(e.target.value)}>
-        {liste.map(({ gare, pied }) => <option key={gare.id} value={gare.id}>{SIGNES_TRANSPORT[gare.type]} {gare.nom} (+ {formaterDistance(pied)})</option>)}
+        {liste.map(({ gare, pied }) => <option key={gare.id} value={gare.id}>{SIGNES_TRANSPORT[gare.type]} {gare.nom}{sansTrain(gare) && ' – sans train'} (+ {formaterDistance(pied)})</option>)}
         <option value="">rien à ajouter</option>
       </select>
     </label>

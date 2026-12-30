@@ -7,6 +7,15 @@ export const aujourdHui = (d = new Date()): string => `${d.getFullYear()}-${deux
 export const ajouterJours = (date: string, n: number): string =>
   new Date(Date.parse(`${date}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
 
+/** « 08:00 » plus ou moins des minutes ; `jour` : 0 le jour même, −1 la veille, 1 le lendemain. */
+export function ajouterMinutes(heure: string, minutes: number): { heure: string; jour: number } {
+  const [h, m] = heure.split(':').map(Number) as [number, number];
+  const t = h * 60 + m + minutes;
+  const jour = Math.floor(t / 1440);
+  const reste = t - jour * 1440;
+  return { heure: `${deux(Math.floor(reste / 60))}:${deux(reste % 60)}`, jour };
+}
+
 /** « mer. 30 déc. » */
 export const formaterJour = (date: string): string =>
   new Date(`${date}T12:00:00Z`)

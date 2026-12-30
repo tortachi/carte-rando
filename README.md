@@ -134,7 +134,9 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
   et près de l'eau si possible. Règles relevées dans les textes officiels (`src/lib/reglementation.ts`), à relire chaque année.
   Les sites classés, captages d'eau et arrêtés communaux ne sont pas connus : l'appli le dit et ne promet jamais une autorisation.
 - **Venir en train** : gares de l'IGN près des deux bouts, distance à pied par le calcul d'itinéraire de la Géoplateforme,
-  arrêts de car d'OpenStreetMap. Pas d'horaires.
+  arrêts de car d'OpenStreetMap. À l'étranger, gares et embarcadères d'OpenStreetMap, sans distance à pied. Nombre de trains par jour
+  et heure du dernier, d'après les horaires SNCF (ODbL) réunis dans `src/donnees/gares.json` : à refaire à chaque changement d'horaires (`npm run gares`, mode d'emploi
+  en tête de `scripts/gares.ts`). Gares d'Île-de-France sans nombre de trains.
 - **Tracer mon parcours, faire une variante** : on touche la carte, l'appli relie les points par le chemin à pied le plus court de l'IGN
   (`src/lib/dessin.ts`, `src/hooks/useDessin.ts`). Un point à plus de 300 m d'un chemin est refusé ; « Hors chemin » relie en ligne droite.
   Une variante remplace la partie du parcours entre l'endroit où on le quitte et celui où on le rejoint. Le brouillon est gardé. France seulement.

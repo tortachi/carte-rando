@@ -136,11 +136,30 @@ export interface Transport {
   d: number;
   ecart: number;
   /** Parmi les plus proches d'un bout du parcours : à vol d'oiseau, et à pied si c'est possible, en mètres. */
-  depart?: { vol: number; pied?: number };
-  arrivee?: { vol: number; pied?: number };
+  depart?: AccesBout;
+  arrivee?: AccesBout;
   /** Desservi en saison seulement. */
   saisonnier?: boolean;
+  /** Absente si les horaires de cette gare ne sont pas connus. */
+  desserte?: Desserte;
   majLe?: string;
+}
+
+/** Départs SNCF par jour, moyenne de la période `du`–`au`. */
+export interface Desserte {
+  trains: [semaine: number, samedi: number, dimanche: number];
+  cars: number;
+  /** Dernier train en semaine, en minutes depuis minuit. */
+  dernier?: number;
+  du: string;
+  au: string;
+}
+
+export interface AccesBout {
+  vol: number;
+  pied?: number;
+  /** Le chemin à pied n'a pas pu être calculé : ni oui, ni non. */
+  nonCalcule?: boolean;
 }
 
 export type Motif = 'ferme' | 'horaires' | 'absent' | 'autre';
