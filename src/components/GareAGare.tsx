@@ -2,7 +2,9 @@
 import { useMemo, useState } from 'react';
 import { SIGNES_TRANSPORT } from '../lib/calques';
 import { sansTrain } from '../lib/desserte';
+import { noter } from '../lib/erreurs';
 import { garesARelier, relier, type GareReliable } from '../lib/gareAGare';
+import { POINTS_MAX } from '../lib/partage';
 import { formaterDistance } from '../lib/temps';
 import type { Randonnee } from '../types';
 
@@ -22,11 +24,17 @@ export default function GareAGare({ rando, surCreer }: { rando: Randonnee; surCr
     setOccupe(true);
     setEtat('Recherche du chemin et du relief…');
     try {
-      await surCreer(await relier(rando, gares.depart.find((g) => g.gare.id === depart)?.gare, gares.arrivee.find((g) => g.gare.id === arrivee)?.gare));
-    } catch {
+      const nouvelle = await relier(rando, gares.depart.find((g) => g.gare.id === depart)?.gare, gares.arrivee.find((g) => g.gare.id === arrivee)?.gare);
+      if (nouvelle.ligne.length > POINTS_MAX) setEtat('Tracé trop détaillé pour y ajouter ce chemin : refaites la rando sur une portion plus courte.');
+      else await surCreer(nouvelle).catch((e) => {
+        noter('enregistrer de gare à gare', e);
+        setEtat('Enregistrement impossible : le téléphone manque peut-être de place.');
+      });
+    } catch (e) {
+      noter('de gare à gare', e);
       setEtat(navigator.onLine ? 'Chemin indisponible. Réessayez dans un moment.' : 'Pas de réseau : ce calcul a besoin d’une connexion.');
-      setOccupe(false);
     }
+    setOccupe(false);
   }
   const choix = (titre: string, liste: GareReliable[], valeur: string, changer: (v: string) => void) => liste.length > 0 && (
     <label className="bloc">{titre}{' '}

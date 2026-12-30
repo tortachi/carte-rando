@@ -104,7 +104,8 @@ export const estFerme = (d: Dessin): boolean => d.points.length > 2 && distance(
 
 export function ligneDe(d: Dessin): Position[] {
   const l: Position[] = [];
-  for (const t of d.troncons) l.push(...(l.length && distance(l.at(-1)!, t.ligne[0]!) < 0.5 ? t.ligne.slice(1) : t.ligne));
+  // Un par un : une longue ligne dépasse le nombre d'arguments permis à « push(...) ».
+  for (const t of d.troncons) for (const p of l.length && distance(l.at(-1)!, t.ligne[0]!) < 0.5 ? t.ligne.slice(1) : t.ligne) l.push(p);
   return l;
 }
 

@@ -104,13 +104,18 @@ export async function lireSauvegarde(fichier: Blob): Promise<Lue> {
   });
   const annoncees = new Set(liste(o.randos).map((v) => objet(objet(v).rando).id));
   const connues = new Set(randos.map((r) => r.rando.id));
+  let photosAbimees = 0;
   const photos = liste(o.photos).map((v): PhotoDecrite => {
     const p = objet(v);
     const taille = nombre(p.taille);
     const rando = identifiant(p.rando);
     if (!annoncees.has(rando) || !Number.isInteger(taille) || taille < 0) invalide();
-    return { id: identifiant(p.id), rando, date: nombre(p.date), legende: chaine(p.legende), taille, ...option('position', p.position, position), ...option('d', p.d, nombre) };
+    const [date, legende] = [essayer(() => nombre(p.date)), essayer(() => chaine(p.legende))];
+    const [lieu, d] = [essayer(() => option('position', p.position, position)), essayer(() => option('d', p.d, nombre))];
+    if (date === undefined || legende === undefined || !lieu || !d) photosAbimees++;
+    return { id: identifiant(p.id), rando, date: date ?? 0, legende: legende ?? '', taille, ...lieu, ...d };
   });
+  if (photosAbimees) abimes.push(`photos reprises sans leur lieu, leur date ou leur légende : ${photosAbimees}`);
   const debuts: number[] = [];
   let ici = fin;
   for (const p of photos) {

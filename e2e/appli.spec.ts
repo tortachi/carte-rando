@@ -76,3 +76,15 @@ test('les cartes se téléchargent, et l’écran n’est jamais bloqué', async
   await expect(page.getByText('✓ Cartes complètes').filter({ visible: true }).first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('button', { name: '← Mes randos' })).toBeEnabled();
 });
+
+test('toucher la carte hors du tracé donne aux secours l’endroit touché', async ({ page }) => {
+  await importer(page, 'a.json', partage({ ligne: Array.from({ length: 101 }, (_, i) => [6.8 + i * 0.001, 45.4]) }));
+  await page.getByRole('button', { name: 'En rando', exact: true }).click();
+  const carte = (await page.locator('.carte').boundingBox())!;
+  await page.mouse.click(carte.x + carte.width * 0.3, carte.y + carte.height * 0.3);
+  await page.getByText('Secours et repli').click();
+  await expect(page.getByText('Position que vous avez indiquée sur la carte')).toBeVisible();
+  const [lat] = (await page.locator('p.coordonnees').textContent())!.split(',').map(Number);
+  expect(lat).toBeGreaterThan(45.405);
+  await expect(page.getByText(/ces temps partent du point du tracé le plus proche/)).toBeVisible();
+});

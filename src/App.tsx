@@ -1,11 +1,13 @@
 // Écran principal : bascule entre « Préparer » et « En rando », carte commune aux deux.
 import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import Barriere from './components/Barriere';
 import Calques from './components/Calques';
 import Carte from './components/Map';
 import CarnetRando from './components/CarnetRando';
 import Dessiner from './components/Dessiner';
 import Navigation from './components/Navigation';
 import Preparation from './components/Preparation';
+import Secours from './components/Secours';
 import { useCarnet } from './hooks/useCarnet';
 import { useDessin, type Brouillon } from './hooks/useDessin';
 import { useMiseAJour } from './hooks/useMiseAJour';
@@ -14,8 +16,9 @@ import { CALQUES_PAR_DEFAUT, lireChoix, type CalqueId, type ChoixCalques } from 
 import * as db from './lib/db';
 import { noter, noterDans } from './lib/erreurs';
 import { assainir } from './lib/partage';
-import { sansRando } from './lib/relance';
+import { demanderSansRando, sansRando } from './lib/relance';
 import { viderReserve } from './lib/reserve';
+import { longueur } from './lib/geo';
 import { verifierCartes } from './lib/cartes';
 import { FOND_EN_LIGNE, FOND_MARCHE, fondPour } from './lib/fonds';
 import { REGLAGES_PAR_DEFAUT, type Lieu, type PoiSurTrace, type Position, type Randonnee, type Reglages, type Sortie, type Trace } from './types';
@@ -188,6 +191,7 @@ export default function App() {
       {panne && <p className="maj" role="alert">Stockage du téléphone inaccessible (plein, ou navigation privée ?) : rien ne sera enregistré.</p>}
       <main className={mode === 'marche' ? 'marche' : undefined}>
         <div className="zone">
+          <Barriere partie="la carte">
           <Carte
             fond={fondPour(mode === 'marche' ? FOND_MARCHE : FOND_EN_LIGNE, morceaux[0])}
             choix={calques}
@@ -210,6 +214,7 @@ export default function App() {
             surPointDeplace={dessin.bouger}
             centre={centre}
           />
+          </Barriere>
           <div className="surcarte">
             {rando && !dessin.actif && <button type="button" className="btn" onClick={() => setEn3D(true)}>Vue 3D</button>}
             <Calques choix={calques} surChoix={choisirCalques} presents={presents} />
@@ -218,6 +223,8 @@ export default function App() {
         </div>
         <div className="panneau">
           {mode === 'marche' && rando && (
+            // Une erreur ailleurs dans l'écran ne doit emporter ni le suivi du tracé, ni la position à donner aux secours.
+            <Barriere partie="le guidage" secours={<Barriere partie="le secours"><Secours rando={rando} suivi={suivi} total={longueur(rando.ligne)} reglages={reglages} /></Barriere>}>
             <Navigation
               rando={rando}
               suivi={suivi}
@@ -230,9 +237,11 @@ export default function App() {
               suivre={suivre}
               surRecentrer={() => setSuivre(true)}
             />
+            </Barriere>
           )}
           {/* Masquée plutôt que démontée : un téléchargement en cours reste suivi et annulable. */}
           {dessin.actif && (
+            <Barriere partie="le tracé à la main">
             <Dessiner
               etat={dessin}
               reglages={reglages}
@@ -243,8 +252,10 @@ export default function App() {
                 dessin.fermer(true);
               }}
             />
+            </Barriere>
           )}
           <div hidden={!preparer || dessin.actif}>
+            <Barriere partie="la préparation" secours={<button type="button" className="btn" onClick={() => { demanderSansRando(); location.reload(); }}>Revenir à mes randos</button>}>
             <Preparation
               surDessiner={dessin.commencer}
               surReprendre={() => void dessin.reprendre().then((position) => position && setCentre({ position }))}
@@ -271,13 +282,16 @@ export default function App() {
               }}
               surPartir={() => choisirMode('marche')}
             />
+            </Barriere>
           </div>
-          {rando && !dessin.actif && <CarnetRando key={rando.id} rando={rando} carnet={carnet} suivi={suivi} />}
+          {rando && !dessin.actif && <Barriere key={rando.id} partie="le carnet"><CarnetRando rando={rando} carnet={carnet} suivi={suivi} /></Barriere>}
         </div>
       </main>
       {en3D && rando && (
         <Suspense fallback={<div className="vue3d"><p className="etat3d" role="status">Chargement…</p></div>}>
-          <Vue3D rando={rando} position={suivi.releve?.position ?? null} surFermer={() => setEn3D(false)} />
+          <Barriere partie="la vue 3D" secours={<button type="button" className="btn" onClick={() => setEn3D(false)}>Fermer</button>}>
+            <Vue3D rando={rando} position={suivi.releve?.position ?? null} surFermer={() => setEn3D(false)} />
+          </Barriere>
         </Suspense>
       )}
     </div>

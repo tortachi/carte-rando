@@ -7,7 +7,7 @@ import { sansTrain } from './desserte';
 import { ecrireLitres, faitChaud, litres, MAX_LITRES, plusLongSansEau } from './eau';
 import { arriveeDeNuit, estBivouac, estGarde, etapesDe, type Etape } from './etapes';
 import { distance } from './geo';
-import { altitudeA, formaterDistance, formaterDuree } from './temps';
+import { altitudeA, formaterDistance, formaterDuree, sansRelief } from './temps';
 import { aSurveiller, meteoNuit, peuSure, risquesNuit, vieille } from './meteo';
 
 export type Etat = 'manque' | 'attention' | 'bon' | 'attente';
@@ -52,7 +52,7 @@ function controlerDonnees(rando: Randonnee): Point {
   const p = { id: 'donnees', titre: 'Données du parcours', action: 'actualiser' as const };
   const manque = [
     ...rando.manques,
-    rando.profil.some((x) => x.alt !== null) || rando.manques.includes('relief') ? '' : 'altitudes',
+    !sansRelief(rando.profil) || rando.manques.includes('relief') ? '' : 'altitudes',
     rando.lieux ? '' : 'lieux et points d’eau', rando.sorties ? '' : 'échappatoires', rando.zones ? '' : 'zones réglementées', rando.gares ? '' : 'gares',
   ].filter(Boolean);
   if (manque.length) return { ...p, etat: 'manque', texte: `Pas encore lu : ${liste(manque)}.` };
@@ -97,18 +97,20 @@ function controlerMeteo(rando: Randonnee, etapes: Etape[], jour: string, mainten
   if (reste[0]!.date > ajouterJours(jour, 15)) return { ...p, etat: 'attention', texte: 'Trop tôt : la prévision ne dépasse pas 16 jours. À relire la veille.' };
   const age = vieille(meteo, maintenant);
   if (age) return { ...p, etat: 'manque', texte: `Prévision vieille de ${age} : à relire.` };
+  // Dans un refuge gardé, le temps de la nuit importe peu.
+  const dehors = (e: Etape) => e.id !== 'arrivee' && !rando.pois.some((x) => x.id === e.id && estGarde(x));
+  const nuitDe = (e: Etape) => meteoNuit(meteo, e.date, e.a, altitudeA(rando.profil, e.a));
   const risques = reste.flatMap((e) => {
-    // Dans un refuge gardé, le temps de la nuit importe peu.
-    const dehors = e.id !== 'arrivee' && !rando.pois.some((x) => x.id === e.id && estGarde(x));
-    const nuit = dehors ? meteoNuit(meteo, e.date, e.a, altitudeA(rando.profil, e.a)) : null;
+    const nuit = dehors(e) ? nuitDe(e) : null;
     const r = [...(e.prevision ? aSurveiller(e.prevision.jour) : []), ...(nuit ? risquesNuit(nuit).map((x) => `${x} la nuit`) : [])];
     return r.length ? [`${formaterJour(e.date)} : ${r.join(', ')}`] : [];
   });
   const sans = reste.filter((e) => !e.prevision).length;
+  const partielles = reste.filter((e) => e.prevision && (e.prevision.incomplete || (dehors(e) && !nuitDe(e)))).length;
   const incertains = reste.some((e) => e.prevision && peuSure(meteo, e.date));
-  const suite = `${sans ? ` Pas de prévision pour ${sans} jour${sans > 1 ? 's' : ''}.` : ''}${incertains ? ' Les derniers jours restent incertains.' : ''}`;
+  const suite = `${sans ? ` Pas de prévision pour ${sans} jour${sans > 1 ? 's' : ''}.` : ''}${partielles ? ` Prévision incomplète pour ${partielles} jour${partielles > 1 ? 's' : ''} : un danger peut manquer.` : ''}${incertains ? ' Les derniers jours restent incertains.' : ''}`;
   if (risques.length) return { ...p, etat: 'attention', texte: `${risques.slice(0, 3).join(' ; ')}${risques.length > 3 ? ` ; et ${risques.length - 3} autres jours` : ''}.${suite}`, action: 'etapes' };
-  return { ...p, etat: sans ? 'attention' : 'bon', texte: `Aucun danger annoncé.${suite}` };
+  return { ...p, etat: sans || partielles ? 'attention' : 'bon', texte: `${partielles ? '' : 'Aucun danger annoncé.'}${suite}`.trim() };
 }
 
 function controlerEau(rando: Randonnee, etapes: Etape[], reglages: Reglages): Point {

@@ -60,8 +60,8 @@ function lireTiff(v: DataView, base: number): InfosPhoto {
     const [sLat, lat, sLon, lon] = [1, 2, 3, 4].map((t) => g.get(t));
     if (sLat !== undefined && lat !== undefined && sLon !== undefined && lon !== undefined) {
       const p: Position = [angle(lon) * (texte(sLon) === 'W' ? -1 : 1), angle(lat) * (texte(sLat) === 'S' ? -1 : 1)];
-      // 0, 0 : valeur écrite par certains appareils quand ils ne savent pas.
-      if (Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 90 && (p[0] !== 0 || p[1] !== 0)) infos.position = p;
+      // Au-delà de 85°, hors des cartes. 0, 0 : valeur écrite par certains appareils quand ils ne savent pas.
+      if (Math.abs(p[0]) <= 180 && Math.abs(p[1]) <= 85 && (p[0] !== 0 || p[1] !== 0)) infos.position = p;
     }
   }
   return infos;

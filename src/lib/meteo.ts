@@ -57,12 +57,13 @@ function heuresDuJour(h: NonNullable<Reponse['hourly']>, date: string): Pick<Met
   if (debut < 0) return {};
   const orages = Array.from({ length: 24 }, (_, i) => i + 1).filter((i) => estOrage(h.weather_code[debut + i]));
   const nuit = Array.from({ length: 12 }, (_, i) => debut + 21 + i);
-  const temps = nuit.flatMap((i) => h.temperature_2m[i] ?? []);
+  // Une heure sans mesure pourrait cacher un orage : la nuit entière est alors dite inconnue.
+  const complete = nuit.every((i) => [h.temperature_2m, h.precipitation, h.wind_gusts_10m, h.weather_code].every((v) => v[i] != null));
   return {
     ...(orages.length ? { orage: { de: orages[0]! - 1, a: orages.at(-1)! } } : {}),
-    ...(temps.length === nuit.length ? {
+    ...(complete ? {
       nuit: {
-        tmin: Math.min(...temps),
+        tmin: Math.min(...nuit.map((i) => h.temperature_2m[i]!)),
         pluie: nuit.reduce((s, i) => s + (h.precipitation[i] ?? 0), 0),
         rafales: Math.max(...nuit.map((i) => h.wind_gusts_10m[i] ?? 0)),
         orage: nuit.some((i) => estOrage(h.weather_code[i])),
@@ -106,11 +107,18 @@ const gravite = (code: number | null): number =>
 
 const plusGrand = (v: (number | null)[]): number | null => v.reduce<number | null>((m, x) => (x !== null && (m === null || x > m) ? x : m), null);
 
+export interface Prevision {
+  alt: number;
+  jour: MeteoJour;
+  /** Il manque le temps, la pluie ou les rafales quelque part : ne pas en conclure qu'il fera beau. */
+  incomplete?: true;
+}
+
 /**
  * Prévision du jour entre `de` et `a` : températures au point le plus haut (le plus proche si l'étape est courte),
  * et pour l'orage, le vent et la pluie, le pire de tous les points : un orage plus bas compte aussi.
  */
-export function meteoEtape(meteo: Meteo | undefined, date: string, de: number, a: number): { alt: number; jour: MeteoJour } | null {
+export function meteoEtape(meteo: Meteo | undefined, date: string, de: number, a: number): Prevision | null {
   if (!meteo?.points.length) return null;
   const dedans = meteo.points.filter((p) => p.d >= de && p.d <= a);
   const milieu = (de + a) / 2;
@@ -120,9 +128,12 @@ export function meteoEtape(meteo: Meteo | undefined, date: string, de: number, a
   const jour = point.jours.find((j) => j.date === date);
   if (!jour || jour.tmin === null) return null;
   const tous = (dedans.length ? dedans : [point]).flatMap((p) => p.jours.find((j) => j.date === date) ?? []);
+  const attendus = dedans.length || 1;
+  const incomplete = tous.length < attendus || tous.some((j) => j.code === null || j.pluie === null || j.rafales === null);
   const orages = tous.flatMap((j) => j.orage ?? []);
   return {
     alt: point.alt,
+    ...(incomplete ? { incomplete } : {}),
     jour: {
       ...jour,
       code: tous.reduce((m, j) => (gravite(j.code) > gravite(m) ? j.code : m), jour.code),

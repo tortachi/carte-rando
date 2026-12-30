@@ -47,13 +47,19 @@ export type Origine =
 export interface Localisation {
   position: Position;
   origine: Origine;
-  /** Rayon d'incertitude et heure de réception, pour une position GPS. */
+  /** Rayon d'incertitude, pour une position GPS ; heure où elle a été reçue, ou touchée sur la carte. */
   precision?: number;
   date?: number;
   altitude: number | null;
   /** Où l'on est le long du tracé, et à quelle distance de lui ; absent si on n'en sait rien. */
   d?: number;
   ecart: number;
+}
+
+/** Endroit touché sur la carte, tel quel : il peut être loin du tracé. */
+export interface Touche {
+  position: Position;
+  date: number;
 }
 
 export const ANCIENNE_MS = 5 * 60_000;
@@ -63,7 +69,7 @@ const PRES_DU_TRACE_M = 100;
 
 export function localiser(
   { ligne, profil }: Pick<Randonnee, 'ligne' | 'profil'>,
-  suivi: { releve: Releve | null; d: number; touche?: boolean | undefined },
+  suivi: { releve: Releve | null; d: number; touche?: Touche | null | undefined },
   dernier: PointJournal | undefined,
   maintenant = Date.now(),
 ): Localisation {
@@ -78,8 +84,16 @@ export function localiser(
     };
   };
   if (suivi.releve) return mesuree(suivi.releve.position, suivi.releve.precision, suivi.releve.recu, suivi.d);
+  // Un toucher, peut-être accidentel, ne remplace pas une position mesurée après lui ou à l'instant.
+  const mesureDAbord = dernier && (maintenant - dernier.date <= ANCIENNE_MS || dernier.date > (suivi.touche?.date ?? Infinity));
+  if (suivi.touche && !mesureDAbord) {
+    const { position, date } = suivi.touche;
+    const { ecart, d: proche } = projeter(ligne, position);
+    const pres = ecart < PRES_DU_TRACE_M;
+    const d = pres ? suivi.d : proche;
+    return { position, date, ecart, d, origine: 'indiquee', altitude: pres ? altitudeA(profil, d) : null };
+  }
   const surTrace = (origine: Origine): Localisation => ({ position: positionA(ligne, suivi.d), origine, altitude: altitudeA(profil, suivi.d), d: suivi.d, ecart: 0 });
-  if (suivi.touche) return surTrace('indiquee');
   if (dernier && maintenant - dernier.date < OUBLIEE_MS) return mesuree(dernier.position, dernier.precision, dernier.date, dernier.d);
   if (suivi.d > 0) return surTrace('avancement');
   return { position: ligne[0]!, origine: 'inconnue', altitude: null, ecart: 0 };
@@ -91,7 +105,7 @@ export function messageSecours(l: Localisation, rando: string, lien = false): st
   const phrase: Record<Origine, string> = {
     gps: `Position GPS ${mesure} : ${ou}`,
     ancienne: `Dernière position GPS connue, ${mesure} : ${ou}`,
-    indiquee: `Position indiquée sur la carte, sans GPS : ${ou}`,
+    indiquee: `Position indiquée à la main sur la carte, sans GPS, le ${formaterInstant(l.date ?? 0)} : ${ou}`,
     avancement: `Position incertaine, sans GPS, d'après mon avancement : ${ou}`,
     inconnue: `Je ne connais pas ma position. Départ de mon parcours : ${ou}`,
   };

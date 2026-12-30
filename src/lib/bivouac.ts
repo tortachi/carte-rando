@@ -10,7 +10,7 @@ import { reglesLocales } from './reglesLocales';
 import type { Relief } from './relief';
 import { tempsRetour } from './secours';
 import { formaterDuree, tempsRestant } from './temps';
-import { loinDeFrance } from './territoires';
+import { enFrance } from './territoires';
 
 export interface Avis {
   /** « libre » : aucune interdiction connue, ce qui ne vaut pas permission. */
@@ -74,7 +74,7 @@ export function avisBivouac(rando: Randonnee, d: number, reglages: Reglages): Av
   const ici = positionA(rando.ligne, d);
   if (dansCadre(ici, BELLE_ILE)) return { etat: 'interdit', texte: 'Interdit sur toute l’île : dormez au camping, et réservez.', lien: 'https://www.ffrandonnee.fr/s-informer/actualites/dans-le-morbihan-belle-ile-en-mer-souffre-de-la-surfrequentation-des-randonneurs' };
   if (dansCadre(ici, ECOSSE)) return { etat: 'permis', texte: 'Permis en Écosse avec une petite tente, à peu de personnes, deux ou trois nuits au plus, loin des maisons, des routes, des cultures et du bétail.', lien: 'https://www.outdooraccess-scotland.scot/practical-guide-all/camping' };
-  if (loinDeFrance([ici])) return { etat: 'verifier', texte: 'Règles de ce pays inconnues de l’appli.' };
+  if (!enFrance(ici)) return { etat: 'verifier', texte: 'Règles de ce pays inconnues de l’appli.' };
   const locaux = avisLocaux(rando, d, ici, reglages);
   const interdit = locaux.find((a) => a.etat === 'interdit');
   if (interdit) return interdit;
