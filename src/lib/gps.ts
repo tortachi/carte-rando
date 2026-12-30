@@ -41,13 +41,13 @@ export interface EtatTrace {
 
 /**
  * Évite les fausses alertes (hystérésis) : le seuil ne descend jamais sous la précision du GPS, et il faut
- * deux relevés de suite pour déclarer une sortie, puis deux pour la lever.
+ * deux relevés de suite pour déclarer une sortie, puis deux pour la lever. Une fonction : le seuil peut changer en marche.
  */
-export function creerDetecteur(seuilM: number, confirmations = 2): (ecart: number, precision: number) => EtatTrace {
+export function creerDetecteur(seuilM: number | (() => number), confirmations = 2): (ecart: number, precision: number) => EtatTrace {
   let hors = false;
   let suite = 0;
   return (ecart, precision) => {
-    const seuil = Math.max(seuilM, precision);
+    const seuil = Math.max(typeof seuilM === 'number' ? seuilM : seuilM(), precision);
     // Un relevé très imprécis ne prouve rien, dans un sens comme dans l'autre.
     if (precision > 100) return { hors, alerte: false, seuil };
     const contredit = hors ? ecart <= seuil : ecart > seuil;

@@ -41,6 +41,7 @@ export async function lireCouche(couche: string, e: Emprise, filtre = '', champs
     ...(champs ? { propertyName: champs } : {}),
   });
   const { features } = await lireJson<{ features: Entite[] }>(`${WFS}?${q}`, 'BD TOPO');
+  if (!Array.isArray(features)) throw new Error('BD TOPO : réponse illisible');
   return features;
 }
 

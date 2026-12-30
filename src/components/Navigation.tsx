@@ -18,6 +18,7 @@ import { meteoEtape, meteoNuit, peuSure, vieille } from '../lib/meteo';
 import { montees, monteeSuivante } from '../lib/montee';
 import { altitudeA, coucherSoleil, formaterDistance, formaterDuree, formaterHeure, PART_PAUSES, tempsRestant } from '../lib/temps';
 import type { PoiSurTrace, Randonnee, Reglages } from '../types';
+import { noter } from '../lib/erreurs';
 import { dire, taire, voixDisponible } from '../lib/voix';
 import ChangerPlan from './ChangerPlan';
 import FicheRefuge from './FicheRefuge';
@@ -140,7 +141,8 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
       if (!morceaux.length) return setExportation('Aucune trace enregistrée pour cette rando.');
       setExportation('');
       telechargerFichier(`${nomFichier(rando.nom)}-marche.gpx`, ecrireGpx(`${rando.nom} (marché)`, morceaux.map((m) => m.map((p) => p.position)), morceaux.map((m) => m.map((p) => p.date))));
-    } catch {
+    } catch (e) {
+      noter('export de la trace', e);
       setExportation('Export impossible.');
     }
   }
@@ -319,10 +321,12 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
           {nombre('seuilM', 'Alerte hors tracé (m)', 10, 500, 5)}
           <label className="coche"><input type="checkbox" checked={reglages.son} onChange={(e) => surReglages({ ...reglages, son: e.target.checked })} />Son</label>
           <label className="coche"><input type="checkbox" checked={reglages.vibration} onChange={(e) => surReglages({ ...reglages, vibration: e.target.checked })} />Vibration (pas sur iPhone)</label>
-          <p className="note">Un nouveau seuil s’applique au prochain démarrage du GPS.</p>
           <button type="button" className="btn" onClick={() => void exporter()}>Exporter ma trace réelle</button>
           {exportation && <p role="status">{exportation}</p>}
-          <button type="button" className="btn" onClick={() => confirm('Effacer l’avancement et la trace réelle de cette rando ?') && void suivi.recommencer()}>Recommencer cette rando</button>
+          <button type="button" className="btn" onClick={() => confirm('Effacer l’avancement et la trace réelle de cette rando ?') && void suivi.recommencer().catch((e) => {
+            noter('recommencer', e);
+            setExportation('Effacement impossible. Réessayez.');
+          })}>Recommencer cette rando</button>
         </div>
       </details>
     </div>

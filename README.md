@@ -62,7 +62,9 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 npm install
 npm run dev      # développement : http://localhost:5173 (sans service worker)
 npm test         # tests unitaires
+npm run lint     # promesses oubliées, hooks React
 npm run build    # vérifie les types et produit dist/
+npm run e2e      # contrôle dist/ dans un vrai navigateur (une fois : npx playwright install chromium)
 npm run preview  # sert dist/ avec le service worker
 ```
 
@@ -73,11 +75,17 @@ npm run build
 python3 -m http.server 8000 -d dist
 ```
 
+## Diagnostiquer une panne
+
+Les erreurs sont gardées sur le téléphone (50 au plus, `src/lib/erreurs.ts`), jamais envoyées. Quand il y en a, le bouton
+« Copier le journal d’erreurs » apparaît en bas de l'écran « Mes randos » et sur l'écran de panne. Sur un ordinateur,
+elles sont aussi dans la console, précédées de `[carte-rando]`.
+
 ## Publier sur GitHub Pages
 
 1. Pousser le projet sur la branche `main`.
 2. Dans le dépôt : **Settings → Pages → Source → GitHub Actions**.
-3. Le flux `.github/workflows/deploy.yml` teste, construit et publie à chaque envoi.
+3. Le flux `.github/workflows/deploy.yml` contrôle le code, teste, construit, essaie le site dans un navigateur et publie à chaque envoi.
 
 Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/depot/`.
 

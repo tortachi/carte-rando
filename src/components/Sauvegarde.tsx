@@ -1,6 +1,7 @@
 // Sauvegarde et restauration de toutes les données de l'appli, par fichier.
 import { useEffect, useState } from 'react';
 import { lireValeur } from '../lib/db';
+import { noter } from '../lib/erreurs';
 import { casse, exporterSauvegarde, pluriel, restaurer } from '../lib/sauvegarde';
 
 /** Discret tant que c'est récent. */
@@ -25,6 +26,7 @@ export default function Sauvegarde({ vide, surRestaure }: { vide: boolean; surRe
     try {
       setEtat(await action());
     } catch (e) {
+      noter('sauvegarde', e);
       setEtat(echec(e));
     }
     setOccupe(false);

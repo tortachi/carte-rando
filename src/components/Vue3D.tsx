@@ -4,6 +4,7 @@ import { addProtocol, Map as Carte3D, Marker, Popup, removeProtocol, setWorkerUr
 import urlWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { getBlobByKey } from 'leaflet.offline';
+import { noter } from '../lib/erreurs';
 import { lireRelief } from '../lib/db';
 import { demanderTuile } from '../lib/demander';
 import { FOND_MARCHE, fondPour } from '../lib/fonds';
@@ -128,7 +129,10 @@ export default function Vue3D({ rando, position, surFermer }: Props) {
         new Marker({ element, opacityWhenCovered: '0' }).setLngLat(r.position).setPopup(new Popup({ offset: 16 }).setText(r.nom)).addTo(m);
       }
       carte.current = m;
-    })().catch(() => !abandonne && setEtat('La vue 3D ne fonctionne pas sur cet appareil.'));
+    })().catch((e) => {
+      noter('vue 3D', e);
+      if (!abandonne) setEtat('La vue 3D ne fonctionne pas sur cet appareil.');
+    });
     boite.current?.focus();
     return () => {
       abandonne = true;

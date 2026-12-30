@@ -1,9 +1,13 @@
 // Partage d'une rando préparée, par fichier : tout sauf les cartes, trop lourdes, à retélécharger.
 import type { Commerce, ContactOsm, CategorieLieu, Desserte, Motif, Signalement, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Sortie, Trace, Transport, Zone } from '../types';
 import type { Brouillon } from './dessin';
+import { noter } from './erreurs';
 import { longueur } from './geo';
 
 const FORMAT = 'carte-rando';
+/** On prépare 400 km au plus ; au-delà de cette longueur, le calcul des cartes et du relief figerait le téléphone. */
+export const LONGUEUR_MAX_M = 500_000;
+export const POINTS_MAX = 200_000;
 
 /** La rando sans rien qui dise que ses cartes ou son relief sont là : l'autre téléphone les téléchargera. */
 export const sansCartes = ({ cartes: _cartes, pentes: _pentes, releves, ...rando }: Randonnee): Randonnee => {
@@ -21,7 +25,7 @@ export function invalide(): never {
   throw new Error('Fichier abîmé, ou qui ne vient pas de l’appli.');
 }
 export const objet = (v: unknown): Objet => (typeof v === 'object' && v !== null && !Array.isArray(v) ? (v as Objet) : invalide());
-export const liste = (v: unknown, max = 200_000): unknown[] => (Array.isArray(v) && v.length <= max ? v : invalide());
+export const liste = (v: unknown, max = POINTS_MAX): unknown[] => (Array.isArray(v) && v.length <= max ? v : invalide());
 export const nombre = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : invalide());
 const nombreOuNul = (v: unknown): number | null => (v === null || v === undefined ? null : nombre(v));
 export const chaine = (v: unknown): string => (typeof v === 'string' && v.length <= 20_000 ? v : invalide());
@@ -75,7 +79,7 @@ const jour = (v: unknown): MeteoJour => {
     pluie: nombreOuNul(j.pluie), proba: nombreOuNul(j.proba), rafales: nombreOuNul(j.rafales),
   };
 };
-const meteo = (v: unknown): Meteo => {
+export const meteo = (v: unknown): Meteo => {
   const m = objet(v);
   return {
     releveLe: nombre(m.releveLe),
@@ -189,7 +193,8 @@ export function lirePartage(texte: string, maintenant = Date.now()): Randonnee {
 
 export function lireRando(r: Objet, id: string, creeLe: number): Randonnee {
   const ligne = liste(r.ligne).map(position);
-  if (ligne.length < 2 || !(longueur(ligne) > 0)) invalide();
+  const metres = longueur(ligne);
+  if (ligne.length < 2 || !(metres > 0 && metres <= LONGUEUR_MAX_M)) invalide();
   const gr = r.gr === undefined ? {} : /^\d{1,3}$/.test(chaine(r.gr)) ? { gr: r.gr as string } : invalide();
   return {
     id,
@@ -213,4 +218,47 @@ export function lireRando(r: Objet, id: string, creeLe: number): Randonnee {
     ...option('origine', r.origine, origine),
     ...option('heureDepart', r.heureDepart, heure),
   };
+}
+
+export const essayer = <T>(lire: () => T): T | undefined => {
+  try {
+    return lire();
+  } catch {
+    return undefined;
+  }
+};
+
+/** Avec ce qui reste personnel : sac et signalements. */
+export const lireFiche = (r: Objet, id: string): Randonnee => ({
+  ...lireRando(r, id, nombre(r.creeLe)),
+  ...option('sac', r.sac, (s) => liste(s).map(chaine)),
+  ...option('sacPerso', r.sacPerso, (s) => liste(s).map(chaine)),
+  ...option('signalements', r.signalements, (s) => liste(s).map(signalement)),
+});
+
+const TEMOIN: Position[] = [[0, 0], [0.01, 0]];
+const VIDE: Objet = { nom: '', creeLe: 0, ligne: TEMOIN, profil: [], pois: [], nuits: [], manques: [] };
+
+/**
+ * Retire d'une rando ce qui ferait planter l'affichage : réponse incomplète d'un service, ou base abîmée.
+ * Rend la même rando si tout est bon, et null si son tracé est inutilisable. `cles` : seulement ce qui vient de changer.
+ */
+export function assainir(r: Randonnee, cles: string[] = Object.keys(r)): Randonnee | null {
+  const lisible = (cle: string, v: unknown) => essayer(() => lireFiche({ ...VIDE, [cle]: v }, r.id)) !== undefined;
+  const saine: Objet = { ...r };
+  const perdus: string[] = [];
+  for (const cle of cles) {
+    const v = saine[cle];
+    if (lisible(cle, v)) continue;
+    if (cle === 'ligne') return null;
+    perdus.push(cle);
+    if (Array.isArray(v)) saine[cle] = v.filter((x) => lisible(cle, [x])).slice(0, POINTS_MAX);
+    else if (cle in VIDE) saine[cle] = cle === 'nom' ? 'Rando sans nom' : VIDE[cle];
+    else delete saine[cle];
+  }
+  if (!perdus.length) return r;
+  const { pois, nuits } = saine as unknown as Randonnee;
+  if (perdus.includes('pois')) saine.nuits = nuits.filter((n) => pois.some((p) => p.id === n));
+  noter('données abîmées retirées', perdus.join(', '));
+  return saine as unknown as Randonnee;
 }

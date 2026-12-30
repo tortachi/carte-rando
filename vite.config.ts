@@ -36,6 +36,9 @@ function securite(origineTuiles: string): Plugin {
     "script-src 'self'",
     "style-src 'self'",
     "worker-src 'self'",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'none'",
     `img-src 'self' data: blob: https://data.geopf.fr https://www.ign.es https://tile.opentopomap.org https://tile.waymarkedtrails.org ${origineTuiles}`,
     `connect-src 'self' https://data.geopf.fr https://www.ign.es https://hiking.waymarkedtrails.org https://www.refuges.info https://overpass.private.coffee https://overpass-api.de https://tiles.openfreemap.org https://elevation-tiles-prod.s3.amazonaws.com https://api.open-meteo.com ${origineTuiles}`,
   ];

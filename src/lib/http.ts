@@ -2,6 +2,11 @@
 
 /** Attentes avant de redemander. Aucune dans les tests. */
 const ATTENTES_MS = import.meta.env.MODE === 'test' ? [0, 0] : [1000, 4000];
+/** La réponse, ou `defaut` si elle tarde trop. */
+export const auPlus = <T>(ms: number, reponse: Promise<T>, defaut: T): Promise<T> => {
+  let minuterie: ReturnType<typeof setTimeout>;
+  return Promise.race([reponse, new Promise<T>((suite) => { minuterie = setTimeout(() => suite(defaut), ms); })]).finally(() => clearTimeout(minuterie));
+};
 export const patienter = (ms: number) => new Promise((suite) => setTimeout(suite, ms));
 
 /**

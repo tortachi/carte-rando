@@ -7,7 +7,7 @@ import * as db from './db';
 import { telechargerFichier } from './gpx';
 import { lireChoix, type ChoixCalques } from './calques';
 import type { Brouillon } from './dessin';
-import { brouillon, chaine, invalide, liste, lireRando, nombre, objet, option, position, sansCartes, signalement } from './partage';
+import { brouillon, chaine, essayer, invalide, lireFiche, liste, nombre, objet, option, position, sansCartes } from './partage';
 
 const FORMAT = 'carte-rando-sauvegarde';
 
@@ -48,20 +48,6 @@ function lireReglages(v: unknown): Reglages {
 }
 
 type Objet = Record<string, unknown>;
-const essayer = <T>(lire: () => T): T | undefined => {
-  try {
-    return lire();
-  } catch {
-    return undefined;
-  }
-};
-
-const lireFiche = (r: Objet, id: string): Randonnee => ({
-  ...lireRando(r, id, nombre(r.creeLe)),
-  ...option('sac', r.sac, (s) => liste(s).map(chaine)),
-  ...option('sacPerso', r.sacPerso, (s) => liste(s).map(chaine)),
-  ...option('signalements', r.signalements, (s) => liste(s).map(signalement)),
-});
 
 /** Une rando dont une partie est abîmée : le tracé est repris, avec chaque autre partie lisible. Rien sans tracé. */
 function reparer(r: Objet, id: string): Randonnee | undefined {

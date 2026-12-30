@@ -5,8 +5,10 @@ import AvantDepart from './AvantDepart';
 import Partie, { allerA } from './Partie';
 import { actualiser, actualiserCommerces, revoirVillage } from '../lib/actualiser';
 import { aujourdHui } from '../lib/dates';
+import { noter, noterDans } from '../lib/erreurs';
+import { auPlus } from '../lib/http';
 import { compterManquantes, tuilesPour } from '../lib/cartes';
-import { garderReserve } from '../lib/reserve';
+import { garderReserve, type Reserve } from '../lib/reserve';
 import { useEcranAllume } from '../hooks/useEcranAllume';
 import { associerTuiles, enregistrerRandonnee, enregistrerTuile, lireRelief, modifierRandonnee, supprimerCartes, tuilePresente } from '../lib/db';
 import { extraireProfil, profilDepuisAltitudes, profilIgn } from '../lib/elevation';
@@ -18,7 +20,7 @@ import { ecrireGpx, lireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
 import { lireCatalogue } from '../lib/catalogue';
 import { resituer } from '../lib/fiche';
 import { numeroGr } from '../lib/gr';
-import { ecrirePartage, lirePartage } from '../lib/partage';
+import { ecrirePartage, lirePartage, POINTS_MAX } from '../lib/partage';
 import { MAX_TUILES_MONDE, OCTETS_PAR_TUILE_MONDE } from '../lib/planMonde';
 import { chercherPentes } from '../lib/pentes';
 import { perimes } from '../lib/ravitaillement';
@@ -40,6 +42,7 @@ import Etapes from './Etapes';
 import FichePapier from './FichePapier';
 import FicheRefuge from './FicheRefuge';
 import LienGr from './LienGr';
+import JournalErreurs from './JournalErreurs';
 import Lieux from './Lieux';
 import OuPartir, { type Portion } from './OuPartir';
 import PentesRaides from './PentesRaides';
@@ -69,6 +72,9 @@ interface Props {
   surComparer: (r: [Randonnee, Randonnee] | null) => void;
 }
 
+/** Lu d'un bloc en mémoire. Une trace d'un point par seconde pendant dix jours reste au-dessous. */
+const FICHIER_MAX = 50e6;
+
 export default function Preparation(p: Props) {
   const [texte, setTexte] = useState('');
   const [resultats, setResultats] = useState<Resultat[]>([]);
@@ -82,7 +88,8 @@ export default function Preparation(p: Props) {
     setEtat(attente);
     try {
       await action();
-    } catch {
+    } catch (e) {
+      noter(attente, e);
       setEtat(navigator.onLine || !reseau ? echec : 'Pas de réseau : la préparation a besoin d’une connexion.');
     }
   }
@@ -117,12 +124,12 @@ export default function Preparation(p: Props) {
       setEtat('');
     });
 
-  const importer = (fichier: File) =>
+  const importer = (fichier: File) => {
+    if (fichier.size > FICHIER_MAX) return setEtat('Fichier trop gros : 50 Mo au plus.');
     void essayer('Lecture du fichier…', 'Fichier illisible, ou sans tracé : il faut un GPX ou une rando partagée.', async () => {
       const contenu = await fichier.text();
       if (contenu.trimStart().startsWith('{')) {
-        const rando = lirePartage(contenu);
-        await enregistrerRandonnee(rando);
+        const rando = await enregistrerRandonnee(lirePartage(contenu));
         await p.surChangement();
         p.surRando(rando);
         setEtat('Rando reçue. Il reste à télécharger ses cartes.');
@@ -132,6 +139,7 @@ export default function Preparation(p: Props) {
         setEtat('');
       }
     }, false);
+  };
 
   const { duree } = p.reglages;
   // Un numéro de GR désigne un itinéraire précis : rien à trier.
@@ -226,6 +234,7 @@ export default function Preparation(p: Props) {
           <Comparer randos={p.randos} reglages={p.reglages} surComparer={p.surComparer} />
           <Sauvegarde vide={p.randos.length === 0} surRestaure={p.surRestaure} />
           <p className="note version">Version {__VERSION_APPLI__}</p>
+          <JournalErreurs />
         </>
       )}
     </div>
@@ -261,10 +270,12 @@ function Apercu({ trace, ouverte, reglages, surDessiner, surTrace, surRando, sur
     const fin = Math.min(total, Number(a) * 1000);
     if (!(fin - debut >= 200)) return setEtat('Choisissez une portion d’au moins 200 m.');
     if (fin - debut > 400_000) return setEtat('Plus de 400 km : découpez en plusieurs randos.');
-    setOccupe(true);
-    setEtat('Relief et refuges…');
     const entiere = debut < 100 && total - fin < 100;
     let portion = entiere ? ligne.slice() : extraire(ligne, debut, fin);
+    // Au-delà, ni le partage ni la sauvegarde ne pourraient la relire.
+    if (portion.length > POINTS_MAX) return setEtat('Tracé trop détaillé : choisissez une portion plus courte.');
+    setOccupe(true);
+    setEtat('Relief et refuges…');
     if (inverse) portion = portion.reverse();
     // Altitudes du GPX d'abord, portion comprise : relevées sur place, elles valent mieux qu'un modèle.
     const altitudes = trace.altitudes && extraireProfil(profilDepuisAltitudes(ligne, trace.altitudes), entiere ? 0 : debut, entiere ? total : fin, inverse);
@@ -287,18 +298,19 @@ function Apercu({ trace, ouverte, reglages, surDessiner, surTrace, surRando, sur
       releves: pois.status === 'fulfilled' ? { refuges: Date.now(), ...(pois.value.ignLu ? { logements: Date.now() } : {}) } : {},
     };
     try {
-      await enregistrerRandonnee(rando);
+      const gardee = await enregistrerRandonnee(rando);
       await surChangement();
-      surRando(rando);
+      surRando(gardee);
       setEtat('');
-    } catch {
+    } catch (e) {
+      noter('créer une rando', e);
       setEtat('Enregistrement impossible : le téléphone manque peut-être de place.');
       setOccupe(false);
     }
   }
 
   return (
-    <form onSubmit={creer}>
+    <form onSubmit={(e) => void creer(e)}>
       <button type="button" className="btn" onClick={() => surTrace(null)}>← Retour</button>
       <h2>{trace.nom}</h2>
       <p>{formaterDistance(total)}</p>
@@ -377,7 +389,8 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
       if (!affichee.current) return;
       if (maj) surRando(maj);
       setAchats('');
-    } catch {
+    } catch (e) {
+      noter('commerces', e);
       if (affichee.current) setAchats('echec');
     }
   }
@@ -408,7 +421,7 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
       surRando({ ...actuelle.current, pentes });
       await modifierRandonnee(rando.id, () => ({ pentes }));
       await surChangement();
-    }).catch(() => {});
+    }).catch(noterDans('pentes'));
     return () => {
       abandonne = true;
     };
@@ -416,13 +429,16 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
 
   function modifier(changement: Partial<Randonnee>) {
     surRando({ ...rando, ...changement }); // tout de suite : une case contrôlée par React reviendrait sinon en arrière
-    void modifierRandonnee(rando.id, () => changement).then(surChangement).catch(() => setActu('Enregistrement impossible : le téléphone manque peut-être de place.'));
+    void modifierRandonnee(rando.id, () => changement).then(surChangement).catch((e) => {
+      noter('modifier la rando', e);
+      setActu('Enregistrement impossible : le téléphone manque peut-être de place.');
+    });
   }
 
   const ouvrirNouvelle = useCallback(async (r: Randonnee) => {
-    await enregistrerRandonnee(r);
+    const gardee = await enregistrerRandonnee(r);
     await surChangement();
-    surRando(r);
+    surRando(gardee);
   }, [surChangement, surRando]);
 
   const choisirNuit = (id: string, oui: boolean) => {
@@ -477,7 +493,8 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
           bilan.retirees.length ? `Nuit retirée, refuge fermé ou supprimé : ${bilan.retirees.join(', ')}.` : '',
         ].join(' ').trim(),
       );
-    } catch {
+    } catch (e) {
+      noter('actualiser', e);
       setActu('Mise à jour impossible.');
     } finally {
       setEnCours(false);
@@ -499,14 +516,18 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
   async function telechargerCartes() {
     const controle = new AbortController();
     setArret(controle); // d'abord : un second appui ne doit pas lancer deux téléchargements
-    if (!(await assezDePlace())) return setArret(null);
-    setCartes('');
-    setAvance(0);
-    await navigator.storage?.persist?.().catch(() => {});
-    const reserve = await garderReserve();
-    const pool = creerPool();
-    controle.signal.addEventListener('abort', pool.fermer);
+    // Tout est dans le « try » : une préparation ratée laisserait sinon les boutons bloqués.
+    let reserve: Reserve | undefined;
+    let pool: ReturnType<typeof creerPool> | undefined;
     try {
+      if (!(await assezDePlace())) return;
+      setCartes('');
+      setAvance(0);
+      // Firefox pose la question à l'utilisateur : le téléchargement n'attend pas sa réponse indéfiniment.
+      await auPlus(10_000, navigator.storage?.persist?.().catch(() => false) ?? Promise.resolve(false), false);
+      reserve = await garderReserve();
+      pool = creerPool();
+      controle.signal.addEventListener('abort', pool.fermer);
       if (!reserve.tenue) {
         setCartes('Plus de place sur le téléphone. Libérez-en, puis relancez.');
         return;
@@ -534,11 +555,12 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
           ? `✓ Cartes complètes : utilisables sans réseau.${bilan.absentes ? ` (${bilan.absentes} image(s) introuvable(s) chez le fournisseur.)` : ''}`
           : `${bilan.plein ? 'Plus de place sur le téléphone. ' : ''}Incomplet : il manque ${tuiles.length - bilan.faites} images sur ${tuiles.length}. Relancez pour compléter.`,
       );
-    } catch {
+    } catch (e) {
+      noter('téléchargement des cartes', e);
       setCartes('Téléchargement interrompu : le téléphone manque peut-être de place. Relancez pour compléter.');
     } finally {
-      pool.fermer();
-      await reserve.rendre();
+      pool?.fermer();
+      await reserve?.rendre().catch(noterDans('réserve de place'));
       setAvance(null);
       setArret(null);
     }
@@ -553,7 +575,8 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
       await surChangement();
       if (maj) surRando(maj);
       setCartes('');
-    } catch {
+    } catch (e) {
+      noter('suppression des cartes', e);
       setCartes('Suppression impossible. Réessayez.');
     }
   }
@@ -645,7 +668,7 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
           <p className="alerte">Trop grand (maximum {maxTuiles} images). Réduisez la portion.</p>
         ) : (
           <div className="ligne">
-            <button type="button" className="btn main" onClick={telechargerCartes} disabled={arret !== null}>Télécharger les cartes</button>
+            <button type="button" className="btn main" onClick={() => void telechargerCartes()} disabled={arret !== null}>Télécharger les cartes</button>
             {!arret && (rando.cartes !== undefined || cartes !== '' || presentes > tuiles.length / 10) && <button type="button" className="btn" onClick={() => void retirerCartes()}>Supprimer les cartes</button>}
             {arret && <button type="button" className="btn" onClick={() => arret.abort()}>Arrêter</button>}
           </div>
@@ -691,7 +714,10 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
           <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.gpx`, ecrireGpx(rando.nom, [rando.ligne]))}>Exporter en GPX</button>
           <button type="button" className="btn" onClick={() => window.print()}>Imprimer la fiche</button>
           <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.rando.json`, ecrirePartage(rando), 'application/json')}>Partager (fichier)</button>
-          <button type="button" className="btn" disabled={arret !== null} onClick={() => confirm('Retirer cette rando, ses cartes et son carnet de photos du téléphone ?') && void surSupprimer(rando.id)}>Retirer</button>
+          <button type="button" className="btn" disabled={arret !== null} onClick={() => confirm('Retirer cette rando, ses cartes et son carnet de photos du téléphone ?') && void surSupprimer(rando.id).catch((e) => {
+            noter('retirer une rando', e);
+            setActu('Suppression incomplète. Réessayez.');
+          })}>Retirer</button>
         </div>
         <Sources rando={rando} />
       </Partie>

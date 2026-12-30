@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Position, Randonnee, Reglages } from '../types';
 import { alerter, preparerSon } from '../lib/alertes';
 import { ajouterAuJournal, ecrireValeur, effacerSuivi, lireValeur } from '../lib/db';
+import { noter, noterDans } from '../lib/erreurs';
 import { cumul, distance, situer } from '../lib/geo';
 import { dire, preparerVoix } from '../lib/voix';
 import { useEcranAllume } from './useEcranAllume';
@@ -101,7 +102,7 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
       if (marche?.rando !== rando.id || Date.now() - marche.date > REPRISE_MS || stop.current) return;
       demarrerRef.current();
       setRepris(true);
-    })().catch(() => {});
+    })().catch(noterDans('reprise du suivi'));
     return () => {
       abandonne = true;
     };
@@ -132,7 +133,7 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
     if (!('geolocation' in navigator)) return setMessage('Pas de GPS sur cet appareil.');
     preparerSon();
     if (options.current.voix) preparerVoix();
-    const detecter = creerDetecteur(options.current.seuilM);
+    const detecter = creerDetecteur(() => options.current.seuilM);
     const distances = cumul(rando.ligne);
     setActif(true);
     setTouche(false);
@@ -165,7 +166,10 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
           void ajouterAuJournal({
             rando: rando.id, date: r.date, position: r.position, precision: r.precision,
             ...(situe ? { d: dernier.current.d! } : {}),
-          }).then(() => setTracePerdue(false), () => setTracePerdue(true));
+          }).then(() => setTracePerdue(false), (e) => {
+            setTracePerdue(true);
+            noter('trace marchée', e);
+          });
         }
       },
       (erreur) => {

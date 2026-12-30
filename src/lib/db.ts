@@ -2,6 +2,8 @@
 // Les tuiles sont rangées par leaflet.offline dans sa propre base.
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { getStorageLength, hasTile, removeTile, saveTile } from 'leaflet.offline';
+import { longueur } from './geo';
+import { assainir, invalide, LONGUEUR_MAX_M } from './partage';
 import { Relief, tuilesRelief } from './relief';
 import { REGLAGES_PAR_DEFAUT, type Position, type Randonnee, type Reglages, type Tuile } from '../types';
 
@@ -64,15 +66,19 @@ function ouvrir(): Promise<IDBPDatabase<Schema>> {
   return base;
 }
 
-export async function enregistrerRandonnee(r: Randonnee): Promise<void> {
-  await (await ouvrir()).put('randonnees', r);
+/** Rend la rando telle qu'elle est gardée, sans ce qui était illisible. */
+export async function enregistrerRandonnee(r: Randonnee): Promise<Randonnee> {
+  const saine = assainir(r) ?? invalide();
+  await (await ouvrir()).put('randonnees', saine);
+  return saine;
 }
 
 /** Change une rando déjà enregistrée sans écraser une autre modification faite au même moment. */
 export async function modifierRandonnee(id: string, changer: (r: Randonnee) => Partial<Randonnee>): Promise<Randonnee | undefined> {
   const tx = (await ouvrir()).transaction('randonnees', 'readwrite');
   const avant = await tx.store.get(id);
-  const maj = avant && { ...avant, ...changer(avant) };
+  const changement = avant && changer(avant);
+  const maj = avant && (assainir({ ...avant, ...changement }, Object.keys(changement!)) ?? avant);
   if (maj) await tx.store.put(maj);
   await tx.done;
   return maj;
@@ -99,13 +105,16 @@ export async function supprimerCartes(id: string): Promise<void> {
   await db.delete('tuiles', id);
 }
 
+/** Un tracé démesuré, d'une version qui les acceptait, n'a jamais pu avoir de relief : le calculer figerait l'appli. */
+const reliefDe = (r: Randonnee): string[] => (longueur(r.ligne) > LONGUEUR_MAX_M ? [] : tuilesRelief(r.ligne));
+
 /** Retire la randonnée, sa trace réelle, ses photos et les tuiles qu'aucune autre n'utilise. */
 export async function supprimerRandonnee(id: string): Promise<void> {
   await supprimerCartes(id);
   const db = await ouvrir();
   const randos = await db.getAll('randonnees');
-  const reliefGarde = new Set(randos.filter((r) => r.id !== id).flatMap((r) => tuilesRelief(r.ligne)));
-  for (const r of randos) if (r.id === id) for (const k of tuilesRelief(r.ligne)) if (!reliefGarde.has(k)) await db.delete('relief', k);
+  const reliefGarde = new Set(randos.filter((r) => r.id !== id).flatMap(reliefDe));
+  for (const r of randos) if (r.id === id) for (const k of reliefDe(r)) if (!reliefGarde.has(k)) await db.delete('relief', k);
   await db.delete('journal', IDBKeyRange.bound([id, 0], [id, Infinity]));
   for (const photo of await db.getAllKeysFromIndex('photos', 'rando', id)) await db.delete('photos', photo);
   await db.delete('valeurs', `avancement:${id}`);

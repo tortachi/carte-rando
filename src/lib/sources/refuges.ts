@@ -2,12 +2,14 @@
 import type { Fiche as Details, Poi, PoiSurTrace, Position } from '../../types';
 import { projeter } from '../geo';
 import { lireJson } from '../http';
+import { option } from '../partage';
+import { jourDe } from './bdtopo';
 
 interface Fiche {
   id: number;
   geometry: { coordinates: Position };
   properties: {
-    nom: string;
+    nom: string | null;
     lien?: string;
     type?: { valeur?: string };
     coord?: { alt?: number };
@@ -53,7 +55,7 @@ export function versFiche(f: Fiche): Details {
       .filter(([cle, v]) => cle !== 'places' && v.nom && v.valeur && !(cle === 'manque_un_mur' && v.valeur === 'Non'))
       .map(([, v]) => `${v.nom} : ${v.valeur}`),
     telephones: [...new Set(numeros)],
-    ...(p.date?.derniere_modif ? { majLe: p.date.derniere_modif.slice(0, 10) } : {}),
+    ...option('majLe', jourDe(p.date?.derniere_modif), String),
   };
 }
 
@@ -63,7 +65,7 @@ export function versPoi(f: Fiche): Poi {
   const eau = valeur === "point d'eau";
   return {
     id: String(f.id),
-    nom: p.nom,
+    nom: p.nom?.trim() || 'Sans nom',
     type: eau ? 'eau' : 'refuge',
     detail: [valeur, p.coord?.alt && `${p.coord.alt} m`, !eau && p.places?.valeur && `${p.places.valeur} place${p.places.valeur > 1 ? 's' : ''}`, p.etat?.valeur]
       .filter(Boolean)
