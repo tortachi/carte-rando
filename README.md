@@ -182,7 +182,7 @@ src/
   App.tsx, main.tsx, styles.css, types.ts
   sw.js               service worker (liste des fichiers injectée à la construction)
   components/         Map, Preparation, Navigation, Profil, Etapes, FicheRefuge, LigneMeteo, LienGr, ModePoche, Secours, Barriere,
-                      Lieux, Soleil, PentesRaides, Zones, ChangerPlan, Sources, FichePapier, Sac, AvantDepart, CarnetRando, Sauvegarde, Vue3D (MapLibre, chargée à la demande)
+                      Lieux, Soleil, PentesRaides, Zones, ChangerPlan, Sources, FichePapier, Sac, AvantDepart, Partie (repliable), CarnetRando, Sauvegarde, Vue3D (MapLibre, chargée à la demande)
   hooks/              useSuivi (GPS, alerte, avancement, écran allumé), useAnnonces, useCarnet, useMiseAJour
   lib/
     calcul.ts, calcul.worker.ts   lieux et échappatoires calculés hors du fil principal

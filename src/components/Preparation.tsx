@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { DureeCherchee, Randonnee, Trace } from '../types';
 import AvantDepart from './AvantDepart';
+import Partie, { allerA } from './Partie';
 import { actualiser, actualiserCommerces, revoirVillage } from '../lib/actualiser';
 import { aujourdHui } from '../lib/dates';
 import { compterManquantes, tuilesPour } from '../lib/cartes';
@@ -11,7 +12,7 @@ import { associerTuiles, enregistrerRandonnee, enregistrerTuile, lireRelief, mod
 import { extraireProfil, profilDepuisAltitudes, profilIgn } from '../lib/elevation';
 import { FOND_HORS_LIGNE, fondPour } from '../lib/fonds';
 import { garderBivouacs, proposerTente } from '../lib/bivouac';
-import { estBivouac, MAX_NUITS_SUR_PLACE, PREFIXE_BIVOUAC, proposerNuits } from '../lib/etapes';
+import { estBivouac, etapesDe, MAX_NUITS_SUR_PLACE, PREFIXE_BIVOUAC, proposerNuits } from '../lib/etapes';
 import { extraire, longueur } from '../lib/geo';
 import { ecrireGpx, lireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
 import { lireCatalogue } from '../lib/catalogue';
@@ -343,6 +344,9 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
   useEcranAllume(arret !== null);
   const { plus, moins } = denivele(rando.profil.map((x) => x.alt));
   const refuges = rando.pois.filter((x) => x.type === 'refuge');
+  const etapes = useMemo(() => etapesDe(rando, reglages), [rando, reglages]);
+  const nuits = etapes.length - 1;
+  const longues = etapes.filter((e) => e.temps.heures > reglages.heuresParJour + 0.01).length;
   const [heures, setHeures] = useState(String(reglages.heuresParJour));
   const [proposition, setProposition] = useState('');
   const [actu, setActu] = useState('');
@@ -584,106 +588,115 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
       {rando.profil.some((x) => x.alt !== null)
         ? <p>+ {plus} m · − {moins} m{rando.profil.some((x) => x.alt === null) && <span className="alerte"> Altitudes inconnues par endroits : dénivelé et durées sous-estimés.</span>}</p>
         : <p className="alerte">Altitudes inconnues : les durées ne tiennent pas compte des montées.</p>}
-      {rando.manques.length > 0 && <p className="alerte">Non obtenu : {rando.manques.join(', ')}. Touchez « Actualiser » avec du réseau.</p>}
-      <button type="button" className="btn main" onClick={surPartir}>Partir : passer en mode En rando</button>
-      <AvantDepart rando={rando} reglages={reglages} manquantes={arret ? null : manquantes} tropGrand={tuiles.length > maxTuiles} message={[cartes, actu].filter(Boolean).join(' ')} occupe={enCours || arret !== null} surCartes={() => void telechargerCartes()} surActualiser={() => void rafraichir()} />
-      <Profil profil={rando.profil} />
-      <button type="button" className="btn" disabled={arret !== null} onClick={() => surDessiner({ nom: rando.nom.replace(/ \([\d\s,.]+ k?m\)$/, ''), source: rando.origine?.source ?? 'gpx', morceaux: [rando.ligne], ...(rando.gr ? { ref: `GR ${rando.gr}` } : {}) })}>✏️ Faire une variante</button>
-      <LienGr numero={rando.gr ?? numeroGr(rando.nom)} />
-
-      <h3>Cartes hors ligne</h3>
-      <p>{tuiles.length} images, environ {Math.ceil((tuiles.length * octets) / 1e6)} Mo.{!arret && manquantes === 0 && ' ✓ Toutes sur le téléphone.'}{place && <small className="note"> {place}</small>}</p>
-      {!arret && !cartes && manquantes !== null && manquantes > 0 && (rando.cartes !== undefined || presentes > tuiles.length / 10) && (
-        <p className="alerte" role="status">⚠ {presentes ? `${presentes} images sur ${tuiles.length}` : 'Les cartes ne'} sont {presentes ? '' : 'pas '}sur le téléphone : la carte aura des trous. Relancez le téléchargement.</p>
-      )}
-      {!arret && manquantes === 0 && fragile && <p className="note">Le téléphone peut les effacer s’il manque de place. Ajoutez l’appli à l’écran d’accueil pour l’éviter, et revérifiez ici avant de partir.</p>}
-      {tuiles.length > maxTuiles ? (
-        <p className="alerte">Trop grand (maximum {maxTuiles} images). Réduisez la portion.</p>
-      ) : (
-        <div className="ligne">
-          <button type="button" className="btn main" onClick={telechargerCartes} disabled={arret !== null}>Télécharger les cartes</button>
-          {!arret && (rando.cartes !== undefined || cartes !== '' || presentes > tuiles.length / 10) && <button type="button" className="btn" onClick={() => void retirerCartes()}>Supprimer les cartes</button>}
-          {arret && <button type="button" className="btn" onClick={() => arret.abort()}>Arrêter</button>}
-        </div>
-      )}
-      {avance !== null && <><progress max={tuiles.length} value={avance} /><p>{avance} / {tuiles.length}</p></>}
-      {cartes && <p role="status">{cartes}</p>}
-
-      <h3 id="prep-lieux">À voir en chemin</h3>
-      {rando.lieux ? <Lieux lieux={rando.lieux} /> : <p className="note">{enCours ? 'Recherche…' : 'Pas encore lus : touchez « Actualiser » plus bas, avec du réseau.'}</p>}
-
-      <h3 id="prep-nuits">Mes nuits</h3>
+      {rando.manques.length > 0 && <p className="alerte">Non obtenu : {rando.manques.join(', ')}. Touchez « Actualiser les données » avec du réseau.</p>}
       <div className="ligne">
-        <label>Marche par jour (h)<input type="number" min="2" max="14" step="0.5" value={heures} onChange={(e) => setHeures(e.target.value)} /></label>
-        <button type="button" className="btn main" onClick={proposer} disabled={!reglages.tente && refuges.length === 0}>Proposer mes nuits</button>
-      </div>
-      <label className="coche"><input type="checkbox" checked={reglages.tente} onChange={(e) => { surReglages({ ...reglages, tente: e.target.checked }); setProposition(''); }} /><span>⛺ Je dors sous la tente<small className="note"> campings et bivouacs d’abord, refuge en dernier recours</small></span></label>
-      {proposition && <p role="status">{proposition}</p>}
-      {reglages.tente && <InterditsLocaux rando={rando} />}
-      {reglages.tente && <AjouterBivouac rando={rando} reglages={reglages} total={total} surAjouter={(b) => modifier({ nuits: [...rando.nuits.filter((n) => n !== b.id), b.id], pois: garderBivouacs(rando.pois, [b], [...rando.nuits, b.id]) })} />}
-      {refuges.some((r) => !r.fiche && !estBivouac(r)) && <p className="note">Fiches pas encore enregistrées : touchez « Actualiser » plus bas.</p>}
-      <ul className="liste">
-        {refuges.length === 0 && <li className="note">Aucun refuge à moins de 500 m, ni gîte ou camping à moins de 1 km.</li>}
-        {refuges.map((r) => (
-          <li key={r.id}>
-            <label className="coche">
-              <input type="checkbox" checked={rando.nuits.includes(r.id)} onChange={(e) => choisirNuit(r.id, e.target.checked)} />
-              <span><strong>{r.nom}</strong><small>km {(r.d / 1000).toFixed(1)} · {r.detail}{!vientDeLIgn(r) && !estBivouac(r) && ` · à ${Math.round(r.ecart)} m`}</small></span>
-            </label>
-            {rando.nuits.includes(r.id) && !estBivouac(r) && (
-              <label className="sejour">
-                Sur place{' '}
-                <select value={rando.nuits.filter((x) => x === r.id).length} onChange={(e) => compterNuits(r.id, Number(e.target.value))} aria-label={`Nuits à ${r.nom}`}>
-                  {Array.from({ length: MAX_NUITS_SUR_PLACE }, (_, i) => <option key={i} value={i + 1}>{i === 0 ? '1 nuit' : `${i + 1} nuits, ${i} jour${i > 1 ? 's' : ''} de repos`}</option>)}
-                </select>
-              </label>
-            )}
-            {estBivouac(r) ? <p><AvisBivouac rando={rando} d={r.d} reglages={reglages} /></p> : <FicheRefuge poi={r} />}
-          </li>
-        ))}
-      </ul>
-
-      <h3 id="prep-etapes">Mes étapes</h3>
-      <div className="ligne">
-        <label>Départ à<input type="time" value={rando.heureDepart ?? '08:00'} onChange={(e) => e.target.value && modifier({ heureDepart: e.target.value })} /></label>
-        <label>Départ le<input type="date" value={rando.depart ?? aujourdHui()} onChange={(e) => e.target.value && modifier({ depart: e.target.value })} /></label>
+        <button type="button" className="btn main" onClick={surPartir}>Partir : passer en mode En rando</button>
         <button type="button" className="btn" onClick={() => { void rafraichir(); if (achats !== 'lecture' && (!rando.commerces || !rando.arrets || !rando.releves?.contacts || perimes(rando.releves?.commerces))) void lireCommerces(); }} disabled={enCours || arret !== null}>Actualiser les données</button>
       </div>
       {actu && <p role="status">{actu}</p>}
-      <Etapes rando={rando} reglages={reglages} relief={relief} />
-      <Nourriture rando={rando} reglages={reglages} surReglages={surReglages} />
-      {rando.commerces && (
-        <Ravitaillement
-          commerces={rando.commerces} signalements={rando.signalements} luLe={rando.releves?.commerces} total={total}
-          surSignalements={(signalements) => modifier({ signalements })}
-          surRevoir={async (h) => {
-            const r = await revoirVillage(rando.id, h);
-            await surChangement();
-            if (r && affichee.current) surRando(r.rando);
-            return r?.texte ?? '';
-          }}
-        />
-      )}
-      {achats === 'lecture' && <p className="note" role="status">🛒 Lecture des commerces et des arrêts de car : jusqu’à une minute, le service est souvent débordé…</p>}
-      {achats === 'echec' && (
-        <p className="note" role="status">
-          🛒 Commerces non lus : le service d’OpenStreetMap ne répond pas.{rando.commerces ? ' L’ancienne liste est gardée.' : ''}{' '}
-          <button type="button" className="btn" onClick={() => void lireCommerces()}>Réessayer</button>
-        </p>
-      )}
+      <AvantDepart rando={rando} reglages={reglages} manquantes={arret ? null : manquantes} tropGrand={tuiles.length > maxTuiles} message={[cartes, actu].filter(Boolean).join(' ')} occupe={enCours || arret !== null} surCartes={() => void telechargerCartes()} surActualiser={() => void rafraichir()} />
+      <Profil profil={rando.profil} />
+
+      <Partie rando={rando.id} id="prep-nuits" titre="🌙 Mes nuits" resume={nuits ? `${nuits} nuit${nuits > 1 ? 's' : ''} prévue${nuits > 1 ? 's' : ''}` : refuges.length ? `aucune choisie, ${refuges.length} endroits connus` : 'aucun endroit connu'} ouverte={!nuits}>
+        <div className="ligne">
+          <label>Marche par jour (h)<input type="number" min="2" max="14" step="0.5" value={heures} onChange={(e) => setHeures(e.target.value)} /></label>
+          <button type="button" className="btn main" onClick={proposer} disabled={!reglages.tente && refuges.length === 0}>Proposer mes nuits</button>
+        </div>
+        <label className="coche"><input type="checkbox" checked={reglages.tente} onChange={(e) => { surReglages({ ...reglages, tente: e.target.checked }); setProposition(''); }} /><span>⛺ Je dors sous la tente<small className="note"> campings et bivouacs d’abord, refuge en dernier recours</small></span></label>
+        {proposition && <p role="status">{proposition}{' '}{rando.nuits.length > 0 && <button type="button" className="btn" onClick={() => allerA('prep-etapes')}>Voir mes étapes</button>}</p>}
+        {reglages.tente && <InterditsLocaux rando={rando} />}
+        {reglages.tente && <AjouterBivouac rando={rando} reglages={reglages} total={total} surAjouter={(b) => modifier({ nuits: [...rando.nuits.filter((n) => n !== b.id), b.id], pois: garderBivouacs(rando.pois, [b], [...rando.nuits, b.id]) })} />}
+        {refuges.some((r) => !r.fiche && !estBivouac(r)) && <p className="note">Fiches pas encore enregistrées : touchez « Actualiser les données » en haut.</p>}
+        <ul className="liste">
+          {refuges.length === 0 && <li className="note">Aucun refuge à moins de 500 m, ni gîte ou camping à moins de 1 km.</li>}
+          {refuges.map((r) => (
+            <li key={r.id}>
+              <label className="coche">
+                <input type="checkbox" checked={rando.nuits.includes(r.id)} onChange={(e) => choisirNuit(r.id, e.target.checked)} />
+                <span><strong>{r.nom}</strong><small>km {(r.d / 1000).toFixed(1)} · {r.detail}{!vientDeLIgn(r) && !estBivouac(r) && ` · à ${Math.round(r.ecart)} m`}</small></span>
+              </label>
+              {rando.nuits.includes(r.id) && !estBivouac(r) && (
+                <label className="sejour">
+                  Sur place{' '}
+                  <select value={rando.nuits.filter((x) => x === r.id).length} onChange={(e) => compterNuits(r.id, Number(e.target.value))} aria-label={`Nuits à ${r.nom}`}>
+                    {Array.from({ length: MAX_NUITS_SUR_PLACE }, (_, i) => <option key={i} value={i + 1}>{i === 0 ? '1 nuit' : `${i + 1} nuits, ${i} jour${i > 1 ? 's' : ''} de repos`}</option>)}
+                  </select>
+                </label>
+              )}
+              {estBivouac(r) ? <p><AvisBivouac rando={rando} d={r.d} reglages={reglages} /></p> : <FicheRefuge poi={r} />}
+            </li>
+          ))}
+        </ul>
+      </Partie>
+      <Partie rando={rando.id} id="prep-etapes" titre="🥾 Mes étapes" resume={!nuits && longues ? 'à découper : choisissez vos nuits' : `${etapes.length} jour${etapes.length > 1 ? 's' : ''}${longues ? ` · ⚠ ${longues} de plus de ${reglages.heuresParJour} h` : ''}`} alerte={longues > 0} ouverte={nuits > 0}>
+        <div className="ligne">
+          <label>Départ à<input type="time" value={rando.heureDepart ?? '08:00'} onChange={(e) => e.target.value && modifier({ heureDepart: e.target.value })} /></label>
+          <label>Départ le<input type="date" value={rando.depart ?? aujourdHui()} onChange={(e) => e.target.value && modifier({ depart: e.target.value })} /></label>
+        </div>
+        <Etapes rando={rando} reglages={reglages} relief={relief} />
+      </Partie>
+      <Partie rando={rando.id} id="prep-cartes" titre="🗺️ Cartes hors ligne" resume={avance !== null ? `téléchargement, ${Math.floor((100 * avance) / tuiles.length)} %` : manquantes === null ? undefined : manquantes === 0 ? '✓ sur le téléphone' : `${presentes ? 'incomplètes' : 'pas téléchargées'}, ${mo(manquantes * octets)}`} alerte={!arret && presentes > 0 && !!manquantes}>
+        <p>{tuiles.length} images, environ {Math.ceil((tuiles.length * octets) / 1e6)} Mo.{!arret && manquantes === 0 && ' ✓ Toutes sur le téléphone.'}{place && <small className="note"> {place}</small>}</p>
+        {!arret && !cartes && manquantes !== null && manquantes > 0 && (rando.cartes !== undefined || presentes > tuiles.length / 10) && (
+          <p className="alerte" role="status">⚠ {presentes ? `${presentes} images sur ${tuiles.length}` : 'Les cartes ne'} sont {presentes ? '' : 'pas '}sur le téléphone : la carte aura des trous. Relancez le téléchargement.</p>
+        )}
+        {!arret && manquantes === 0 && fragile && <p className="note">Le téléphone peut les effacer s’il manque de place. Ajoutez l’appli à l’écran d’accueil pour l’éviter, et revérifiez ici avant de partir.</p>}
+        {tuiles.length > maxTuiles ? (
+          <p className="alerte">Trop grand (maximum {maxTuiles} images). Réduisez la portion.</p>
+        ) : (
+          <div className="ligne">
+            <button type="button" className="btn main" onClick={telechargerCartes} disabled={arret !== null}>Télécharger les cartes</button>
+            {!arret && (rando.cartes !== undefined || cartes !== '' || presentes > tuiles.length / 10) && <button type="button" className="btn" onClick={() => void retirerCartes()}>Supprimer les cartes</button>}
+            {arret && <button type="button" className="btn" onClick={() => arret.abort()}>Arrêter</button>}
+          </div>
+        )}
+        {avance !== null && <><progress max={tuiles.length} value={avance} /><p>{avance} / {tuiles.length}</p></>}
+        {cartes && <p role="status">{cartes}</p>}
+      </Partie>
+      <Partie rando={rando.id} id="prep-chemin" titre="🔭 En chemin" resume={[rando.lieux && `${rando.lieux.length} lieux`, achats === 'lecture' ? 'lecture des commerces…' : rando.commerces ? `${rando.commerces.length} commerces` : achats === 'echec' && 'commerces non lus'].filter(Boolean).join(', ') || 'pas encore lu'}>
+        <h4 id="prep-lieux">À voir, et points d’eau</h4>
+        {rando.lieux ? <Lieux lieux={rando.lieux} /> : <p className="note">{enCours ? 'Recherche…' : 'Pas encore lus : touchez « Actualiser les données » en haut, avec du réseau.'}</p>}
+        <h4>Manger</h4>
+        <Nourriture rando={rando} reglages={reglages} surReglages={surReglages} />
+        {rando.commerces && (
+          <Ravitaillement
+            commerces={rando.commerces} signalements={rando.signalements} luLe={rando.releves?.commerces} total={total}
+            surSignalements={(signalements) => modifier({ signalements })}
+            surRevoir={async (h) => {
+              const r = await revoirVillage(rando.id, h);
+              await surChangement();
+              if (r && affichee.current) surRando(r.rando);
+              return r?.texte ?? '';
+            }}
+          />
+        )}
+        {achats === 'lecture' && <p className="note" role="status">🛒 Lecture des commerces et des arrêts de car : jusqu’à une minute, le service est souvent débordé…</p>}
+        {achats === 'echec' && (
+          <p className="note" role="status">
+            🛒 Commerces non lus : le service d’OpenStreetMap ne répond pas.{rando.commerces ? ' L’ancienne liste est gardée.' : ''}{' '}
+            <button type="button" className="btn" onClick={() => void lireCommerces()}>Réessayer</button>
+          </p>
+        )}
+        {(rando.zones || rando.pentes) && <h4>Attention</h4>}
+        {rando.zones && <Zones zones={rando.zones} />}
+        {rando.pentes && <PentesRaides pentes={rando.pentes} />}
+      </Partie>
       <div id="prep-acces"><Acces rando={rando} reglages={reglages} total={total} surCreer={ouvrirNouvelle} /></div>
-      {rando.zones && <Zones zones={rando.zones} />}
-      {rando.pentes && <PentesRaides pentes={rando.pentes} />}
       <div id="prep-sac"><Sac rando={rando} reglages={reglages} surModifier={modifier} /></div>
-      <Sources rando={rando} />
+      <Partie rando={rando.id} id="prep-fichiers" titre="📄 Fichiers et sources" resume="variante, GPX, imprimer, partager, retirer">
+        <button type="button" className="btn" disabled={arret !== null} onClick={() => surDessiner({ nom: rando.nom.replace(/ \([\d\s,.]+ k?m\)$/, ''), source: rando.origine?.source ?? 'gpx', morceaux: [rando.ligne], ...(rando.gr ? { ref: `GR ${rando.gr}` } : {}) })}>✏️ Faire une variante</button>
+        <LienGr numero={rando.gr ?? numeroGr(rando.nom)} />
+
+        <div className="ligne">
+          <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.gpx`, ecrireGpx(rando.nom, [rando.ligne]))}>Exporter en GPX</button>
+          <button type="button" className="btn" onClick={() => window.print()}>Imprimer la fiche</button>
+          <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.rando.json`, ecrirePartage(rando), 'application/json')}>Partager (fichier)</button>
+          <button type="button" className="btn" disabled={arret !== null} onClick={() => confirm('Retirer cette rando, ses cartes et son carnet de photos du téléphone ?') && void surSupprimer(rando.id)}>Retirer</button>
+        </div>
+        <Sources rando={rando} />
+      </Partie>
       <FichePapier rando={rando} reglages={reglages} />
       <p className="note">Temps sans les pauses. Réservez et vérifiez l’ouverture des refuges. En montagne enneigée, consultez le bulletin d’avalanche de Météo-France.</p>
-      <div className="ligne">
-        <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.gpx`, ecrireGpx(rando.nom, [rando.ligne]))}>Exporter en GPX</button>
-        <button type="button" className="btn" onClick={() => window.print()}>Imprimer la fiche</button>
-        <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.rando.json`, ecrirePartage(rando), 'application/json')}>Partager (fichier)</button>
-        <button type="button" className="btn" disabled={arret !== null} onClick={() => confirm('Retirer cette rando, ses cartes et son carnet de photos du téléphone ?') && void surSupprimer(rando.id)}>Retirer</button>
-      </div>
     </>
   );
 }

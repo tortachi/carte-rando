@@ -11,7 +11,7 @@ function Lieux({ lieux }: { lieux: Lieu[] }) {
       {presentes.map((c) => {
         const liste = lieux.filter((l) => l.categorie === c);
         return (
-          <details key={c} className="fiche">
+          <details key={c} id={`lieux-${c}`} className="fiche">
             <summary>{CATEGORIES[c].signe} {CATEGORIES[c].titre} ({liste.length})</summary>
             <ul className="liste">
               {liste.map((l) => (

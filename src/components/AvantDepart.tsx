@@ -1,5 +1,6 @@
 // « Prêt à partir ? » : ce qui manque d'abord, chaque point avec le bouton qui le règle.
 import { useEffect, useMemo, useState } from 'react';
+import { allerA } from './Partie';
 import { aujourdHui } from '../lib/dates';
 import { lireValeur } from '../lib/db';
 import { controler, type Action, type Etat, type Point, type Telephone } from '../lib/pret';
@@ -14,13 +15,8 @@ const BOUTONS: Record<Action, string> = {
 const SIGNES: Record<Etat, string> = { manque: '❌', attention: '⚠️', bon: '✅', attente: '⏳' };
 const LUS: Record<Etat, string> = { manque: 'À régler', attention: 'À vérifier', bon: 'En ordre', attente: 'En cours' };
 
-/** Mène à une partie de l'écran, en l'ouvrant si elle est repliée. */
-function allerA(ou: string) {
-  const cible = document.getElementById(`prep-${ou === 'jour' ? 'etapes' : ou}`);
-  const repli = cible?.querySelector('details');
-  if (repli) repli.open = true;
-  cible?.scrollIntoView({ block: 'start' });
-}
+/** Partie de l'écran à montrer ; les points d'eau sont rangés parmi les lieux. */
+const versPartie = (a: Action) => allerA(a === 'jour' ? 'prep-etapes' : a === 'lieux' ? (document.getElementById('lieux-eau') ? 'lieux-eau' : 'prep-lieux') : `prep-${a}`);
 
 interface Props {
   rando: Randonnee;
@@ -86,7 +82,7 @@ export default function AvantDepart({ rando, reglages, manquantes, tropGrand, me
     setSauve(false);
   }
 
-  const agir = (a: Action) => (a === 'cartes' ? surCartes() : a === 'actualiser' ? surActualiser() : a === 'sauvegarder' ? void sauvegarder() : a === 'gps' ? essayerGps() : allerA(a));
+  const agir = (a: Action) => (a === 'cartes' ? surCartes() : a === 'actualiser' ? surActualiser() : a === 'sauvegarder' ? void sauvegarder() : a === 'gps' ? essayerGps() : versPartie(a));
   const combien = (e: Etat) => points.filter((p) => p.etat === e).length;
   const [manque, attention] = [combien('manque'), combien('attention')];
   const bilan = [manque && `${manque} à régler`, attention && `${attention} à vérifier`].filter(Boolean).join(', ') || (combien('attente') ? 'vérification…' : 'tout est en ordre');

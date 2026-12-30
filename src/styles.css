@@ -188,3 +188,14 @@ input[type='text'] { display: block; width: 100%; min-height: 44px; font: 16px s
 .avant > summary { min-height: 48px; display: flex; align-items: center; }
 .avant li { display: grid; grid-template-columns: 24px 1fr; gap: 6px 8px; justify-items: start; }
 .avant li .btn { grid-column: 2; }
+.partie { border-bottom: 1px solid var(--trait); }
+.partie > summary, :is(#prep-acces, #prep-sac) > details > summary { position: relative; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-height: 52px; padding: 6px 28px 6px 0; cursor: pointer; }
+:is(.partie, #prep-acces > details, #prep-sac > details) > summary::after { content: '▸'; position: absolute; right: 6px; font-size: 20px; color: var(--gris); }
+:is(.partie, #prep-acces > details, #prep-sac > details)[open] > summary::after { content: '▾'; }
+.partie > summary h3 { display: inline; margin: 0; }
+.partie > summary small { color: var(--gris); }
+.partie > summary small.trop { color: #b3400a; }
+@media (prefers-color-scheme: dark) { .partie > summary small.trop { color: #ff9b66; } }
+.partie[open] { padding-bottom: 12px; }
+:is(#prep-acces, #prep-sac) > details { border-bottom: 1px solid var(--trait); }
+:is(#prep-acces, #prep-sac) > details > summary { color: var(--encre); font-weight: 700; }
