@@ -24,6 +24,9 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Voir les zones réglementées traversées (cœur de parc national, réserves, biotopes), avec les règles de bivouac et de chiens des parcs.
 - Repérer les pentes raides (30° environ et plus) sur le parcours ou au-dessus ; carte des pentes de l'IGN avec du réseau.
 - Connaître la difficulté du chemin (T1 à T6) et ses passages délicats : échelles, câbles, gués, sentiers exposés ou peu visibles, avec leur kilomètre.
+- Alertes du jour : vigilance de Météo-France pour les départements traversés, risque d'avalanche des massifs (novembre à mai), rappel des massifs fermés l'été dans le Sud. Gardées sans réseau, avec leur date.
+- Venir en voiture : parkings près des deux bouts et, si le parcours n'est pas une boucle, comment retrouver sa voiture.
+- Alpages traversés, et conduite à tenir devant un troupeau et ses chiens de protection.
 - Suivre ses réservations : à appeler, réservé, payé, prix et mot pour chaque nuit ; l'appli prévient si le plan ne tombe plus le jour réservé.
 - Mes GR en plusieurs fois : ce qui est déjà marché d'un long itinéraire (« 212 km sur 900 »), et la suite à préparer en un appui.
 - Cocher son sac : liste adaptée aux nuits, à la saison, à l'altitude, à la météo et à l'eau.
@@ -132,6 +135,13 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Changement de plan** : un jour de repos est une nuit de plus au même refuge (5 nuits au plus). L'appli ne connaît pas les places libres.
 - **Zones réglementées** : limites officielles du Patrinat (parcs, réserves naturelles, biologiques et de faune, biotopes) ; règles de sept parcs nationaux résumées à la main dans `src/lib/reglementation.ts`,
   à relire chaque année. Ailleurs, l'appli renvoie à la fiche officielle. Ni arrêtés municipaux, ni Natura 2000, ni parcs régionaux.
+- **Vigilance** : par département, pour aujourd'hui et demain seulement. Relue toutes les heures par `.github/workflows/bulletins.yml`, qui l'écrit sur la branche `bulletins` ;
+  GitHub suspend cette tâche après 60 jours sans activité sur le dépôt, et l'appli dit alors que la carte est ancienne.
+- **Avalanche** : sans clé, l'archive publique de Météo-France n'ouvre qu'un jour après ; l'appli montre alors la tendance annoncée la veille ou l'avant-veille, en le disant.
+  Pour le bulletin du jour : créer une clé gratuite sur portail-api.meteofrance.fr (API « Bulletin Avalanche ») et l'enregistrer dans **Settings → Secrets → Actions**, sous le nom `METEOFRANCE_API_KEY`.
+- **Incendie** : aucune source nationale à jour ; l'appli renvoie aux préfectures.
+- **Alpages** : pâtures de plus de 10 ha déclarées par les éleveurs. Ni la présence du troupeau ni celle des chiens ne sont connues.
+- **Parkings** : ceux d'OpenStreetMap ; prix et durée souvent absents.
 - **Pentes raides** : calculées à 35 m près, un couloir étroit peut manquer. « Au-dessus » : à moins de 600 m, vue à plus de 25°, sans crête entre les deux.
 - **Difficulté et passages délicats** (`src/lib/sources/sentiers.ts`) : d'après OpenStreetMap, incomplet. La part non renseignée est toujours écrite :
   elle ne veut pas dire « facile ». L'état du jour (neige, câble arraché, crue) n'est pas connu.
@@ -262,6 +272,8 @@ Ses randos préparées ne sont pas reprises par la v2 : il faut les recréer.
 - [refuges.info](https://www.refuges.info) : refuges et points d'eau, © les contributeurs (CC BY-SA).
 - [Open-Meteo](https://open-meteo.com) : météo (CC BY 4.0). Gratuit pour un usage non commercial seulement,
   avec un quota par adresse IP.
+- [Météo-France](https://www.data.gouv.fr/organizations/meteo-france) : vigilance, bulletins d'avalanche et massifs (Licence Ouverte 2.0).
+- Registre parcellaire graphique (IGN, ASP) et limites des départements (IGN) : Licence Ouverte. Contours simplifiés dans `src/donnees/contours.json` (`npm run contours`).
 - [gr-infos.com](https://www.gr-infos.com) : lien seulement, aucun contenu recopié.
 
 ## Licence

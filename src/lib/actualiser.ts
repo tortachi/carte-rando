@@ -1,7 +1,7 @@
 // Avec réseau, avant de partir : refaire le relief manquant, les refuges et la météo.
 import type { Randonnee } from '../types';
 import { enregistrerRelief, lireRandonnee, modifierRandonnee, reliefPresent } from './db';
-import { calculerGares, calculerLieux, calculerSommets, calculerSorties, calculerZones } from './calcul';
+import { calculerEstives, calculerGares, calculerLieux, calculerSommets, calculerSorties, calculerZones } from './calcul';
 import { noter } from './erreurs';
 import { estBivouac } from './etapes';
 import { horsDeFrance, profilIgn } from './elevation';
@@ -12,6 +12,7 @@ import { sansRelief } from './temps';
 import { direChangements, fusionner, portionDe, type Halte } from './ravitaillement';
 import { achatsEtArrets, commercesLeLong, passagesCommerces, toutLeLong } from './sources/commerces';
 import { reprendreContacts } from './sources/contacts';
+import { parkingsAuxBouts } from './sources/parkings';
 import { difficulteLeLong } from './sources/sentiers';
 import { vientDOsm } from './sources/overpass';
 import { hebergementsLeLong } from './sources/logements';
@@ -42,7 +43,7 @@ export async function actualiser(id: string, surPartiel?: (r: Randonnee) => void
   };
   if (relief) await garder(() => ({ profil: relief }));
 
-  const [pois, meteo, lieux, sorties, terrain, zones, gares, sommets] = await Promise.allSettled([
+  const [pois, meteo, lieux, sorties, terrain, zones, gares, sommets, estives] = await Promise.allSettled([
     hebergementsLeLong(avant.ligne, avant.pois).then(async (lus) => {
       await garder((actuelle, lu) => {
         // Ceux d'OpenStreetMap sont lus à part, avec les commerces ; les bivouacs viennent de l'utilisateur.
@@ -64,9 +65,10 @@ export async function actualiser(id: string, surPartiel?: (r: Randonnee) => void
     calculerZones(avant.ligne).then((v) => garder(({ releves }, lu) => ({ zones: v, releves: { ...releves, zones: lu } }))),
     calculerGares(avant.ligne).then((v) => garder(({ releves }, lu) => ({ gares: v, releves: { ...releves, gares: lu } }))),
     calculerSommets(avant.ligne).then((v) => garder(() => ({ sommets: v }))),
+    calculerEstives(avant.ligne).then((v) => garder(({ releves }, lu) => ({ estives: v, releves: { ...releves, estives: lu } }))),
   ]);
 
-  for (const r of [pois, meteo, lieux, sorties, terrain, zones, gares, sommets]) if (r.status === 'rejected') noter('actualiser', r.reason);
+  for (const r of [pois, meteo, lieux, sorties, terrain, zones, gares, sommets, estives]) if (r.status === 'rejected') noter('actualiser', r.reason);
   const echecs: string[] = [];
   if (!relief && reliefManquant) echecs.push('relief');
   if (pois.status === 'rejected') echecs.push('refuges');
@@ -78,6 +80,7 @@ export async function actualiser(id: string, surPartiel?: (r: Randonnee) => void
   if (zones.status === 'rejected') echecs.push('zones réglementées');
   if (gares.status === 'rejected') echecs.push('gares');
   if (sommets.status === 'rejected') echecs.push('sommets');
+  if (estives.status === 'rejected') echecs.push('alpages');
 
   const rando = await modifierRandonnee(id, (actuelle) => ({
     manques: actuelle.manques.filter((m) => echecs.includes(m)),
@@ -120,6 +123,13 @@ export async function actualiserDifficulte(id: string): Promise<Randonnee | null
   if (!avant) return null;
   const difficulte = await difficulteLeLong(avant.ligne);
   return (await modifierRandonnee(id, ({ releves }) => ({ difficulte, releves: { ...releves, sentiers: Date.now() } }))) ?? null;
+}
+
+export async function actualiserParkings(id: string): Promise<Randonnee | null> {
+  const avant = await lireRandonnee(id);
+  if (!avant) return null;
+  const parkings = await parkingsAuxBouts(avant.ligne);
+  return (await modifierRandonnee(id, ({ releves }) => ({ parkings, releves: { ...releves, parkings: Date.now() } }))) ?? null;
 }
 
 /** Relit les commerces d'un seul village. */

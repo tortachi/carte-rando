@@ -389,3 +389,30 @@ test.describe('boussole', () => {
     await expect(page.locator('.carte.orientee')).toHaveCount(0);
   });
 });
+
+test('alertes du jour lues, puis gardées sans réseau ; parkings et alpages du parcours', async ({ page, context }) => {
+  const maintenant = Date.now();
+  const [de, a] = [maintenant - 3_600_000, maintenant + 30 * 3_600_000].map((t) => new Date(t).toISOString());
+  const cors = { 'access-control-allow-origin': '*' };
+  await context.route((u) => u.hostname === 'raw.githubusercontent.com', (r) => r.fulfill({ headers: cors, json: {
+    format: 'bulletins', version: 1, vigilance: { emis: de, periodes: [{ de, a, departements: { 73: [['3', 3, [[de, a, 3]]]] } }] },
+    avalanche: { 10: { nom: 'Vanoise', emis: de, fin: a, risque: 3, bas: 2, haut: 3, altitude: 2200, resume: 'Plaques ventées en versant nord.', suite: { jour: '2027-01-02', risque: 2 } } },
+  } }));
+  await context.route((u) => u.hostname === 'data.geopf.fr' && u.search.includes('RPG.LATEST'), (r) => r.fulfill({ headers: cors, json: { features: [{ properties: { num_ilot: '1', num_parcel: '1' }, geometry: { type: 'MultiPolygon', coordinates: [[[[6.805, 45.39], [6.815, 45.39], [6.815, 45.42], [6.805, 45.42], [6.805, 45.39]]]] } }] } }));
+  await context.route((u) => u.hostname.includes('overpass'), (r) => r.fulfill({ headers: cors, json: { elements: /parking/.test(decodeURIComponent(r.request().postData() ?? r.request().url()))
+    ? [{ type: 'node', id: 5, lat: 45.4005, lon: 6.8005, tags: { amenity: 'parking', name: 'Parking du Pont', capacity: '40', fee: 'no' } }] : [] } }));
+  await importer(page, 'a.json', partage({}));
+  const alertes = page.locator('#prep-alertes');
+  await expect(alertes.locator('summary').first()).toContainText('🟠 orages');
+  await pretHorsLigne(page);
+  await expect(page.getByText('Parking du Pont')).toHaveCount(1, { timeout: 20_000 });
+  await expect(page.getByText(/Troupeaux et chiens \(/)).toHaveCount(1, { timeout: 20_000 });
+  await context.setOffline(true);
+  await page.reload();
+  // « Prêt à partir ? » mène à l'alerte, sans pousser l'en-tête hors de l'écran.
+  await page.getByText(/^Prêt à partir/).click();
+  await page.getByRole('button', { name: 'Voir les alertes : Vigilance météo' }).click();
+  await expect(alertes.getByText('Savoie : 🟠 orages (orange)')).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'En rando', exact: true })).toBeInViewport();
+  await photo(page, 'alertes');
+});

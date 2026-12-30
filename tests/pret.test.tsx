@@ -93,7 +93,7 @@ describe('écran', () => {
   afterEach(cleanup);
   it('met les manques en tête et lance l’action', () => {
     const surCartes = vi.fn();
-    render(<AvantDepart rando={{ ...prete, meteo: undefined } as unknown as Randonnee} reglages={REGLAGES_PAR_DEFAUT} manquantes={5} tropGrand={false} message="" occupe={false} surCartes={surCartes} surActualiser={vi.fn()} />);
+    render(<AvantDepart rando={{ ...prete, meteo: undefined } as unknown as Randonnee} reglages={REGLAGES_PAR_DEFAUT} alertes={{ bulletins: null, territoires: null, etat: '', lire: async () => {} }} manquantes={5} tropGrand={false} message="" occupe={false} surCartes={surCartes} surActualiser={vi.fn()} />);
     expect(screen.getAllByRole('listitem', { hidden: true })[0]!.textContent).toContain('Cartes hors ligne');
     fireEvent.click(screen.getByRole('button', { name: 'Télécharger : Cartes hors ligne', hidden: true }));
     expect(surCartes).toHaveBeenCalledOnce();

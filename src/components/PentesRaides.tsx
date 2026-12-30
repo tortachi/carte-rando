@@ -4,7 +4,7 @@ import { decrirePente, longueurPentes } from '../lib/pentes';
 import { formaterDistance } from '../lib/temps';
 import type { Pentes } from '../types';
 
-export default function PentesRaides({ pentes }: { pentes: Pentes }) {
+export default function PentesRaides({ pentes, avalanches = [] }: { pentes: Pentes; avalanches?: string[] }) {
   const { passages, couverture } = pentes;
   const incomplet = couverture < 0.98;
   if (couverture === 0) return <p className="note">⛰️ Pentes non calculées : relief inconnu ici.</p>;
@@ -22,6 +22,7 @@ export default function PentesRaides({ pentes }: { pentes: Pentes }) {
           </ul>
         </>
       )}
+      {avalanches.map((a) => <p key={a}>❄️ Risque d’avalanche, {a}</p>)}
       {incomplet && <p>⚠ Relief connu sur {Math.floor(couverture * 100)} % du parcours seulement.</p>}
       <p className="note">
         Pentes d’environ 30° et plus, celles où partent la plupart des avalanches de plaque. Calcul à 35 m près : un couloir ou un ressaut étroit peut manquer.

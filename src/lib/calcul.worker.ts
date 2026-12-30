@@ -1,12 +1,13 @@
 // Lecture de la BD TOPO et recherche des échappatoires hors du fil principal : des milliers de sentiers à analyser.
 import type { Position } from '../types';
+import { estivesLeLong } from './sources/estives';
 import { lieuxLeLong } from './sources/lieux';
 import { sommetsAutour } from './sources/sommets';
 import { sortiesLeLong } from './sources/sorties';
 import { garesLeLong } from './sources/transports';
 import { zonesLeLong } from './sources/zones';
 
-const TACHES = { lieux: lieuxLeLong, sorties: sortiesLeLong, zones: zonesLeLong, gares: garesLeLong, sommets: sommetsAutour };
+const TACHES = { lieux: lieuxLeLong, sorties: sortiesLeLong, zones: zonesLeLong, gares: garesLeLong, sommets: sommetsAutour, estives: estivesLeLong };
 
 self.onmessage = async ({ data }: MessageEvent<{ tache: keyof typeof TACHES; ligne: Position[] }>) => {
   try {
