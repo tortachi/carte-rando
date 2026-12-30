@@ -9,6 +9,9 @@ interface Fichier { publieLe: string; du: string; au: string; gares: Gare[] }
 /** L'IGN place la gare au milieu de son emprise, la SNCF sur le quai. */
 const MEME_GARE_M = 700;
 
+/** L'Île-de-France et la ligne de Gisors ont leurs propres horaires, absents de ce fichier : une gare inconnue n'y est pas fermée. */
+const horairesAbsents = ([lon, lat]: Position): boolean => lon > 1.4 && lon < 3.6 && lat > 48.1 && lat < 49.4;
+
 let lu: Promise<Fichier> | undefined;
 const lire = (): Promise<Fichier> => {
   lu ??= import('../donnees/gares.json').then((m) => m.default as unknown as Fichier);
@@ -24,6 +27,7 @@ function chercher({ gares, du, au }: Fichier, p: Position): Desserte | undefined
     const ici = distance([g[0], g[1]], p);
     if (ici < m) [pres, m] = [g, ici];
   }
+  if (!pres && horairesAbsents(p)) return undefined;
   if (!pres) return { trains: [0, 0, 0], cars: 0, du, au };
   if (pres.length === 2) return undefined;
   const [, , semaine, samedi, dimanche, cars, dernier] = pres;

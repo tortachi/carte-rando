@@ -8,7 +8,7 @@ import { ajouterJours, aujourdHui, formaterInstant } from '../lib/dates';
 import { lireJournal } from '../lib/db';
 import { texteSuivi } from '../lib/etat';
 import { ecrireLitres, faitChaud, litres, MAX_LITRES, tronconSec } from '../lib/eau';
-import { estCamping, estGarde, etapesDe } from '../lib/etapes';
+import { estCamping, estGarde, etapesDe, nuitsPrevues } from '../lib/etapes';
 import { longueur } from '../lib/geo';
 import { couperTrace, ecrireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
 import { SIGNES } from '../lib/ravitaillement';
@@ -45,6 +45,10 @@ interface But {
   poi: PoiSurTrace | undefined;
 }
 
+const SUR_PLACE_M = 300;
+/** À partir de cette heure, on ne repart plus d'un endroit où l'on doit dormir. */
+const SOIR_H = 16;
+
 const aller = (ou: string) => document.getElementById(`nav-${ou}`)?.scrollIntoView({ block: 'start' });
 
 export default function Navigation({ rando, suivi, reglages, surReglages, surModifier, suivre, surRecentrer }: Props) {
@@ -63,9 +67,12 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
   const refuge = devant.find((p) => p.type === 'refuge' && !estCamping(p));
   const jour = aujourdHui();
   // À l'étape du jour, ou en repos : la nuit de ce soir est ici, pas au refuge suivant.
-  const etapes = useMemo(() => (rando.depart ? etapesDe(rando, reglages) : []), [rando, reglages]);
+  // Sans date de départ, le soir, près d'une nuit prévue : c'est là que l'on dort, pas à la suivante.
+  const nuitIci = rando.depart || new Date().getHours() < SOIR_H ? -1 : nuitsPrevues(rando, total).findIndex((p) => Math.abs(p.d - suivi.d) <= SUR_PLACE_M);
+  const depart = rando.depart ?? (nuitIci >= 0 ? ajouterJours(jour, -nuitIci) : undefined);
+  const etapes = useMemo(() => (depart ? etapesDe({ ...rando, depart }, reglages) : []), [rando, depart, reglages]);
   const duJour = etapes.findIndex((e) => e.date === jour);
-  const surPlace = duJour >= 0 && etapes[duJour]!.id !== 'arrivee' && Math.abs(etapes[duJour]!.a - suivi.d) <= 300 ? etapes[duJour]! : undefined;
+  const surPlace = duJour >= 0 && etapes[duJour]!.id !== 'arrivee' && Math.abs(etapes[duJour]!.a - suivi.d) <= SUR_PLACE_M ? etapes[duJour]! : undefined;
   const soir = devant.find((p) => rando.nuits.includes(p.id));
   const eaux = useMemo(() => pointsEau(rando.pois, rando.lieux), [rando.pois, rando.lieux]);
   const commerces = encoreLa(rando.commerces, rando.signalements);

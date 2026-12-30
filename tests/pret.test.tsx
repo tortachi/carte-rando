@@ -40,6 +40,15 @@ describe('contrôle avant départ', () => {
   it('réclame les nuits d’une rando trop longue pour un jour', () => {
     expect(voir({ nuits: [] }).nuits).toMatchObject({ etat: 'manque', texte: expect.stringContaining('d’une traite') });
   });
+  it('voit qu’en partant trop tard on arrive de nuit', () => {
+    // 3 h 20 de marche, un peu plus de 4 h avec les pauses ; coucher du soleil vers 17 h.
+    expect(voir({ heureDepart: '14:00' }).nuits).toMatchObject({ etat: 'attention', texte: expect.stringContaining('En partant à 14 h 00, arrivée de nuit') });
+    expect(voir({ heureDepart: '11:00' }).nuits!.etat).toBe('bon');
+  });
+  it('ne réclame pas sans fin des altitudes que personne ne connaît', () => {
+    expect(voir({ profil: [{ d: 0, alt: 500 }, { d: 10_000, alt: null }, { d: 20_000, alt: 500 }] }).donnees!.etat).toBe('attention');
+    expect(voir({ profil: [{ d: 0, alt: null }] }).donnees!.etat).toBe('manque');
+  });
   it('refuse un bivouac interdit', () => {
     const ici = { ...camping, id: 'biv-1', detail: 'bivouac' };
     const zones = [{ id: 'x', nom: 'Réserve', type: 'integrale' as const, passages: [{ de: 9000, a: 11_000, entree: [6.1, 45] as [number, number] }] }];
@@ -56,7 +65,7 @@ describe('contrôle avant départ', () => {
     // Départ le vendredi, retour le samedi.
     const sansSamedi = { desserte: { trains: [20, 0, 4] as [number, number, number], cars: 0, du: '2027-01-11', au: '2027-02-07' } };
     expect(voir({ gares: [gare('A', 'depart', sansSamedi), gare('B', 'arrivee')] }).trajet!.etat).toBe('bon');
-    expect(voir({ gares: [gare('A', 'depart'), gare('B', 'arrivee', sansSamedi)] }).trajet!.texte).toBe('Pour repartir : aucun train le samedi à Gare B.');
+    expect(voir({ gares: [gare('A', 'depart'), gare('B', 'arrivee', sansSamedi)] }).trajet!.texte).toBe('Pour repartir : aucun train SNCF le samedi à Gare B.');
     expect(voir({ gares: [] }).trajet!.texte).toMatch(/^Pour venir et repartir/);
     expect(voir({ gares: [gare('A', 'depart')] }).trajet!.texte).toContain('aucune gare connue');
     expect(voir({ depart: '2027-07-01' }).trajet!.texte).toContain('autre période');

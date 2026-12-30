@@ -26,7 +26,10 @@ export async function actualiser(id: string, surPartiel?: (r: Randonnee) => void
   const avant = await lireRandonnee(id);
   if (!avant) return null;
   const reliefManquant = !avant.profil.some((p) => p.alt !== null);
-  const relief = reliefManquant ? await profilIgn(avant.ligne).catch(() => null) : null;
+  // Des trous restent quand le service des altitudes étrangères n'a pas répondu : on réessaie, sans rien perdre.
+  const trous = (p: Randonnee['profil']) => p.filter((x) => x.alt === null).length;
+  const relu = reliefManquant || trous(avant.profil) ? await profilIgn(avant.ligne).catch(() => null) : null;
+  const relief = relu && (reliefManquant || trous(relu) < trous(avant.profil)) ? relu : null;
   let retirees: string[] = [];
 
   /** Relue dans la même opération : la rando a pu changer pendant la requête. */

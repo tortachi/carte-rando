@@ -3,7 +3,7 @@ import { memo, useMemo } from 'react';
 import { REGLE_FRANCE } from '../lib/bivouac';
 import { formaterInstant, formaterJour, instantA } from '../lib/dates';
 import { ensoleillement } from '../lib/ensoleillement';
-import { estBivouac, estGarde, etapesDe } from '../lib/etapes';
+import { arriveeDeNuit, estBivouac, estGarde, etapesDe } from '../lib/etapes';
 import { positionA } from '../lib/geo';
 import type { Relief } from '../lib/relief';
 import { fuseauDe, ignPossible } from '../lib/territoires';
@@ -28,7 +28,9 @@ function Etapes({ rando, reglages, relief }: { rando: Randonnee; reglages: Regla
   return (
     <>
       <ol className="etapes">
-        {etapes.map(({ id, nom, date, a, temps: t, prevision, repos }, i) => {
+        {etapes.map((etape, i) => {
+          const { id, nom, date, a, temps: t, prevision, repos } = etape;
+          const nuitTombee = arriveeDeNuit(rando, etape);
           const limite = !repos && departLimite(positionA(rando.ligne, a), date, t.heures);
           // Dans un refuge gardé, le temps de la nuit importe peu.
           const dehors = id !== 'arrivee' && !rando.pois.some((p) => p.id === id && estGarde(p));
@@ -39,8 +41,8 @@ function Etapes({ rando, reglages, relief }: { rando: Randonnee; reglages: Regla
               {repos ? <span>Jour de repos sur place.</span> : <span>{formaterDistance(t.metres)} · + {t.plus} m · − {t.moins} m · environ {formaterDuree(t.heures)}</span>}
               {t.heures > reglages.heuresParJour + 0.01 && <span className="trop">⚠ Plus de {reglages.heuresParJour} h de marche.</span>}
               {limite && (
-                <span className={limite.deNuit ? 'trop' : 'note'}>
-                  {limite.deNuit ? '⚠ Le jour est trop court pour cette étape, pauses comprises.' : `Partez avant ${formaterHeure(limite.limite, fuseau)} pour arriver de jour, pauses comprises.`}
+                <span className={nuitTombee ? 'trop' : 'note'}>
+                  {limite.deNuit ? '⚠ Le jour est trop court pour cette étape, pauses comprises.' : `${nuitTombee ? '⚠ Départ trop tardif : partez' : 'Partez'} avant ${formaterHeure(limite.limite, fuseau)} pour arriver de jour, pauses comprises.`}
                 </span>
               )}
               {estBivouac({ id }) && <AvisBivouac rando={rando} d={a} reglages={reglages} bref />}

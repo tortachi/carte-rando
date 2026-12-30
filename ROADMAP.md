@@ -58,3 +58,4 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 - Écran « En rando » : l'essentiel visible sans défiler, gros boutons, heures d'arrivée pauses comprises.
 - « Prêt à partir ? » : tout ce qui manque avant le départ dans une seule liste, avec le bouton qui le règle.
 - Écran « Préparer » deux fois plus court : parties repliables avec leur résumé, qui restent comme on les a laissées.
+- Relecture : altitudes manquantes par endroits relues, arrivée de nuit selon l'heure de départ choisie, soir au camp reconnu sans date, gares d'Île-de-France et de Gisors plus jamais dites fermées.

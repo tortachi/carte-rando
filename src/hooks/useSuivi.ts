@@ -128,6 +128,8 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
 
   const demarrer = useCallback(() => {
     if (!rando || stop.current) return;
+    // Avant tout : un suivi à moitié lancé empêcherait aussi de se situer en touchant la carte.
+    if (!('geolocation' in navigator)) return setMessage('Pas de GPS sur cet appareil.');
     preparerSon();
     if (options.current.voix) preparerVoix();
     const detecter = creerDetecteur(options.current.seuilM);

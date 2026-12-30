@@ -59,3 +59,17 @@ it('compte les pauses dans l’heure d’arrivée', () => {
   expect(within(screen.getByRole('region', { name: 'Ce soir' })).getByText(/^arrivée vers/).textContent).toBe('arrivée vers 12:30');
   vi.useRealTimers();
 });
+it('sans date de départ, le soir au camp, ne renvoie pas vers la nuit suivante', () => {
+  const r = { ...rando, nuits: ['1', '2'] };
+  const voir = (heure: number) => {
+    vi.useFakeTimers({ now: new Date(2027, 6, 1, heure, 0), toFake: ['Date'] });
+    render(<Navigation rando={r} suivi={{ ...suivi, d: 3000 }} reglages={REGLAGES_PAR_DEFAUT} surReglages={vi.fn()} surModifier={vi.fn()} suivre surRecentrer={vi.fn()} />);
+    vi.useRealTimers();
+  };
+  voir(19);
+  within(screen.getByRole('region', { name: 'Ce soir ici' })).getByText('Refuge du haut');
+  cleanup();
+  // Le matin, au même endroit, c'est bien la nuit suivante qui compte.
+  voir(8);
+  expect(screen.queryByRole('region', { name: 'Ce soir ici' })).toBeNull();
+});

@@ -1,9 +1,10 @@
 // Proposition des nuits selon la durée de marche visée par jour.
 import type { MeteoJour, PointProfil, PoiSurTrace, Randonnee, Reglages } from '../types';
-import { ajouterJours, aujourdHui } from './dates';
-import { longueur } from './geo';
+import { ajouterJours, aujourdHui, instantA } from './dates';
+import { longueur, positionA } from './geo';
 import { meteoEtape } from './meteo';
-import { tempsRestant, type Restant } from './temps';
+import { departLimite, tempsRestant, type Restant } from './temps';
+import { fuseauDe } from './territoires';
 
 export interface Etape {
   id: string;
@@ -40,6 +41,13 @@ export function etapesDe(rando: Randonnee, reglages: Reglages): Etape[] {
     de = fin.d;
     return etape;
   });
+}
+
+/** « court » : aucun départ de jour ne suffit ; « tard » : l'heure de départ choisie ne laisse pas le temps, pauses comprises. */
+export function arriveeDeNuit(rando: Pick<Randonnee, 'ligne' | 'heureDepart'>, e: Pick<Etape, 'a' | 'date' | 'temps' | 'repos'>): 'court' | 'tard' | null {
+  const l = e.repos ? null : departLimite(positionA(rando.ligne, e.a), e.date, e.temps.heures);
+  if (!l) return null;
+  return l.deNuit ? 'court' : instantA(e.date, rando.heureDepart ?? '08:00', fuseauDe(rando.ligne[0]!)) > l.limite ? 'tard' : null;
 }
 
 /** Refuge gardé ou gîte : repas, couchage, et quelqu'un sur place. */

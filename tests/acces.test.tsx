@@ -87,3 +87,8 @@ describe('desserte', () => {
     expect(garesARelier(r).depart.map((g) => g.gare.nom)).toEqual(['Vraie', 'Vide']);
   });
 });
+it('ne dit pas fermée une gare d’Île-de-France ou de Gisors, dont les horaires sont ailleurs', async () => {
+  const [gisors, perdue] = await avecDesserte([gare({ position: [1.7867, 49.2847] }), gare({ position: [3.9, 44.9] })]);
+  expect(gisors!.desserte).toBeUndefined();
+  expect(sansTrain(perdue!)).toBe(true);
+});

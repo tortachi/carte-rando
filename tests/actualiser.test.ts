@@ -51,3 +51,16 @@ it('enregistre chaque donnée dès qu’elle arrive, sans attendre la plus lente
   debloquer();
   expect((await fini)?.echecs).toContain('météo');
 });
+it('comble les altitudes manquantes par endroits, sans jamais en perdre', async () => {
+  const base = { ...rando, id: 'trous', profil: [{ d: 0, alt: 700 }, { d: 500, alt: null }, { d: 1000, alt: null }] };
+  await enregistrerRandonnee(base);
+  const service = (alt: number) => vi.fn().mockImplementation(async (url: string) =>
+    url.includes('altimetrie') ? new Response(JSON.stringify({ elevations: Array(100).fill(alt) })) : Promise.reject(new TypeError('hors ligne')));
+  // Hors de la couverture de l'IGN, et l'autre service en panne : l'ancien profil reste.
+  vi.stubGlobal('fetch', service(-99999));
+  expect((await actualiser('trous'))!.rando.profil).toEqual(base.profil);
+  vi.stubGlobal('fetch', service(800));
+  const { profil } = (await actualiser('trous'))!.rando;
+  expect(profil.length).toBeGreaterThan(1);
+  expect(profil.every((p) => p.alt === 800)).toBe(true);
+});

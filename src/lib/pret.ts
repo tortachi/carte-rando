@@ -5,9 +5,9 @@ import { gareProche } from './correspondance';
 import { ajouterJours, formaterJour } from './dates';
 import { sansTrain } from './desserte';
 import { ecrireLitres, faitChaud, litres, MAX_LITRES, plusLongSansEau } from './eau';
-import { estBivouac, estGarde, etapesDe, type Etape } from './etapes';
-import { distance, positionA } from './geo';
-import { altitudeA, departLimite, formaterDistance, formaterDuree } from './temps';
+import { arriveeDeNuit, estBivouac, estGarde, etapesDe, type Etape } from './etapes';
+import { distance } from './geo';
+import { altitudeA, formaterDistance, formaterDuree } from './temps';
 import { aSurveiller, meteoNuit, peuSure, risquesNuit, vieille } from './meteo';
 
 export type Etat = 'manque' | 'attention' | 'bon' | 'attente';
@@ -39,21 +39,25 @@ const JOUR_MS = 86_400_000;
 const SAUVEGARDE_JOURS = 30;
 const liste = (noms: string[]): string => [...new Set(noms)].join(', ');
 
+const heureDite = (rando: Randonnee): string => (rando.heureDepart ?? '08:00').replace(/^0/, '').replace(':', ' h ');
+
 function controlerDate(rando: Randonnee, etapes: Etape[], jour: string): Point {
   const p = { id: 'date', titre: 'Jour du départ', action: 'jour' as const };
   if (!rando.depart) return { ...p, etat: 'attention', texte: 'Pas choisi : la météo et les trains sont vérifiés comme si vous partiez aujourd’hui.' };
   if (etapes.at(-1)!.date < jour) return { ...p, etat: 'manque', texte: `Le ${formaterJour(rando.depart)} est passé : choisissez un nouveau jour.` };
-  return { ...p, etat: 'bon', texte: `${formaterJour(rando.depart)}, à ${(rando.heureDepart ?? '08:00').replace(/^0/, '').replace(':', ' h ')}.` };
+  return { ...p, etat: 'bon', texte: `${formaterJour(rando.depart)}, à ${heureDite(rando)}.` };
 }
 
 function controlerDonnees(rando: Randonnee): Point {
   const p = { id: 'donnees', titre: 'Données du parcours', action: 'actualiser' as const };
   const manque = [
     ...rando.manques,
-    rando.profil.some((x) => x.alt === null) || !rando.profil.length ? 'altitudes' : '',
+    rando.profil.some((x) => x.alt !== null) || rando.manques.includes('relief') ? '' : 'altitudes',
     rando.lieux ? '' : 'lieux et points d’eau', rando.sorties ? '' : 'échappatoires', rando.zones ? '' : 'zones réglementées', rando.gares ? '' : 'gares',
   ].filter(Boolean);
-  return manque.length ? { ...p, etat: 'manque', texte: `Pas encore lu : ${liste(manque)}.` } : { ...p, etat: 'bon', texte: 'Altitudes, eau, échappatoires, zones et gares enregistrées.' };
+  if (manque.length) return { ...p, etat: 'manque', texte: `Pas encore lu : ${liste(manque)}.` };
+  if (rando.profil.some((x) => x.alt === null)) return { ...p, etat: 'attention', texte: 'Altitudes inconnues par endroits : montées et durées sous-estimées.' };
+  return { ...p, etat: 'bon', texte: 'Altitudes, eau, échappatoires, zones et gares enregistrées.' };
 }
 
 function controlerNuits(rando: Randonnee, etapes: Etape[], reglages: Reglages): Point {
@@ -61,18 +65,22 @@ function controlerNuits(rando: Randonnee, etapes: Etape[], reglages: Reglages): 
   const heures = etapes.reduce((s, e) => s + e.temps.heures, 0);
   const trop = etapes.filter((e) => e.temps.heures > reglages.heuresParJour + 0.01);
   if (etapes.length === 1) {
-    return trop.length
-      ? { ...p, etat: 'manque', texte: `${formaterDuree(heures)} de marche d’une traite : choisissez vos nuits.` }
+    if (trop.length) return { ...p, etat: 'manque', texte: `${formaterDuree(heures)} de marche d’une traite : choisissez vos nuits.` };
+    const nuit = arriveeDeNuit(rando, etapes[0]!);
+    return nuit
+      ? { ...p, etat: 'attention', texte: nuit === 'court' ? 'Jour trop court pour arriver avant la nuit.' : `En partant à ${heureDite(rando)}, arrivée de nuit : partez plus tôt.`, action: 'jour' }
       : { ...p, etat: 'bon', texte: `Faisable dans la journée, ${formaterDuree(heures)} de marche.` };
   }
   const bivouacs = etapes.filter((e) => estBivouac(e)).map((e) => ({ km: formaterDistance(e.a), avis: avisBivouac(rando, e.a, reglages) }));
   const interdits = bivouacs.filter((b) => b.avis.etat === 'interdit');
   if (interdits.length) return { ...p, etat: 'manque', texte: `Bivouac interdit à ${liste(interdits.map((b) => b.km))} du départ : dormez ailleurs.` };
   const flous = bivouacs.filter((b) => b.avis.etat === 'verifier');
-  const deNuit = etapes.filter((e) => !e.repos && departLimite(positionA(rando.ligne, e.a), e.date, e.temps.heures)?.deNuit);
+  const deNuit = etapes.filter((e) => arriveeDeNuit(rando, e) === 'court');
+  const tard = etapes.filter((e) => arriveeDeNuit(rando, e) === 'tard');
   const soucis = [
     trop.length ? `Plus de ${reglages.heuresParJour} h de marche : ${liste(trop.map((e) => formaterJour(e.date)))}.` : '',
     deNuit.length ? `Jour trop court pour l’étape : ${liste(deNuit.map((e) => formaterJour(e.date)))}.` : '',
+    tard.length ? `En partant à ${heureDite(rando)}, arrivée de nuit : ${liste(tard.map((e) => formaterJour(e.date)))}.` : '',
     flous.length ? `Règle du bivouac à vérifier à ${liste(flous.map((b) => b.km))} du départ.` : '',
   ].filter(Boolean);
   if (soucis.length) return { ...p, etat: 'attention', texte: soucis.join(' ') };
@@ -118,9 +126,9 @@ const rang = (date: string): 0 | 1 | 2 => ({ 0: 2, 6: 1 } as const)[new Date(`${
 
 /** Ce qui cloche avec la meilleure gare d'un bout, le jour où l'on y passe. */
 function souciGare(g: Transport, cle: 'depart' | 'arrivee', date: string): string {
-  if (sansTrain(g)) return `aucun train à ${g.nom}`;
+  if (sansTrain(g)) return `aucun train SNCF à ${g.nom}`;
   const { pied, vol, nonCalcule } = g[cle]!;
-  if (g.desserte && !g.desserte.trains[rang(date)]) return `aucun train ${JOURS[rang(date)]} à ${g.nom}`;
+  if (g.desserte && !g.desserte.trains[rang(date)]) return `aucun train SNCF ${JOURS[rang(date)]} à ${g.nom}`;
   return pied === undefined && !nonCalcule ? `${g.nom} est à ${formaterDistance(vol)}, trop loin à pied` : '';
 }
 
