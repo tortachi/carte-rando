@@ -6,7 +6,7 @@ import { extraireProfil } from '../src/lib/elevation';
 import { texteSuivi } from '../src/lib/etat';
 import { couperTrace, ecrireGpx, nomFichier } from '../src/lib/gpx';
 import { ecrirePartage, lirePartage } from '../src/lib/partage';
-import { enGrandeBretagne, sms114Possible } from '../src/lib/territoires';
+import { enGrandeBretagne, fuseauDe, sms114Possible } from '../src/lib/territoires';
 import { lienSms, localiser, messageSecours, replis } from '../src/lib/secours';
 import { departLimite, soleil } from '../src/lib/temps';
 import { REGLAGES_PAR_DEFAUT, type PoiSurTrace, type Randonnee } from '../src/types';
@@ -48,7 +48,13 @@ describe('position donnée aux secours', () => {
     expect(dire({ releve: releve([6.05, 45], 1), d: 3900 })).toMatchObject({ origine: 'gps', message: expect.stringMatching(/Position GPS à 8 m près.*45\.00000, 6\.05000\nAltitude : environ 1497 m/) });
     expect(dire({ releve: releve([6.05, 45], 40), d: 3900 }).message).toContain('Dernière position GPS connue');
     expect(dire({ releve: null, d: 3900 }, point(2))).toMatchObject({ origine: 'ancienne', d: 3925 });
-    expect(dire({ releve: null, d: 3900, touche: true }, point(2)).message).toContain('indiquée sur la carte, sans GPS');
+    const touche = (position: [number, number], minutes: number) => ({ position, date: maintenant - minutes * 60_000 });
+    expect(dire({ releve: null, d: 3900, touche: touche([6.05, 45], 1) }, point(2)).message).toMatch(/indiquée à la main sur la carte, sans GPS, le .*45\.00000, 6\.05000/);
+    // Hors du tracé : l'endroit touché, pas le point du tracé le plus proche.
+    expect(dire({ releve: null, d: 100, touche: touche([6.05, 45.018], 1) })).toMatchObject({ position: [6.05, 45.018], altitude: null, ecart: expect.closeTo(2000, -2), message: expect.stringContaining('45.01800, 6.05000') });
+    // Une mesure toute récente, ou plus récente que le toucher, passe devant.
+    expect(dire({ releve: null, d: 100, touche: touche([6.01, 45], 1) }, point(0.05)).origine).toBe('gps');
+    expect(dire({ releve: null, d: 100, touche: touche([6.01, 45], 180) }, point(2)).origine).toBe('ancienne');
     expect(dire({ releve: null, d: 3900 }).message).toContain('incertaine');
   });
   it('loin du tracé, part du point le plus proche et tait l’altitude', () => {
@@ -65,6 +71,14 @@ describe('position donnée aux secours', () => {
   it('ne propose le SMS au 114 que là où il existe', () => {
     expect([[5.7, 45.2], [55.5, -21.1], [166.4, -22.2], [-6.2, 57.3]].map((p) => sms114Possible(p as [number, number]))).toEqual([true, true, false, false]);
     expect([[-6.2, 57.3], [-9, 53], [5.7, 45.2]].map((p) => enGrandeBretagne(p as [number, number]))).toEqual([true, false, false]);
+    // Voisins de la France : Cornouailles (jusqu'à Land's End), Dartmoor, Aoste, Zermatt, Bilbao.
+    const voisins: [number, number][] = [[-4.9, 50.3], [-5.7, 50.07], [-3.9, 50.6], [7.32, 45.74], [7.75, 46.02], [-2.9, 43.2]];
+    expect(voisins.map(sms114Possible)).toEqual([false, false, false, false, false, false]);
+    expect(voisins.map(enGrandeBretagne)).toEqual([true, true, true, false, false, false]);
+    expect(voisins.map(fuseauDe)).toEqual(['Europe/London', 'Europe/London', 'Europe/London', 'Europe/Paris', 'Europe/Paris', 'Europe/Paris']);
+    // Frontières, caps et îles de France.
+    const france: [number, number][] = [[6.865, 45.833], [7.13, 44.12], [-0.14, 42.77], [1.73, 42.5], [8.23, 48.97], [2.54, 51.08], [-5.1, 48.46], [-2.35, 46.71], [9.2, 41.37], [9.45, 42.95], [7.5, 43.78], [-1.78, 43.37], [3.17, 42.43], [6.4, 43.0], [6.2, 43.0], [-3.01, 48.85], [-4.85, 48.04], [-2.87, 47.34], [1.6, 50.87], [-1.94, 49.72]];
+    expect(france.filter((p) => !sms114Possible(p) || enGrandeBretagne(p) || fuseauDe(p) !== 'Europe/Paris')).toEqual([]);
   });
 });
 

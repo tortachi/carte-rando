@@ -8,6 +8,7 @@ import { horsDeFrance, profilIgn } from './elevation';
 import { pointsHauts, releverMeteo } from './meteo';
 import { telechargerRelief } from './relief';
 import { distance, longueur } from './geo';
+import { sansRelief } from './temps';
 import { direChangements, fusionner, portionDe, type Halte } from './ravitaillement';
 import { achatsEtArrets, commercesLeLong, passagesCommerces, toutLeLong } from './sources/commerces';
 import { reprendreContacts } from './sources/contacts';
@@ -26,7 +27,7 @@ export interface Actualisation {
 export async function actualiser(id: string, surPartiel?: (r: Randonnee) => void): Promise<Actualisation | null> {
   const avant = await lireRandonnee(id);
   if (!avant) return null;
-  const reliefManquant = !avant.profil.some((p) => p.alt !== null);
+  const reliefManquant = sansRelief(avant.profil);
   // Des trous restent quand le service des altitudes étrangères n'a pas répondu : on réessaie, sans rien perdre.
   const trous = (p: Randonnee['profil']) => p.filter((x) => x.alt === null).length;
   const relu = reliefManquant || trous(avant.profil) ? await profilIgn(avant.ligne).catch(() => null) : null;

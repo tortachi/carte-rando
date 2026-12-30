@@ -1,8 +1,8 @@
 // Proposition des nuits selon la durée de marche visée par jour.
-import type { MeteoJour, PointProfil, PoiSurTrace, Randonnee, Reglages } from '../types';
+import type { PointProfil, PoiSurTrace, Randonnee, Reglages } from '../types';
 import { ajouterJours, aujourdHui, instantA } from './dates';
 import { longueur, positionA } from './geo';
-import { meteoEtape } from './meteo';
+import { meteoEtape, type Prevision } from './meteo';
 import { departLimite, tempsRestant, type Restant } from './temps';
 import { fuseauDe } from './territoires';
 
@@ -15,7 +15,7 @@ export interface Etape {
   temps: Restant;
   /** Journée sur place : on dort au même refuge que la veille. */
   repos: boolean;
-  prevision: { alt: number; jour: MeteoJour } | null;
+  prevision: Prevision | null;
 }
 
 export const MAX_NUITS_SUR_PLACE = 5;

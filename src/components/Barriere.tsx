@@ -4,7 +4,15 @@ import { noter } from '../lib/erreurs';
 import { demanderSansRando } from '../lib/relance';
 import JournalErreurs from './JournalErreurs';
 
-export default class Barriere extends Component<{ children: ReactNode }, { erreur: boolean }> {
+interface Props {
+  children: ReactNode;
+  /** Une seule partie de l'écran : le reste de l'appli continue. Sans nom, c'est l'appli entière. */
+  partie?: string;
+  /** Montré à la place, sous le message. */
+  secours?: ReactNode;
+}
+
+export default class Barriere extends Component<Props, { erreur: boolean }> {
   override state = { erreur: false };
 
   static getDerivedStateFromError() {
@@ -12,11 +20,22 @@ export default class Barriere extends Component<{ children: ReactNode }, { erreu
   }
 
   override componentDidCatch(erreur: unknown) {
-    noter('affichage', erreur);
+    noter(this.props.partie ? `affichage, ${this.props.partie}` : 'affichage', erreur);
   }
 
   override render() {
     if (!this.state.erreur) return this.props.children;
+    const { partie, secours } = this.props;
+    if (partie) {
+      return (
+        <div className="alerte" role="alert">
+          <p>⚠ Cette partie s’est arrêtée : {partie}. Le reste de l’appli continue.</p>
+          <button type="button" className="btn" onClick={() => this.setState({ erreur: false })}>Réessayer</button>
+          <p>Urgence : <a href="tel:112">appeler le 112</a></p>
+          {secours}
+        </div>
+      );
+    }
     return (
       <div className="panne" role="alert">
         <h1>L’affichage s’est arrêté</h1>

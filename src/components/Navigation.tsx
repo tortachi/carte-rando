@@ -20,6 +20,7 @@ import { altitudeA, coucherSoleil, formaterDistance, formaterDuree, formaterHeur
 import type { PoiSurTrace, Randonnee, Reglages } from '../types';
 import { noter } from '../lib/erreurs';
 import { dire, taire, voixDisponible } from '../lib/voix';
+import Barriere from './Barriere';
 import ChangerPlan from './ChangerPlan';
 import FicheRefuge from './FicheRefuge';
 import LigneMeteo, { LigneNuit } from './LigneMeteo';
@@ -218,7 +219,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
       <div className="reperes">
         {reperes.map((r) => <button key={r.texte} type="button" className={r.danger ? 'repere-nav danger' : 'repere-nav'} onClick={() => aller(r.ou)}>{r.texte}</button>)}
       </div>
-      <Secours rando={rando} suivi={suivi} total={total} reglages={reglages} />
+      <Barriere partie="le secours"><Secours rando={rando} suivi={suivi} total={total} reglages={reglages} /></Barriere>
       <div className="ligne">
         {suivi.actif && !suivre && <button type="button" className="btn" onClick={surRecentrer}>Recentrer</button>}
         <button type="button" className="btn" onClick={() => { if (!suivi.actif) suivi.demarrer(); setPoche(true); }}>Mode poche</button>

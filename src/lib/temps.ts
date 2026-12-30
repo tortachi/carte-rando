@@ -20,6 +20,9 @@ export function denivele(altitudes: (number | null)[], seuil = 8): { plus: numbe
   return { plus: Math.round(plus), moins: Math.round(moins) };
 }
 
+/** Aucune altitude, ou zéro partout : certains logiciels écrivent « 0 » faute de la connaître. */
+export const sansRelief = (profil: Pick<PointProfil, 'alt'>[]): boolean => !profil.some((p) => p.alt);
+
 /** Rang du premier point du profil à `d` ou au-delà, par dichotomie ; la longueur du profil s'il n'y en a pas. */
 function rangA(profil: PointProfil[], d: number): number {
   let [bas, haut] = [0, profil.length];
@@ -84,7 +87,7 @@ export function tempsRestant(
 ): Restant {
   const { vitesseKmh, monteeMh } = allure;
   const metres = Math.max(0, a - de);
-  const reliefConnu = profil.some((p) => p.alt !== null);
+  const reliefConnu = !sansRelief(profil);
   const altitudes = reliefConnu && metres > 0
     ? [altitudeA(profil, de), ...profil.slice(rangA(profil, de), rangA(profil, a)).filter((p) => p.d > de).map((p) => p.alt), altitudeA(profil, a)]
     : [];

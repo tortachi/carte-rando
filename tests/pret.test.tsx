@@ -7,7 +7,7 @@ import { REGLAGES_PAR_DEFAUT, type MeteoJour, type PoiSurTrace, type Randonnee, 
 
 const JOUR = '2027-01-15'; // un vendredi
 const MAINTENANT = Date.parse(`${JOUR}T08:00:00Z`);
-const jours = (c: Partial<MeteoJour> = {}): MeteoJour[] => [0, 1, 2, 3].map((i) => ({ date: `2027-01-${15 + i}`, code: 1, tmin: 4, tmax: 12, pluie: 0, proba: 0, rafales: 20, ...c }));
+const jours = (c: Partial<MeteoJour> = {}): MeteoJour[] => [0, 1, 2, 3].map((i) => ({ date: `2027-01-${15 + i}`, code: 1, tmin: 4, tmax: 12, pluie: 0, proba: 0, rafales: 20, nuit: { tmin: 4, pluie: 0, rafales: 10, orage: false }, ...c }));
 const gare = (id: string, bout: 'depart' | 'arrivee', c: Partial<Transport> = {}): Transport => ({
   id, nom: `Gare ${id}`, type: 'train', position: [6, 45], d: 0, ecart: 100, [bout]: { vol: 500, pied: 600 },
   desserte: { trains: [20, 5, 4], cars: 0, du: '2027-01-11', au: '2027-02-07' }, ...c,

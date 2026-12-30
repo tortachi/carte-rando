@@ -37,8 +37,9 @@ export function enchainer(bouts: Bout[]): Bout {
   for (const b of bouts) {
     // Le petit trou entre deux bouts compte dans la longueur du tracé, donc aussi dans le profil.
     const debut = ligne.length ? longueur(ligne) + distance(ligne.at(-1)!, b.ligne[0]!) : 0;
-    ligne.push(...(ligne.length && distance(ligne.at(-1)!, b.ligne[0]!) < 0.5 ? b.ligne.slice(1) : b.ligne));
-    profil.push(...b.profil.map((p) => ({ d: p.d + debut, alt: p.alt })));
+    // Un par un : un long GPX dépasse le nombre d'arguments permis à « push(...) ».
+    for (const p of ligne.length && distance(ligne.at(-1)!, b.ligne[0]!) < 0.5 ? b.ligne.slice(1) : b.ligne) ligne.push(p);
+    for (const p of b.profil) profil.push({ d: p.d + debut, alt: p.alt });
   }
   return { ligne, profil };
 }

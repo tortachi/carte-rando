@@ -25,8 +25,9 @@ export function lireGpx(texte: string, nomParDefaut: string): Trace {
   if (!morceaux.length) throw new Error('Aucun tracé dans ce fichier.');
   const nom = doc.querySelector('trk > name, rte > name')?.textContent?.trim() || nomParDefaut;
   const premier = morceaux[0]!.map((p) => altitudes.get(cle(p)) ?? null);
+  // Zéro partout : le logiciel ne connaissait pas les altitudes. L'IGN les donnera.
   const couvert = premier.filter((a) => a !== null).length > premier.length * 0.9;
-  return { nom, source: 'gpx', morceaux, altitudes: couvert ? premier : undefined };
+  return { nom, source: 'gpx', morceaux, altitudes: couvert && premier.some((a) => a) ? premier : undefined };
 }
 
 const echapper = (s: string): string =>

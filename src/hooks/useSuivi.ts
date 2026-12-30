@@ -6,6 +6,7 @@ import { ajouterAuJournal, ecrireValeur, effacerSuivi, lireValeur } from '../lib
 import { noter, noterDans } from '../lib/erreurs';
 import { cumul, distance, situer } from '../lib/geo';
 import { dire, preparerVoix } from '../lib/voix';
+import type { Touche } from '../lib/secours';
 import { useEcranAllume } from './useEcranAllume';
 import { creerDetecteur, distanceAuTrace, suivrePosition, type Releve } from '../lib/gps';
 
@@ -14,6 +15,8 @@ const RAPPEL_MS = 60_000;
 const PAS_ENREGISTRE_M = 20;
 /** Sans position exploitable pendant ce délai, le tracé n'est plus surveillé : on prévient une fois et on relance le GPS. */
 export const SILENCE_MS = 300_000;
+/** Au-delà, on n'a pas touché le parcours : l'avancement reste celui d'avant. */
+const TOUCHER_M = 1000;
 const RONDE_MS = 30_000;
 /** Appli fermée par le téléphone depuis moins longtemps : on est sans doute encore en marche. */
 export const REPRISE_MS = 3 * 3_600_000;
@@ -32,7 +35,7 @@ export interface Suivi {
   /** Téléphone plein : la trace marchée ne s'écrit plus. */
   tracePerdue?: boolean;
   /** On s'est situé soi-même en touchant la carte, depuis l'ouverture. */
-  touche?: boolean;
+  touche?: Touche | null;
   releve: Releve | null;
   ecart: number | null;
   hors: boolean;
@@ -50,7 +53,7 @@ export interface Suivi {
 export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
   const [actif, setActif] = useState(false);
   const [repris, setRepris] = useState(false);
-  const [touche, setTouche] = useState(false);
+  const [touche, setTouche] = useState<Touche | null>(null);
   const [tracePerdue, setTracePerdue] = useState(false);
   const [releve, setReleve] = useState<Releve | null>(null);
   const [ecart, setEcart] = useState<number | null>(null);
@@ -86,7 +89,7 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
   useEffect(() => {
     couper();
     setD(0);
-    setTouche(false);
+    setTouche(null);
     dernier.current = { d: null, enregistre: -Infinity, journal: null, alerte: 0, utile: 0, marque: 0, prevenu: false };
     if (!rando) return;
     let abandonne = false;
@@ -136,7 +139,7 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
     const detecter = creerDetecteur(() => options.current.seuilM);
     const distances = cumul(rando.ligne);
     setActif(true);
-    setTouche(false);
+    setTouche(null);
     setMessage('Recherche du GPS…');
     void ecrireValeur('enMarche', { rando: rando.id, date: Date.now() } satisfies EnMarche).catch(() => {});
     dernier.current.utile = dernier.current.marque = Date.now();
@@ -223,8 +226,10 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
   const situerA = useCallback(
     (p: Position) => {
       if (!rando || stop.current) return;
-      avancer(situer(rando.ligne, cumul(rando.ligne), p, null).d);
-      setTouche(true);
+      setTouche({ position: p, date: Date.now() });
+      // Sur un aller-retour, le dernier avancement dit de quel passage il s'agit ; loin du tracé, il ne change pas.
+      const { d: x, ecart: e } = situer(rando.ligne, cumul(rando.ligne), p, dernier.current.d);
+      if (e < TOUCHER_M) avancer(x);
     },
     [rando, avancer],
   );
@@ -232,6 +237,7 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
   const recommencer = useCallback(async () => {
     if (!rando) return;
     arreter();
+    setTouche(null);
     await effacerSuivi(rando.id);
     dernier.current = { d: null, enregistre: -Infinity, journal: null, alerte: 0, utile: 0, marque: 0, prevenu: false };
     setD(0);
