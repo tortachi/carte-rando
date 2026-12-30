@@ -1,7 +1,7 @@
 // Liste du sac à cocher, adaptée à la rando et à la météo relevée.
 import { useMemo, useState, type FormEvent } from 'react';
 import { preparerSac } from '../lib/sac';
-import type { Randonnee, Reglages } from '../types';
+import type { Complet, Randonnee, Reglages } from '../types';
 
 interface Props {
   rando: Randonnee;
@@ -10,9 +10,10 @@ interface Props {
 }
 
 export default function Sac({ rando, reglages, surModifier }: Props) {
+  const { pois, lieux, commerces, signalements, nuits, profil, meteo, pentes, depart, ligne } = rando;
   const { rayons, meteoConnue } = useMemo(
-    () => preparerSac(rando, reglages),
-    [rando.pois, rando.lieux, rando.commerces, rando.signalements, rando.nuits, rando.profil, rando.meteo, rando.pentes, rando.depart, rando.ligne, reglages],
+    () => preparerSac({ pois, lieux, commerces, signalements, nuits, profil, meteo, pentes, depart, ligne } satisfies Complet<typeof preparerSac>, reglages),
+    [pois, lieux, commerces, signalements, nuits, profil, meteo, pentes, depart, ligne, reglages],
   );
   const [ajout, setAjout] = useState('');
   const perso = rando.sacPerso ?? [];

@@ -82,8 +82,8 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCoule
     pentesIgn: L.tileLayer(CALQUE_PENTES.url, { opacity: 0.55, maxZoom: 19, maxNativeZoom: CALQUE_PENTES.zoomMax, zIndex: 5, attribution: 'Pentes © IGN' }),
     sentiers: L.tileLayer(SENTIERS.url, { maxZoom: 19, maxNativeZoom: SENTIERS.zoomMax, zIndex: 6, attribution: SENTIERS.attribution }),
   });
-  const actions = useRef({ surDeplacement, surAppui, surFondEnPanne, surPointDeplace, enDessin: Boolean(dessin) });
-  actions.current = { surDeplacement, surAppui, surFondEnPanne, surPointDeplace, enDessin: Boolean(dessin) };
+  const actions = useRef({ surDeplacement, surAppui, surFondEnPanne, surPointDeplace, enDessin: Boolean(dessin), dessin });
+  actions.current = { surDeplacement, surAppui, surFondEnPanne, surPointDeplace, enDessin: Boolean(dessin), dessin };
 
   useEffect(() => {
     const m = L.map(conteneur.current!, { zoomControl: false }).setView([45.6, 3.5], 6);
@@ -270,13 +270,14 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCoule
 
   useEffect(() => {
     const groupe = calques.current.dessin.clearLayers();
-    if (!dessin) return;
-    for (const t of dessin.troncons) {
+    const trace = actions.current.dessin;
+    if (!trace) return;
+    for (const t of trace.troncons) {
       L.polyline(t.ligne.map(latlng), { color: '#fff', weight: 8, opacity: 0.9, interactive: false }).addTo(groupe);
       L.polyline(t.ligne.map(latlng), { color: '#1668d9', weight: 4, interactive: false, ...(t.droit ? { dashArray: '4 8' } : {}) }).addTo(groupe);
     }
-    dessin.points.forEach((p, i) => {
-      const bout = i === 0 ? ' debut' : i === dessin.points.length - 1 ? ' fin' : '';
+    trace.points.forEach((p, i) => {
+      const bout = i === 0 ? ' debut' : i === trace.points.length - 1 ? ' fin' : '';
       const titre = i === 0 ? 'Départ du tracé' : `Point ${i + 1} du tracé`;
       const m = L.marker(latlng(p), { draggable: true, icon: L.divIcon({ className: `point${bout}`, html: '<i></i>', iconSize: [36, 36] }), title: titre, alt: titre, zIndexOffset: 1000 });
       m.on('dragend', () => actions.current.surPointDeplace?.(i, [m.getLatLng().lng, m.getLatLng().lat]));

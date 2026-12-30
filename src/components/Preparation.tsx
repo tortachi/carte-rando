@@ -5,6 +5,7 @@ import AvantDepart from './AvantDepart';
 import Partie, { allerA } from './Partie';
 import { actualiser, actualiserCommerces, revoirVillage } from '../lib/actualiser';
 import { aujourdHui } from '../lib/dates';
+import { useFigee } from '../hooks/useFigee';
 import { noter, noterDans } from '../lib/erreurs';
 import { auPlus } from '../lib/http';
 import { compterManquantes, tuilesPour } from '../lib/cartes';
@@ -373,11 +374,14 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
   }, []);
 
   // Lieux, échappatoires et relief : lus une fois d'office, dès qu'il y a du réseau.
+  const actuelle = useRef({ rando, surRando, surChangement, rafraichir, lireCommerces });
+  actuelle.current = { rando, surRando, surChangement, rafraichir, lireCommerces };
   const tente = useRef(false);
   useEffect(() => {
-    if (tente.current || !navigator.onLine || (rando.lieux && rando.releves?.lieux && rando.sorties && rando.zones && rando.gares && rando.releves?.logements && rando.releves.relief)) return;
+    const { rando: r, rafraichir: lire } = actuelle.current;
+    if (tente.current || !navigator.onLine || (r.lieux && r.releves?.lieux && r.sorties && r.zones && r.gares && r.releves?.logements && r.releves.relief)) return;
     tente.current = true;
-    void rafraichir();
+    void lire();
   }, []);
 
   const [achats, setAchats] = useState<'' | 'lecture' | 'echec'>('');
@@ -396,36 +400,35 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
   }
   const achatsTentes = useRef(false);
   useEffect(() => {
-    if (achatsTentes.current || !navigator.onLine || rando.commerces) return;
+    if (achatsTentes.current || !navigator.onLine || actuelle.current.rando.commerces) return;
     achatsTentes.current = true;
-    void lireCommerces();
+    void actuelle.current.lireCommerces();
   }, []);
 
+  const { ligne } = useFigee(rando);
   const [relief, setRelief] = useState<Relief | null>(null);
   useEffect(() => {
     let abandonne = false;
-    void lireRelief(rando.ligne).then((r) => !abandonne && setRelief(r)).catch(noterDans('relief gardé'));
+    void lireRelief(ligne).then((r) => !abandonne && setRelief(r)).catch(noterDans('relief gardé'));
     return () => {
       abandonne = true;
     };
-  }, [rando.id, rando.releves?.relief]);
+  }, [ligne, rando.releves?.relief]);
 
   // Pentes : calculées une fois le relief complet, sans réseau.
-  const actuelle = useRef(rando);
-  actuelle.current = rando;
   useEffect(() => {
     if (!relief || !rando.releves?.relief || rando.pentes) return;
     let abandonne = false;
-    void chercherPentes(relief, rando.ligne).then(async (pentes) => {
+    void chercherPentes(relief, ligne).then(async (pentes) => {
       if (abandonne) return;
-      surRando({ ...actuelle.current, pentes });
+      actuelle.current.surRando({ ...actuelle.current.rando, pentes });
       await modifierRandonnee(rando.id, () => ({ pentes }));
-      await surChangement();
+      await actuelle.current.surChangement();
     }).catch(noterDans('pentes'));
     return () => {
       abandonne = true;
     };
-  }, [relief, rando.id, rando.releves?.relief, rando.pentes]);
+  }, [relief, ligne, rando.id, rando.releves?.relief, rando.pentes]);
 
   function modifier(changement: Partial<Randonnee>) {
     surRando({ ...rando, ...changement }); // tout de suite : une case contrôlée par React reviendrait sinon en arrière

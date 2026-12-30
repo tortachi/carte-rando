@@ -1,5 +1,5 @@
 // Liste du sac, déduite de la rando : nuits, saison, altitude, météo et eau.
-import type { Randonnee, Reglages } from '../types';
+import type { Parties, Randonnee, Reglages } from '../types';
 import { estCamping, estGarde, etapesDe } from './etapes';
 import { ecrireLitres, faitChaud, litres, MAX_LITRES, plusLongSansEau } from './eau';
 import { plusLongSansCourses } from './ravitaillement';
@@ -21,7 +21,7 @@ export interface Rayon {
   affaires: Affaire[];
 }
 
-export function preparerSac(rando: Randonnee, reglages: Reglages): { rayons: Rayon[]; meteoConnue: boolean } {
+export function preparerSac(rando: Parties<'pois' | 'lieux' | 'commerces' | 'signalements' | 'nuits' | 'profil' | 'meteo' | 'pentes' | 'depart' | 'ligne'>, reglages: Reglages): { rayons: Rayon[]; meteoConnue: boolean } {
   const etapes = etapesDe(rando, reglages);
   const total = etapes.at(-1)!.a;
   const nuits = rando.pois.filter((p) => rando.nuits.includes(p.id) && p.type === 'refuge');

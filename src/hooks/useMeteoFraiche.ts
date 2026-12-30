@@ -51,7 +51,7 @@ export function useMeteoFraiche(rando: Randonnee, surModifier: (c: Partial<Rando
       window.removeEventListener('online', siVieille);
       document.removeEventListener('visibilitychange', siVieille);
     };
-  }, [rando.id]);
+  }, [rando.id, lire]);
 
   return { etat, lire };
 }

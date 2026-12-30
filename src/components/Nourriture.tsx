@@ -3,14 +3,15 @@ import { memo, useMemo } from 'react';
 import { formaterJour } from '../lib/dates';
 import { direRepas, prevoirVivres } from '../lib/nourriture';
 import { direHoraires } from '../lib/ravitaillement';
-import type { Randonnee, Reglages } from '../types';
+import type { Complet, Randonnee, Reglages } from '../types';
 
 const km = (m: number) => (m / 1000).toFixed(1).replace('.', ',');
 const kilos = (x: number) => `${x.toFixed(1).replace('.', ',')} kg`;
 const GRAMMES = [500, 600, 700, 800, 900, 1000];
 
 function Nourriture({ rando, reglages, surReglages }: { rando: Randonnee; reglages: Reglages; surReglages: (r: Reglages) => void }) {
-  const v = useMemo(() => prevoirVivres(rando, reglages), [rando.commerces, rando.signalements, rando.pois, rando.nuits, rando.ligne, rando.profil, rando.depart, reglages]);
+  const { commerces, signalements, pois, nuits, ligne, profil, depart } = rando;
+  const v = useMemo(() => prevoirVivres({ commerces, signalements, pois, nuits, ligne, profil, depart } satisfies Complet<typeof prevoirVivres>, reglages), [commerces, signalements, pois, nuits, ligne, profil, depart, reglages]);
   if (!v) return null;
   const pire = Math.max(0, ...v.achats.map((a) => a.kg));
   return (

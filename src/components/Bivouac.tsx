@@ -2,11 +2,12 @@
 import { useMemo, useState } from 'react';
 import { avisBivouac, creerBivouac, joursPossibles, TITRES_AVIS } from '../lib/bivouac';
 import { interditsLocaux, REGLES_LOCALES_RELEVEES_LE } from '../lib/reglesLocales';
-import type { PoiSurTrace, Randonnee, Reglages } from '../types';
+import type { Complet, PoiSurTrace, Randonnee, Reglages } from '../types';
 
 /** `bref` : la règle générale (sans source propre), la même partout, est écrite une seule fois ailleurs. */
 export function AvisBivouac({ rando, d, reglages, bref = false }: { rando: Randonnee; d: number; reglages: Reglages; bref?: boolean }) {
-  const avis = useMemo(() => avisBivouac(rando, d, reglages), [rando.ligne, rando.profil, rando.zones, rando.sorties, rando.depart, rando.nuits, d, reglages]);
+  const { ligne, profil, zones, sorties, depart, nuits } = rando;
+  const avis = useMemo(() => avisBivouac({ ligne, profil, zones, sorties, depart, nuits } satisfies Complet<typeof avisBivouac>, d, reglages), [ligne, profil, zones, sorties, depart, nuits, d, reglages]);
   return (
     <span className={avis.etat === 'interdit' ? 'trop' : 'note'}>
       <strong>{TITRES_AVIS[avis.etat]}.</strong> {bref && avis.etat === 'libre' && !avis.lien ? 'Règle générale plus bas.' : avis.texte}{avis.lien && <> <a href={avis.lien} target="_blank" rel="noopener noreferrer">Source</a></>}
@@ -16,9 +17,10 @@ export function AvisBivouac({ rando, d, reglages, bref = false }: { rando: Rando
 
 /** Où un arrêté local interdit la tente : à savoir avant de choisir ses nuits. */
 export function InterditsLocaux({ rando }: { rando: Randonnee }) {
-  const jours = joursPossibles(rando);
+  const { ligne } = rando;
+  const jours = joursPossibles(rando)?.join();
   // Le nombre de jours compte, pas les nuits choisies : cocher une case ne refait pas le calcul.
-  const liste = useMemo(() => interditsLocaux(rando, jours), [rando.ligne, jours?.join()]);
+  const liste = useMemo(() => interditsLocaux({ ligne }, jours?.split(',') ?? null), [ligne, jours]);
   const km = (m: number) => (m / 1000).toFixed(1).replace('.', ',');
   if (!liste.length) return null;
   return (
