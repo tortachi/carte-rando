@@ -1,6 +1,7 @@
 // « Où partir ? » : un mois, un nombre de jours, et les randos des massifs classées.
 import { useEffect, useMemo, useState } from 'react';
 import { lireCatalogue, type Catalogue } from '../lib/catalogue';
+import { noter } from '../lib/erreurs';
 import type { Acces } from '../lib/fiche';
 import { MASSIFS } from '../lib/massifs';
 import { bonsMois, departDuMois, direMois, nomMois, suggerer, tropLongs, type Suggestion } from '../lib/ouPartir';
@@ -67,7 +68,13 @@ export default function OuPartir({ reglages, surReglages, surOuvrir }: Props) {
   const [jours, setJours] = useState(4);
   const [tout, setTout] = useState(false);
   useEffect(() => {
-    if (ouvert) void lireCatalogue().then(setCatalogue, () => setPanne(true));
+    if (ouvert) void lireCatalogue().then((c) => {
+      setCatalogue(c);
+      setPanne(false);
+    }, (e) => {
+      noter('catalogue des randos', e);
+      setPanne(true);
+    });
   }, [ouvert]);
   const liste = useMemo(() => (catalogue ? suggerer(catalogue.fiches, { mois, jours, reglages }, DEPUIS) : []), [catalogue, mois, jours, reglages]);
   const longs = useMemo(() => (catalogue ? tropLongs(catalogue.fiches, { mois, jours, reglages }, DEPUIS) : []), [catalogue, mois, jours, reglages]);

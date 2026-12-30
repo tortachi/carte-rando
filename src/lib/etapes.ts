@@ -3,7 +3,7 @@ import type { PointProfil, PoiSurTrace, Randonnee, Reglages } from '../types';
 import { ajouterJours, aujourdHui, instantA } from './dates';
 import { longueur, positionA } from './geo';
 import { meteoEtape, type Prevision } from './meteo';
-import { departLimite, tempsRestant, type Restant } from './temps';
+import { avecDetour, departLimite, tempsRestant, type Restant } from './temps';
 import { fuseauDe } from './territoires';
 
 export interface Etape {
@@ -12,7 +12,10 @@ export interface Etape {
   date: string;
   de: number;
   a: number;
+  /** Détours jusqu'aux hébergements compris. */
   temps: Restant;
+  /** Mètres hors du tracé, du refuge de la veille puis jusqu'à celui du soir. */
+  detour: number;
   /** Journée sur place : on dort au même refuge que la veille. */
   repos: boolean;
   prevision: Prevision | null;
@@ -30,15 +33,19 @@ export function etapesDe(rando: Randonnee, reglages: Reglages): Etape[] {
   const nuits = nuitsPrevues(rando, total);
   const depart = rando.depart ?? aujourdHui();
   let de = 0;
-  return [...nuits, { id: 'arrivee', nom: 'Arrivée', d: total }].map((fin, i, toutes) => {
+  let quitte = 0;
+  return [...nuits, { id: 'arrivee', nom: 'Arrivée', d: total, ecart: 0 }].map((fin, i, toutes) => {
     const date = ajouterJours(depart, i);
+    const repos = i > 0 && toutes[i - 1]!.id === fin.id;
+    const detour = repos ? 0 : quitte + fin.ecart;
     const etape = {
       id: fin.id, nom: fin.nom, date, de, a: fin.d,
-      temps: tempsRestant(rando.profil, de, fin.d, reglages),
-      repos: i > 0 && toutes[i - 1]!.id === fin.id,
+      temps: avecDetour(tempsRestant(rando.profil, de, fin.d, reglages), detour, reglages), detour,
+      repos,
       prevision: meteoEtape(rando.meteo, date, de, fin.d),
     };
     de = fin.d;
+    quitte = fin.ecart;
     return etape;
   });
 }
@@ -83,17 +90,21 @@ export function proposerNuits(
   reglages: Reglages,
   /** Sous la tente : tous les `pois` comptent, du mieux (0) au moins bien placé. */
   preference?: (p: PoiSurTrace) => number,
+  /** Écart au tracé de l'endroit d'où l'on part. */
+  ecartDepart = 0,
 ): { nuits: string[]; depasse: boolean } {
   const refuges = candidats(pois, total).filter((p) => preference || !estCamping(p));
   const malus = refuges.map(preference ?? ((p) => (estGarde(p) ? 0 : 1)));
   const bornes = [0, ...refuges.map((r) => r.d), total];
+  const ecarts = [ecartDepart, ...refuges.map((r) => r.ecart), 0];
   const couts: Cout[] = [[0, 0, 0, 0]];
   const depuis: number[] = [0];
   for (let j = 1; j < bornes.length; j++) {
     for (let i = j - 1; i >= 0; i--) {
-      const h = tempsRestant(profil, bornes[i]!, bornes[j]!, reglages).heures;
-      // En reculant, la journée ne fait que s'allonger : elle dépasse déjà plus que le meilleur découpage trouvé.
-      if (couts[j] && h - reglages.heuresParJour > couts[j]![0] + 1e-9) break;
+      const trajet = avecDetour(tempsRestant(profil, bornes[i]!, bornes[j]!, reglages), ecarts[j], reglages);
+      const h = avecDetour(trajet, ecarts[i], reglages).heures;
+      // En reculant, la journée ne fait que s'allonger (hors détour du matin) : elle dépasse déjà plus que le meilleur découpage trouvé.
+      if (couts[j] && trajet.heures - reglages.heuresParJour > couts[j]![0] + 1e-9) break;
       const c: Cout = [
         couts[i]![0] + Math.max(0, h - reglages.heuresParJour),
         couts[i]![1] + 1,

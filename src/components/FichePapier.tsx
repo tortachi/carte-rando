@@ -17,19 +17,23 @@ import Profil from './Profil';
 
 const km = (d: number) => (d / 1000).toFixed(1).replace('.', ',');
 const MAX_LIGNES = 14;
+const MAX_EAUX = 30;
+const MAX_MAGASINS = 20;
+/** Une liste coupée sans le dire ferait croire qu'il n'y a plus rien après. */
+const suite = (total: number, max: number) => (total > max ? ` · … et ${total - max} de plus dans l’appli` : '');
 
 function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages }) {
   const etapes = etapesDe(rando, reglages);
   // Tous les refuges de nuit d'abord : si la liste est longue, ce ne sont pas eux qu'on perd.
-  const refuges = rando.pois
-    .filter((p) => p.type === 'refuge')
+  const tousRefuges = rando.pois.filter((p) => p.type === 'refuge');
+  const refuges = [...tousRefuges]
     .sort((a, b) => Number(rando.nuits.includes(b.id)) - Number(rando.nuits.includes(a.id)))
     .slice(0, MAX_LIGNES)
     .sort((a, b) => a.d - b.d);
   const eaux = pointsEau(rando.pois, rando.lieux);
   const magasins = encoreLa(rando.commerces, rando.signalements).filter((c) => c.type !== 'repas');
-  const gares = [...(rando.gares ?? []), ...(rando.arrets ?? []).filter((a) => a.type !== 'car')].slice(0, MAX_LIGNES);
-  const sorties = (rando.sorties ?? []).slice(0, MAX_LIGNES * 2);
+  const gares = [...(rando.gares ?? []), ...(rando.arrets ?? []).filter((a) => a.type !== 'car')];
+  const sorties = rando.sorties ?? [];
   return createPortal(
     <article className="papier" aria-hidden="true">
       <h1>{rando.nom}</h1>
@@ -51,7 +55,7 @@ function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages
                 <td>{e.repos ? '–' : <>+ {e.temps.plus} m<br />− {e.temps.moins} m</>}</td>
                 <td>{e.repos ? '–' : formaterDuree(e.temps.heures)}</td>
                 <td>{limite ? (limite.deNuit ? 'jour trop court' : formaterHeure(limite.limite, fuseauDe(rando.ligne[0]!))) : '–'}</td>
-                <td>{j ? <>{decrireTemps(j.code)} {Math.round(j.tmin ?? 0)} à {Math.round(j.tmax ?? 0)} °C{aSurveiller(j).length > 0 && ` (${aSurveiller(j).join(', ')})`}</> : '–'}</td>
+                <td>{j ? <>{decrireTemps(j.code)} {j.tmin !== null && j.tmax !== null && `${Math.round(j.tmin)} à ${Math.round(j.tmax)} °C`}{e.prevision?.incomplete && ' (incomplète)'}{aSurveiller(j).length > 0 && ` (${aSurveiller(j).join(', ')})`}</> : '–'}</td>
               </tr>
             );
           })}
@@ -68,19 +72,20 @@ function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages
               </li>
             ))}
           </ul>
+          {tousRefuges.length > MAX_LIGNES && <p>… et {tousRefuges.length - MAX_LIGNES} de plus dans l’appli</p>}
         </>
       )}
-      {eaux.length > 0 && <><h2>Eau (débit non garanti ; ✓ : dite potable dans OpenStreetMap)</h2><p>{eaux.slice(0, 30).map((e) => `km ${km(e.d)} ${e.nom}${e.potable ? ' ✓' : ''}${e.ecart > 50 ? ` (à ${Math.round(e.ecart)} m)` : ''}`).join(' · ')}</p></>}
-      {gares.length > 0 && <><h2>Gares et cars (horaires à vérifier)</h2><p>{gares.map((g) => `km ${km(g.d)} ${g.nom}${g.depart ? ' (départ)' : g.arrivee ? ' (arrivée)' : ` à ${formaterDistance(g.ecart)}`}`).join(' · ')}</p></>}
-      {magasins.length > 0 && <><h2>Magasins (horaires à vérifier)</h2><p>{magasins.slice(0, 20).map((c) => `km ${km(c.d)} ${c.nom}${c.nom.toLowerCase() === c.nature ? '' : ` (${c.nature})`}${c.tel ? ` ☎ ${c.tel}` : ''}`).join(' · ')}</p></>}
+      {eaux.length > 0 && <><h2>Eau (débit non garanti ; ✓ : dite potable dans OpenStreetMap)</h2><p>{eaux.slice(0, MAX_EAUX).map((e) => `km ${km(e.d)} ${e.nom}${e.potable ? ' ✓' : ''}${e.ecart > 50 ? ` (à ${Math.round(e.ecart)} m)` : ''}`).join(' · ')}{suite(eaux.length, MAX_EAUX)}</p></>}
+      {gares.length > 0 && <><h2>Gares et cars (horaires à vérifier)</h2><p>{gares.slice(0, MAX_LIGNES).map((g) => `km ${km(g.d)} ${g.nom}${g.depart ? ' (départ)' : g.arrivee ? ' (arrivée)' : ` à ${formaterDistance(g.ecart)}`}`).join(' · ')}{suite(gares.length, MAX_LIGNES)}</p></>}
+      {magasins.length > 0 && <><h2>Magasins (horaires à vérifier)</h2><p>{magasins.slice(0, MAX_MAGASINS).map((c) => `km ${km(c.d)} ${c.nom}${c.nom.toLowerCase() === c.nature ? '' : ` (${c.nature})`}${c.tel ? ` ☎ ${c.tel}` : ''}`).join(' · ')}{suite(magasins.length, MAX_MAGASINS)}</p></>}
       {sorties.length > 0 && (
         <>
           <h2>Quitter le parcours vers une route</h2>
-          <p>{sorties.map((s) => `km ${km(s.d)} ${nomRoute(s)}${s.metres ? ` (${formaterDistance(s.metres)}, + ${s.plus} m)` : ''}`).join(' · ')}</p>
+          <p>{sorties.slice(0, MAX_LIGNES * 2).map((s) => `km ${km(s.d)} ${nomRoute(s)}${s.metres ? ` (${formaterDistance(s.metres)}, + ${s.plus} m)` : ''}`).join(' · ')}{suite(sorties.length, MAX_LIGNES * 2)}</p>
         </>
       )}
       <p className="pied">
-        Temps sans les pauses, à {String(reglages.vitesseKmh).replace('.', ',')} km/h et {reglages.monteeMh} m de montée par heure, descentes raides comptées ; « partir avant » compte 15 min de pause par heure.
+        Temps sans les pauses, à {String(reglages.vitesseKmh).replace('.', ',')} km/h et {reglages.monteeMh} m de montée par heure, descentes raides et détours jusqu’aux hébergements comptés ; « partir avant » compte 15 min de pause par heure.
         {rando.meteo && ` Météo du ${formaterInstant(rando.meteo.releveLe)} (Open-Meteo).`} Sources : IGN, refuges.info, OpenStreetMap. Ne remplace pas une carte papier.
       </p>
     </article>,

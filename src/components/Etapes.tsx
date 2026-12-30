@@ -7,7 +7,7 @@ import { arriveeDeNuit, estBivouac, estGarde, etapesDe } from '../lib/etapes';
 import { positionA } from '../lib/geo';
 import type { Relief } from '../lib/relief';
 import { fuseauDe, ignPossible } from '../lib/territoires';
-import { altitudeA, departLimite, formaterDistance, formaterDuree, formaterHeure } from '../lib/temps';
+import { altitudeA, departLimite, direDetour, formaterDistance, formaterDuree, formaterHeure } from '../lib/temps';
 import type { Randonnee, Reglages } from '../types';
 import { AvisBivouac } from './Bivouac';
 import { meteoNuit, peuSure, vieille } from '../lib/meteo';
@@ -29,7 +29,7 @@ function Etapes({ rando, reglages, relief }: { rando: Randonnee; reglages: Regla
     <>
       <ol className="etapes">
         {etapes.map((etape, i) => {
-          const { id, nom, date, a, temps: t, prevision, repos } = etape;
+          const { id, nom, date, a, temps: t, detour, prevision, repos } = etape;
           const nuitTombee = arriveeDeNuit(rando, etape);
           const limite = !repos && departLimite(positionA(rando.ligne, a), date, t.heures);
           // Dans un refuge gardé, le temps de la nuit importe peu.
@@ -38,7 +38,7 @@ function Etapes({ rando, reglages, relief }: { rando: Randonnee; reglages: Regla
           return (
             <li key={date}>
               <strong>{formaterJour(date)} · {id === 'arrivee' ? nom : `${repos ? 'repos, ' : ''}nuit : ${nom}`}</strong>
-              {repos ? <span>Jour de repos sur place.</span> : <span>{formaterDistance(t.metres)} · + {t.plus} m · − {t.moins} m · environ {formaterDuree(t.heures)}</span>}
+              {repos ? <span>Jour de repos sur place.</span> : <span>{formaterDistance(t.metres)} · + {t.plus} m · − {t.moins} m · environ {formaterDuree(t.heures)}{direDetour(detour) && ` · ${direDetour(detour)}`}</span>}
               {t.heures > reglages.heuresParJour + 0.01 && <span className="trop">⚠ Plus de {reglages.heuresParJour} h de marche.</span>}
               {limite && (
                 <span className={nuitTombee ? 'trop' : 'note'}>
