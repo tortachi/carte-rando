@@ -1,5 +1,6 @@
 // Épiceries, boulangeries, restaurants et cafés d'OpenStreetMap (ODbL), lus par l'API Overpass : l'IGN ne les recense pas.
 import type { Commerce, Lieu, PoiSurTrace, Position, Transport } from '../../types';
+import { avecPassages, idLieu } from '../passages';
 import { creerProche } from './bdtopo';
 import { ajouterContacts, criteresContacts } from './contacts';
 import { criteresEtranger, trierEtranger } from './etranger';
@@ -53,6 +54,13 @@ export async function achatsEtArrets(ligne: Position[]): Promise<{ commerces: Co
   return { commerces: trierCommerces(elements, ligne), arrets: trierArrets(elements, ligne), avecContacts: (pois) => ajouterContacts(pois, elements) };
 }
 
+/** Le numéro d'OpenStreetMap ne change pas d'un passage à l'autre : il sert aux signalements. */
+export const passagesCommerces = (ligne: Position[], commerces: Commerce[]): Commerce[] => {
+  const uniques = new Map<string, Commerce>();
+  for (const c of commerces) if (!uniques.has(c.id)) uniques.set(c.id, c);
+  return avecPassages(ligne, [...uniques.values()]).map((c) => ({ ...c, id: idLieu(c.id) }));
+};
+
 export function trierCommerces(elements: Element[], ligne: Position[]): Commerce[] {
   const proche = creerProche(ligne, MARGE);
   const gardes = new Map<string, Commerce>();
@@ -60,7 +68,7 @@ export function trierCommerces(elements: Element[], ligne: Position[]): Commerce
     const c = versCommerce(e, proche);
     if (c) gardes.set(c.id, c);
   }
-  return [...gardes.values()].sort((a, b) => a.d - b.d);
+  return passagesCommerces(ligne, [...gardes.values()]);
 }
 
 /** À l'étranger, tout est lu en une seule demande : commerces, hébergements, eau et lieux à voir. */

@@ -45,3 +45,5 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 - Téléphone, site et horaires des gîtes et campings, d'après OpenStreetMap.
 - Tracer son parcours en touchant la carte, faire une variante d'un parcours existant.
 - Comparer deux randos enregistrées, tableau et carte.
+- Nourriture à porter, d'une épicerie à la suivante.
+- Aller-retour : refuges, eau et commerces comptés à chaque passage.

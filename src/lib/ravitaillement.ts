@@ -62,7 +62,9 @@ export const portionDe = (h: Pick<Halte, 'de' | 'a'>, total: number): { de: numb
 /** Remplace les commerces d'une portion par ceux qui viennent d'être lus. */
 export function fusionner(anciens: Commerce[], lus: Commerce[], de: number, a: number, le: number): Commerce[] {
   const nouveaux = new Set(lus.map((c) => c.id));
-  return [...anciens.filter((c) => !nouveaux.has(c.id) && (c.d < de || c.d > a)), ...lus.map((c) => ({ ...c, verifieLe: le }))].sort((x, y) => x.d - y.d);
+  // Vu aussi au retour : disparu ici, il a disparu là-bas.
+  const relus = new Set(anciens.filter((c) => c.d >= de && c.d <= a).map((c) => c.id));
+  return [...anciens.filter((c) => !nouveaux.has(c.id) && !relus.has(c.id)), ...lus.map((c) => ({ ...c, verifieLe: le }))].sort((x, y) => x.d - y.d);
 }
 
 /** Ce qui a changé, en clair. */
@@ -70,7 +72,7 @@ export function direChangements(avant: Commerce[], apres: Commerce[]): string {
   const cle = (c: Commerce) => JSON.stringify([c.nom, c.nature, c.horaires, c.tel]);
   const vieux = new Map(avant.map((c) => [c.id, c]));
   const ids = new Set(apres.map((c) => c.id));
-  const noms = (l: Commerce[], titre: string) => (l.length ? `${titre} : ${l.map((c) => c.nom).join(', ')}.` : '');
+  const noms = (l: Commerce[], titre: string) => (l.length ? `${titre} : ${[...new Map(l.map((c) => [c.id, c.nom])).values()].join(', ')}.` : '');
   return [
     noms(apres.filter((c) => !vieux.has(c.id)), 'Nouveau'),
     noms(avant.filter((c) => !ids.has(c.id)), 'Disparu'),

@@ -1,5 +1,6 @@
 // Points de vue, curiosités, cols et points d'eau de la BD TOPO, le long du parcours.
 import type { CategorieLieu, Lieu, Position } from '../../types';
+import { avecPassages } from '../passages';
 import { creerProche, emprises, jourDe, lireCouche, parLots, sommets, type Entite } from './bdtopo';
 
 /** Distance au tracé, en mètres, au-delà de laquelle un lieu n'est pas retenu. */
@@ -68,5 +69,6 @@ export async function lieuxLeLong(ligne: Position[]): Promise<Lieu[]> {
     const deja = gardes.get(cle);
     if (!deja || lieu.ecart < deja.ecart) gardes.set(cle, lieu);
   }
-  return [...gardes.values()].sort((a, b) => a.d - b.d);
+  // Seule l'eau compte deux fois : une chapelle vue à l'aller est déjà vue.
+  return avecPassages(ligne, [...gardes.values()], { concerne: (l) => l.categorie === 'eau' });
 }

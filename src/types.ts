@@ -274,6 +274,10 @@ export interface Reglages {
   heuresParJour: number;
   /** Dormir sous la tente : campings et bivouacs proposés avant les refuges. */
   tente: boolean;
+  /** Nourriture par personne et par jour, en grammes. */
+  nourritureG: number;
+  /** Repas du soir et petit-déjeuner pris dans les refuges gardés où l'on dort. */
+  repasRefuge: boolean;
   /** Randos montrées par la recherche. */
   duree: DureeCherchee;
 }
@@ -287,5 +291,7 @@ export const REGLAGES_PAR_DEFAUT: Reglages = {
   voix: false,
   heuresParJour: 6,
   tente: false,
+  nourritureG: 700,
+  repasRefuge: true,
   duree: 'longue',
 };

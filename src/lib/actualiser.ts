@@ -8,7 +8,7 @@ import { pointsHauts, releverMeteo } from './meteo';
 import { telechargerRelief } from './relief';
 import { distance, longueur } from './geo';
 import { direChangements, fusionner, portionDe, type Halte } from './ravitaillement';
-import { achatsEtArrets, commercesLeLong, toutLeLong } from './sources/commerces';
+import { achatsEtArrets, commercesLeLong, passagesCommerces, toutLeLong } from './sources/commerces';
 import { reprendreContacts } from './sources/contacts';
 import { vientDOsm } from './sources/overpass';
 import { hebergementsLeLong } from './sources/logements';
@@ -79,6 +79,8 @@ export async function actualiser(id: string): Promise<Actualisation | null> {
       change.zones = zones.value;
       releves.zones = lu;
     }
+    // Randos préparées avant que les deux passages d'un aller-retour ne soient comptés.
+    if (actuelle.commerces) change.commerces = passagesCommerces(actuelle.ligne, actuelle.commerces);
     if (gares.status === 'fulfilled') {
       change.gares = gares.value;
       releves.gares = lu;

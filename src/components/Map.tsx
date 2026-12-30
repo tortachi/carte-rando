@@ -12,6 +12,7 @@ import { extraire } from '../lib/geo';
 import type { Dessin } from '../lib/dessin';
 import type { Releve } from '../lib/gps';
 import { estCamping } from '../lib/etapes';
+import { estRetour, nomLieu } from '../lib/passages';
 import { CATEGORIES, nomRoute, provenance, tari } from '../lib/lieux';
 import { decrirePente } from '../lib/pentes';
 import { direHoraires, SIGNES } from '../lib/ravitaillement';
@@ -197,7 +198,7 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCoule
   useEffect(() => {
     const groupes = categories.current;
     Object.values(groupes).forEach((g) => g.clearLayers());
-    for (const l of lieux) {
+    for (const l of lieux.filter((x) => !estRetour(x))) {
       L.marker(latlng(l.position), {
         icon: L.divIcon({ className: 'repere', html: CATEGORIES[l.categorie].signe, iconSize: [28, 28] }),
         title: l.nom,
@@ -206,7 +207,7 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCoule
         .bindPopup(bulle({ nom: `${l.remarquable ? '⭐ ' : ''}${l.nom}`, detail: `${l.nature} · à ${Math.round(l.ecart)} m du tracé`, note: provenance(l) }))
         .addTo(groupes[l.categorie]);
     }
-    for (const c of commerces ?? []) {
+    for (const c of new Map(commerces?.map((x) => [x.id, x])).values()) {
       L.marker(latlng(c.position), { icon: L.divIcon({ className: 'repere', html: SIGNES[c.type], iconSize: [28, 28] }), title: c.nom, alt: c.nom })
         .bindPopup(bulle({ nom: c.nom, detail: `${c.nature} · à ${Math.round(c.ecart / 10) * 10} m du parcours`, note: `${c.horaires ? direHoraires(c.horaires) : 'Horaires inconnus'}${c.tel ? ` · ${c.tel}` : ''} · OpenStreetMap` }))
         .addTo(groupes.commerces);
@@ -249,7 +250,8 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCoule
 
   useEffect(() => {
     const groupe = calques.current.pois.clearLayers();
-    for (const p of pois) {
+    // Un seul repère par lieu, même si l'on y passe deux fois.
+    for (const p of pois.filter((x) => !estRetour(x)).map((x) => ({ ...x, nom: nomLieu(x.nom) }))) {
       L.circleMarker(latlng(p.position), {
         radius: p.type === 'eau' ? 6 : 8,
         color: '#fff',

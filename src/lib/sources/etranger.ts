@@ -1,5 +1,6 @@
 // Hébergements, eau et lieux à voir d'OpenStreetMap, là où ni l'IGN ni refuges.info ne vont.
 import type { CategorieLieu, Lieu, PoiSurTrace, Position } from '../../types';
+import { avecPassages } from '../passages';
 import { creerProche } from './bdtopo';
 import { ficheLe, idOsm, lieuDe, telephoneDe, type Element } from './overpass';
 
@@ -76,6 +77,5 @@ export function trierEtranger(elements: Element[], ligne: Position[]): { pois: P
     if (p) pois.set(p.id, p);
     if (l) lieux.set(l.id, l);
   }
-  const parDistance = (a: { d: number }, b: { d: number }) => a.d - b.d;
-  return { pois: [...pois.values()].sort(parDistance), lieux: [...lieux.values()].sort(parDistance) };
+  return { pois: avecPassages(ligne, [...pois.values()], { nommer: true }), lieux: avecPassages(ligne, [...lieux.values()], { concerne: (l) => l.categorie === 'eau' }) };
 }

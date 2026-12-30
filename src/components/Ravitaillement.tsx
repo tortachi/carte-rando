@@ -59,7 +59,7 @@ function Ravitaillement({ commerces, signalements, luLe, total, surSignalements,
                 const n = h.commerces.filter((c) => c.type === t).length;
                 return n ? [`${SIGNES[t]} ${n}`] : [];
               }).join(' · ')}</summary>
-              <ul className="liste">{h.commerces.map((c) => <li key={c.id}><LigneCommerce c={c} signalements={signalements} surSignalements={surSignalements} /></li>)}</ul>
+              <ul className="liste">{h.commerces.map((c) => <li key={`${c.id}/${c.d}`}><LigneCommerce c={c} signalements={signalements} surSignalements={surSignalements} /></li>)}</ul>
               <div className="ligne">
                 <button type="button" className="btn" disabled={revue?.enCours === true || !peutRevoir(vuLe)} onClick={() => void revoir(h)}>Revérifier ici</button>
                 {vuLe > 0 && <small className="note">Lu le {new Date(vuLe).toLocaleDateString('fr-FR')}{!peutRevoir(vuLe) && ' : déjà à jour'}</small>}

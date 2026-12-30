@@ -3,6 +3,7 @@ import type { PoiSurTrace, Position } from '../../types';
 import { estCamping, estGarde } from '../etapes';
 import { distance } from '../geo';
 import { creerProche, emprises, jourDe, lireCouche, parLots, sommets, type Entite } from './bdtopo';
+import { avecPassages, estRetour, nomLieu } from '../passages';
 import { fichesLeLong } from './refuges';
 
 /** Un village est souvent un peu à l'écart du sentier. */
@@ -10,6 +11,12 @@ const MARGE = 1000;
 /** Les refuges non gardés de l'IGN sont laissés de côté : leur état n'est pas connu. */
 const FILTRE = "(nature='Camping' OR nature_detaillee IN ('Gîte d''étape','Auberge de jeunesse','Refuge gardé'))";
 const PREFIXE = 'ign-';
+
+/** Un refuge passé deux fois est nommé deux fois : on choisit à quel passage on y dort. */
+export const passagesPois = (ligne: Position[], pois: PoiSurTrace[]): PoiSurTrace[] => [
+  ...avecPassages(ligne, pois.filter((p) => p.type === 'refuge'), { nommer: true }),
+  ...avecPassages(ligne, pois.filter((p) => p.type !== 'refuge')),
+].sort((a, b) => a.d - b.d);
 
 export const vientDeLIgn = (p: Pick<PoiSurTrace, 'id'>): boolean => p.id.startsWith(PREFIXE);
 
@@ -76,8 +83,8 @@ export async function hebergementsLeLong(ligne: Position[], anciens: PoiSurTrace
   const [fiches, ign] = await Promise.allSettled([fichesLeLong(ligne, MARGE), logementsLeLong(ligne)]);
   if (fiches.status === 'rejected') throw fiches.reason;
   const ouverts = fiches.value.filter((f) => !f.hors && f.poi.ecart <= 500).map((f) => f.poi);
-  const enPlus = (ign.status === 'fulfilled' ? ign.value : anciens.filter(vientDeLIgn))
+  const enPlus = (ign.status === 'fulfilled' ? ign.value : anciens.filter((p) => vientDeLIgn(p) && !estRetour(p)).map((p) => ({ ...p, nom: nomLieu(p.nom) })))
     // Une fiche ouverte entre 500 m et 1 km n'est pas montrée : elle ne doit donc pas masquer l'IGN.
     .filter((l) => !fiches.value.some((f) => (f.hors || f.poi.ecart <= 500) && memeLieu(l, f)));
-  return { pois: [...ouverts, ...enPlus].sort((a, b) => a.d - b.d), ignLu: ign.status === 'fulfilled' };
+  return { pois: passagesPois(ligne, [...ouverts, ...enPlus]), ignLu: ign.status === 'fulfilled' };
 }

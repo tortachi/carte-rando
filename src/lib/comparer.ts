@@ -4,6 +4,7 @@ import { avisBivouac } from './bivouac';
 import { estBivouac, estCamping } from './etapes';
 import { distance, echantillonner, longueur, projeter } from './geo';
 import { pointsEau } from './lieux';
+import { estRetour } from './passages';
 import { longueurPentes } from './pentes';
 import { plusLongSansCourses } from './ravitaillement';
 import { denivele, formaterDistance, formaterDuree } from './temps';
@@ -46,7 +47,7 @@ export function mesurer(r: Randonnee, reglages: Reglages): [titre: string, m: Me
   const alt = r.profil.map((p) => p.alt).filter((a) => a !== null);
   const { plus, moins } = denivele(r.profil.map((p) => p.alt));
   const heures = total / 1000 / reglages.vitesseKmh + plus / reglages.monteeMh;
-  const nuits = r.pois.filter((p) => p.type === 'refuge' && !estBivouac(p));
+  const nuits = r.pois.filter((p) => p.type === 'refuge' && !estBivouac(p) && !estRetour(p));
   const campings = nuits.filter(estCamping).length;
   const relief = (texte: string): Mesure => ({ texte: alt.length ? texte : INCONNU });
   const eauLue = r.lieux !== undefined;

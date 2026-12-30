@@ -28,6 +28,7 @@ import { cleTuile, creerPool, MAX_TUILES, OCTETS_PAR_TUILE, telecharger, tuilesC
 import type { Reglages } from '../types';
 import Acces from './Acces';
 import { AjouterBivouac, AvisBivouac } from './Bivouac';
+import Nourriture from './Nourriture';
 import Comparer from './Comparer';
 import Decoupage from './Decoupage';
 import Etapes from './Etapes';
@@ -604,6 +605,7 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
       </div>
       {actu && <p role="status">{actu}</p>}
       <Etapes rando={rando} reglages={reglages} relief={relief} />
+      <Nourriture rando={rando} reglages={reglages} surReglages={surReglages} />
       {rando.commerces && (
         <Ravitaillement
           commerces={rando.commerces} signalements={rando.signalements} luLe={rando.releves?.commerces} total={total}

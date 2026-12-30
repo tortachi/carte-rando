@@ -2,6 +2,7 @@
 import type { ContactOsm, PoiSurTrace, Position } from '../../types';
 import { estBivouac, estCamping } from '../etapes';
 import { distance } from '../geo';
+import { idLieu, nomLieu } from '../passages';
 import { ficheLe, lieuDe, telephoneDe, vientDOsm, type Element } from './overpass';
 
 const TYPES = ['alpine_hut', 'hostel', 'guest_house', 'chalet', 'camp_site'];
@@ -37,7 +38,7 @@ function versCandidat(e: Element): Candidat | null {
 /** Un mauvais numéro est pire que pas de numéro : le même nom, ou le même endroit quand l'un des deux n'a pas de nom. */
 function trouver(p: PoiSurTrace, candidats: Candidat[]): ContactOsm | undefined {
   const camping = estCamping(p);
-  const ici = mots(p.nom);
+  const ici = mots(nomLieu(p.nom));
   const proches = candidats.filter((c) => c.camping === camping).map((c) => ({ c, m: distance(c.position, p.position) })).filter((x) => x.m < 1000).sort((a, b) => a.m - b.m);
   const compris = (a: string[], b: string[]) => a.length > 0 && a.every((m) => b.includes(m));
   const memeNom = proches.find(({ c }) => compris(ici, c.mots) && compris(c.mots, ici)) ?? proches.find(({ c, m }) => m < 100 && (compris(ici, c.mots) || compris(c.mots, ici)));
@@ -62,5 +63,5 @@ export function ajouterContacts(pois: PoiSurTrace[], elements: Element[]): PoiSu
 /** Hébergements relus chez l'IGN ou refuges.info : le contact connu reste. */
 export function reprendreContacts(pois: PoiSurTrace[], anciens: PoiSurTrace[]): PoiSurTrace[] {
   const connus = new Map(anciens.flatMap((p) => (p.fiche?.osm ? [[p.id, p.fiche.osm] as const] : [])));
-  return pois.map((p) => (connus.has(p.id) ? { ...p, fiche: { equipements: [], telephones: [], ...p.fiche, osm: connus.get(p.id)! } } : p));
+  return pois.map((p) => (connus.has(idLieu(p.id)) ? { ...p, fiche: { equipements: [], telephones: [], ...p.fiche, osm: connus.get(idLieu(p.id))! } } : p));
 }
