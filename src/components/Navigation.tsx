@@ -12,12 +12,13 @@ import { estCamping, estGarde, etapesDe, nuitsPrevues } from '../lib/etapes';
 import { longueur } from '../lib/geo';
 import { couperTrace, ecrireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
 import { SIGNES } from '../lib/ravitaillement';
+import { nomRepere, reperesDevant, TYPES_REPERE, versGpx } from '../lib/reperes';
 import { encoreLa } from '../lib/signalements';
 import { CATEGORIES, pointsEau } from '../lib/lieux';
 import { meteoEtape, meteoNuit, peuSure, vieille } from '../lib/meteo';
 import { montees, monteeSuivante } from '../lib/montee';
 import { altitudeA, arriveeSansJour, avecDetour, direDetour, formaterDistance, formaterDuree, formaterHeure, PART_PAUSES, tempsRestant } from '../lib/temps';
-import type { PoiSurTrace, Randonnee, Reglages } from '../types';
+import type { PoiSurTrace, Position, Randonnee, Reglages } from '../types';
 import { noter, noterDans } from '../lib/erreurs';
 import { dire, taire, voixDisponible } from '../lib/voix';
 import Barriere from './Barriere';
@@ -28,6 +29,7 @@ import ModePoche from './ModePoche';
 import Panorama from './Panorama';
 import Profil from './Profil';
 import { LigneCommerce } from './Ravitaillement';
+import Reperes, { type Poser } from './Reperes';
 import Secours from './Secours';
 import Sources from './Sources';
 
@@ -39,6 +41,8 @@ interface Props {
   surModifier: (c: Partial<Randonnee>) => void;
   suivre: boolean;
   surRecentrer: () => void;
+  surPoser: Poser;
+  surCentrer: (p: Position) => void;
 }
 
 interface But {
@@ -54,7 +58,7 @@ const SOIR_H = 16;
 
 const aller = (ou: string) => document.getElementById(`nav-${ou}`)?.scrollIntoView({ block: 'start' });
 
-export default function Navigation({ rando, suivi, reglages, surReglages, surModifier, suivre, surRecentrer }: Props) {
+export default function Navigation({ rando, suivi, reglages, surReglages, surModifier, suivre, surRecentrer, surPoser, surCentrer }: Props) {
   // Les heures d'arrivée avancent même sans nouveau relevé.
   const [, setTic] = useState(0);
   const [poche, setPoche] = useState(false);
@@ -81,6 +85,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
   const commerces = encoreLa(rando.commerces, rando.signalements);
   const courses = commerces.find((c) => c.type !== 'repas' && c.d > suivi.d + 50);
   const repas = commerces.find((c) => c.type === 'repas' && c.d > suivi.d + 50);
+  const mien = reperesDevant(rando, suivi.d)[0];
   const eau = eaux.find((p) => p.d > suivi.d + 50);
   const suivante = eau && eaux.find((p) => p.d > eau.d + 50);
   // Sur place ou presque : c'est ce qui suit qui dit combien remplir.
@@ -142,7 +147,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
       const morceaux = couperTrace(await lireJournal(rando.id)).filter((m) => m.length > 1);
       if (!morceaux.length) return setExportation('Aucune trace enregistrée pour cette rando.');
       setExportation('');
-      telechargerFichier(`${nomFichier(rando.nom)}-marche.gpx`, ecrireGpx(`${rando.nom} (marché)`, morceaux.map((m) => m.map((p) => p.position)), morceaux.map((m) => m.map((p) => p.date))));
+      telechargerFichier(`${nomFichier(rando.nom)}-marche.gpx`, ecrireGpx(`${rando.nom} (marché)`, morceaux.map((m) => m.map((p) => p.position)), morceaux.map((m) => m.map((p) => p.date)), versGpx(rando.reperes)));
     } catch (e) {
       noter('export de la trace', e);
       setExportation('Export impossible.');
@@ -194,8 +199,9 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
     ...(rafales >= 60 ? [{ ou: 'meteo', texte: `💨 ${Math.round(rafales)} km/h`, danger: true }] : []),
     ...(!rando.meteo ? [{ ou: 'meteo', texte: '⚠ Pas de météo', danger: true }] : age ? [{ ou: 'meteo', texte: `⚠ Météo d’il y a ${age}`, danger: true }] : []),
     ...(eau ? [{ ou: 'eau', texte: `💧 ${formaterDistance(eau.d - suivi.d)}` }] : rando.lieux && total - suivi.d > 1000 ? [{ ou: 'eau', texte: '💧 Aucune connue', danger: true }] : []),
+    ...(mien && mien.d - suivi.d < 5000 ? [{ ou: 'reperes', texte: `${TYPES_REPERE[mien.type].signe} ${formaterDistance(mien.d - suivi.d)}`, danger: mien.type === 'danger' }] : []),
     ...(montee ? [{ ou: 'montee', texte: `⛰️ + ${montee.plus} m` }] : []),
-  ].slice(0, 4);
+  ].slice(0, 5);
 
   return (
     <div className="volet">
@@ -307,6 +313,10 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
           ))}
         </section>
       )}
+      <details id="nav-reperes" className="fiche">
+        <summary>📍 Mes repères{mien ? ` : ${nomRepere(mien)} dans ${formaterDistance(mien.d - suivi.d)}` : rando.reperes?.length ? ` (${rando.reperes.length})` : ''}</summary>
+        <Reperes key={rando.id} rando={rando} surModifier={surModifier} surPoser={surPoser} surCentrer={surCentrer} releve={suivi.releve} d={suivi.d} />
+      </details>
       <Barriere partie="le panorama"><Panorama rando={rando} position={suivi.releve?.position ?? suivi.touche?.position ?? null} d={suivi.d} /></Barriere>
       <ChangerPlan rando={rando} reglages={reglages} d={suivi.d} surModifier={surModifier} />
       <Profil profil={rando.profil} position={suivi.d} />

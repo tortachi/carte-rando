@@ -177,6 +177,21 @@ export interface Signalement {
   envoye?: boolean;
 }
 
+export type TypeRepere = 'bivouac' | 'eau' | 'sec' | 'danger' | 'beau' | 'note';
+
+/** Point posé par l'utilisateur. */
+export interface Repere {
+  id: string;
+  type: TypeRepere;
+  note?: string;
+  position: Position;
+  /** Endroit du parcours le plus proche, en mètres depuis le départ, et distance jusqu'à lui. */
+  d: number;
+  ecart: number;
+  /** Moment où il a été posé. */
+  le: number;
+}
+
 /** Chemin le plus rapide pour quitter le parcours et rejoindre une route. */
 export interface Sortie {
   id: string;
@@ -212,6 +227,8 @@ export interface Trace {
   morceaux: Position[][];
   /** Altitudes du premier morceau, quand le fichier GPX les fournit. */
   altitudes?: (number | null)[] | undefined;
+  /** Points isolés du fichier GPX : ils deviennent des repères. */
+  points?: { position: Position; type: TypeRepere; note: string }[];
   /** Référence OpenStreetMap de l'itinéraire, par exemple « GR 55 ». */
   ref?: string;
   /** Dernière modification chez le producteur (AAAA-MM-JJ). */
@@ -255,6 +272,8 @@ export interface Randonnee {
   zones?: Zone[];
   commerces?: Commerce[];
   signalements?: Signalement[];
+  /** Points posés par l'utilisateur, dans l'ordre de marche. */
+  reperes?: Repere[];
   /** Gares et embarcadères de l'IGN ; arrêts d'OpenStreetMap, lus avec les commerces. */
   gares?: Transport[];
   arrets?: Transport[];

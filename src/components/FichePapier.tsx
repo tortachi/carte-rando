@@ -7,6 +7,7 @@ import { estBivouac, etapesDe } from '../lib/etapes';
 import { nomRoute, pointsEau } from '../lib/lieux';
 import { aSurveiller, decrireTemps } from '../lib/meteo';
 import { coordonnees } from '../lib/secours';
+import { nomRepere, TYPES_REPERE } from '../lib/reperes';
 import { encoreLa } from '../lib/signalements';
 import { telephonesDe } from '../lib/sources/overpass';
 import { fuseauDe, sms114Possible } from '../lib/territoires';
@@ -76,6 +77,7 @@ function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages
         </>
       )}
       {eaux.length > 0 && <><h2>Eau (débit non garanti ; ✓ : dite potable dans OpenStreetMap)</h2><p>{eaux.slice(0, MAX_EAUX).map((e) => `km ${km(e.d)} ${e.nom}${e.potable ? ' ✓' : ''}${e.ecart > 50 ? ` (à ${Math.round(e.ecart)} m)` : ''}`).join(' · ')}{suite(eaux.length, MAX_EAUX)}</p></>}
+      {rando.reperes && rando.reperes.length > 0 && <><h2>Mes repères</h2><p>{rando.reperes.slice(0, MAX_EAUX).map((r) => `km ${km(r.d)} ${r.note ? `${TYPES_REPERE[r.type].nom} : ` : ''}${nomRepere(r)}${r.ecart > 50 ? ` (à ${formaterDistance(r.ecart)})` : ''}`).join(' · ')}{suite(rando.reperes.length, MAX_EAUX)}</p></>}
       {gares.length > 0 && <><h2>Gares et cars (horaires à vérifier)</h2><p>{gares.slice(0, MAX_LIGNES).map((g) => `km ${km(g.d)} ${g.nom}${g.depart ? ' (départ)' : g.arrivee ? ' (arrivée)' : ` à ${formaterDistance(g.ecart)}`}`).join(' · ')}{suite(gares.length, MAX_LIGNES)}</p></>}
       {magasins.length > 0 && <><h2>Magasins (horaires à vérifier)</h2><p>{magasins.slice(0, MAX_MAGASINS).map((c) => `km ${km(c.d)} ${c.nom}${c.nom.toLowerCase() === c.nature ? '' : ` (${c.nature})`}${c.tel ? ` ☎ ${c.tel}` : ''}`).join(' · ')}{suite(magasins.length, MAX_MAGASINS)}</p></>}
       {sorties.length > 0 && (

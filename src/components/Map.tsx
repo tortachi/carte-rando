@@ -16,10 +16,11 @@ import { estCamping } from '../lib/etapes';
 import { estRetour, nomLieu } from '../lib/passages';
 import { CATEGORIES, nomRoute, provenance, tari } from '../lib/lieux';
 import { decrirePente } from '../lib/pentes';
+import { nomRepere, TYPES_REPERE } from '../lib/reperes';
 import { direHoraires, SIGNES } from '../lib/ravitaillement';
 import { direRegles, reglesDe, titreZone } from '../lib/reglementation';
 import { formaterDistance } from '../lib/temps';
-import type { CategorieLieu, Commerce, Lieu, Pentes, PoiSurTrace, Position, Sortie, Transport, Zone } from '../types';
+import type { CategorieLieu, Commerce, Lieu, Pentes, PoiSurTrace, Position, Repere, Sortie, Transport, Zone } from '../types';
 
 interface Props {
   /** Plan de l'appli, le seul gardé hors ligne. */
@@ -38,6 +39,7 @@ interface Props {
   pentes: Pentes | undefined;
   zones: Zone[] | undefined;
   photos: PhotoAffichee[];
+  reperes: Repere[];
   releve: Releve | null;
   suivre: boolean;
   /** L'utilisateur a déplacé la carte : le recentrage automatique doit s'arrêter. */
@@ -71,10 +73,10 @@ function bulle(p: { nom: string; detail: string; note?: string; lien?: string; t
   return boite;
 }
 
-export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCouleurs = false, pois, lieux, commerces, transports, sorties, pentes, zones, photos, releve, suivre, surDeplacement, surAppui, dessin, surPointDeplace, centre: cible }: Props) {
+export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCouleurs = false, pois, lieux, commerces, transports, sorties, pentes, zones, photos, reperes, releve, suivre, surDeplacement, surAppui, dessin, surPointDeplace, centre: cible }: Props) {
   const conteneur = useRef<HTMLDivElement>(null);
   const carte = useRef<L.Map | null>(null);
-  const calques = useRef({ trace: L.layerGroup(), pois: L.layerGroup(), position: L.layerGroup(), photos: L.layerGroup(), dessin: L.layerGroup() });
+  const calques = useRef({ trace: L.layerGroup(), pois: L.layerGroup(), position: L.layerGroup(), photos: L.layerGroup(), reperes: L.layerGroup(), dessin: L.layerGroup() });
   const categories = useRef<Record<CategorieLieu | 'commerces' | 'transports' | 'sorties' | 'pentes' | 'zones', L.LayerGroup>>({
     vue: L.layerGroup(), nature: L.layerGroup(), patrimoine: L.layerGroup(), passage: L.layerGroup(), eau: L.layerGroup(), commerces: L.layerGroup(), transports: L.layerGroup(), sorties: L.layerGroup(), pentes: L.layerGroup(), zones: L.layerGroup(),
   });
@@ -181,7 +183,7 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCoule
 
   // Ajoute ou retire chaque calque selon les cases cochées.
   useEffect(() => {
-    const groupes: Record<CalqueId, L.Layer> = { ...categories.current, ...enLigne.current, refuges: calques.current.pois, photos: calques.current.photos };
+    const groupes: Record<CalqueId, L.Layer> = { ...categories.current, ...enLigne.current, refuges: calques.current.pois, photos: calques.current.photos, reperes: calques.current.reperes };
     for (const id of Object.keys(groupes) as CalqueId[]) {
       if (choix.actifs[id]) groupes[id].addTo(carte.current!);
       else groupes[id].remove();
@@ -251,6 +253,16 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCoule
         .addTo(groupe);
     }
   }, [photos]);
+
+  useEffect(() => {
+    const groupe = calques.current.reperes.clearLayers();
+    for (const r of reperes) {
+      const { signe, nom } = TYPES_REPERE[r.type];
+      L.marker(latlng(r.position), { icon: L.divIcon({ className: 'repere mien', html: signe, iconSize: [32, 32] }), title: nomRepere(r), alt: nomRepere(r), zIndexOffset: 500 })
+        .bindPopup(bulle({ nom: nomRepere(r), detail: `${r.note ? `${nom} · ` : ''}km ${(r.d / 1000).toFixed(1).replace('.', ',')}${r.ecart > 50 ? ` · à ${formaterDistance(r.ecart)} du parcours` : ''}`, note: `Votre repère du ${new Date(r.le).toLocaleDateString('fr-FR', { dateStyle: 'medium' })}` }))
+        .addTo(groupe);
+    }
+  }, [reperes]);
 
   useEffect(() => {
     const groupe = calques.current.pois.clearLayers();
