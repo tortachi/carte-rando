@@ -123,6 +123,7 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Aller-retour et boucles** : la position est cherchée à 1 km en avant et en arrière de la précédente. Faire demi-tour à moins de 30 m
   du bout du parcours est pris pour l'arrivée au bout. Un refuge longé deux fois n'est compté qu'à un seul passage.
 - **Refuges et eau** : refuges.info pour les refuges ; refuges.info, l'IGN et OpenStreetMap pour l'eau. Seul OpenStreetMap dit si elle se boit ; ouverture, débit et potabilité non garantis. Quantité à porter : un demi-litre par heure de marche, le double dès 25 °C annoncés (`src/lib/eau.ts`).
+- **Météo** : Open-Meteo, 16 jours au plus. Heures d'orage, nuit de 20 h à 8 h ramenée à l'altitude du lieu, vent et pluie au pire de l'étape. Relue d'office en marche quand le réseau revient (`src/hooks/useMeteoFraiche.ts`) ; l'appli dit si elle est vieille ou lointaine. Ne remplace ni la vigilance ni le bulletin d'avalanche de Météo-France.
 - **Temps de marche** : distance, plus montée, plus les descentes raides (500 m par heure pour 400 m en montée, `src/lib/temps.ts`), sans les pauses.
   Une fontaine signalée tarie est grisée sur la carte et ne compte plus.
 - **Ravitaillement** : OpenStreetMap, à moins de 1 km à vol d'oiseau. Horaires et téléphones souvent absents, fiches parfois anciennes.

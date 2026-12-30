@@ -54,6 +54,17 @@ export interface MeteoJour {
   proba: number | null;
   /** Rafales maximales, en km/h. */
   rafales: number | null;
+  /** Première et dernière heure d'orage du jour, à l'heure du lieu. */
+  orage?: { de: number; a: number };
+  /** De 20 h ce jour-là à 8 h le lendemain ; absente si la prévision s'arrête avant. */
+  nuit?: MeteoNuit;
+}
+
+export interface MeteoNuit {
+  tmin: number;
+  pluie: number;
+  rafales: number;
+  orage: boolean;
 }
 
 /** Prévision en un point haut du parcours. */

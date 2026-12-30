@@ -53,3 +53,4 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 - Sauvegarde relue dès sa création, une partie abîmée ne fait plus perdre le reste ; tracé commencé, calques et suite des traces marchées compris.
 - Secours : origine et âge de la position toujours dits, quoi dire, signaux de détresse, consignes pour la Grande-Bretagne.
 - Eau et temps : eau potable d'OpenStreetMap en France, litres à porter selon les heures, descentes raides comptées dans les temps.
+- Météo : heures d'orage, nuit sous la tente, âge de la prévision, relecture en marche.

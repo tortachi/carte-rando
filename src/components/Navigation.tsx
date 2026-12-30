@@ -1,26 +1,27 @@
 // En rando, sans réseau : alerte hors tracé, temps restant, position.
 import { useEffect, useMemo, useState } from 'react';
 import type { Suivi } from '../hooks/useSuivi';
+import { useMeteoFraiche } from '../hooks/useMeteoFraiche';
 import { useAnnonces } from '../hooks/useAnnonces';
 import { adapterReglages, allureReelle, type Allure } from '../lib/allure';
 import { ajouterJours, aujourdHui, formaterInstant } from '../lib/dates';
 import { lireJournal } from '../lib/db';
 import { texteSuivi } from '../lib/etat';
 import { ecrireLitres, faitChaud, litres, MAX_LITRES, tronconSec } from '../lib/eau';
-import { estCamping, etapesDe } from '../lib/etapes';
+import { estCamping, estGarde, etapesDe } from '../lib/etapes';
 import { longueur } from '../lib/geo';
 import { couperTrace, ecrireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
 import { SIGNES } from '../lib/ravitaillement';
 import { encoreLa } from '../lib/signalements';
 import { CATEGORIES, pointsEau } from '../lib/lieux';
-import { meteoEtape } from '../lib/meteo';
+import { meteoEtape, meteoNuit, peuSure, vieille } from '../lib/meteo';
 import { montees, monteeSuivante } from '../lib/montee';
-import { coucherSoleil, formaterDistance, formaterDuree, formaterHeure, tempsRestant } from '../lib/temps';
+import { altitudeA, coucherSoleil, formaterDistance, formaterDuree, formaterHeure, tempsRestant } from '../lib/temps';
 import type { PoiSurTrace, Randonnee, Reglages } from '../types';
 import { dire, taire, voixDisponible } from '../lib/voix';
 import ChangerPlan from './ChangerPlan';
 import FicheRefuge from './FicheRefuge';
-import LigneMeteo from './LigneMeteo';
+import LigneMeteo, { LigneNuit } from './LigneMeteo';
 import ModePoche from './ModePoche';
 import Profil from './Profil';
 import { LigneCommerce } from './Ravitaillement';
@@ -48,6 +49,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
 
   const total = useMemo(() => longueur(rando.ligne), [rando.ligne]);
   useAnnonces(rando, total, suivi, reglages);
+  const { etat: lectureMeteo, lire: lireMeteo } = useMeteoFraiche(rando, surModifier);
   const devant = rando.pois.filter((p) => p.d > suivi.d + 50 && p.d < total - 50);
   const refuge = devant.find((p) => p.type === 'refuge' && !estCamping(p));
   const jour = aujourdHui();
@@ -88,6 +90,10 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
         { titre: 'Aujourd’hui', prevision: meteoEtape(rando.meteo, jour, suivi.d, soir?.d ?? total) },
         ...(soir ? [{ titre: 'Demain', prevision: rando.nuits.filter((n) => n === soir.id).length > 1 ? meteoEtape(rando.meteo, demain, soir.d, soir.d) : meteoEtape(rando.meteo, demain, soir.d, apres?.d ?? total) }] : []),
       ];
+
+  const orage = meteo[0]!.prevision?.jour.orage;
+  const nuit = soir && !estGarde(soir) ? meteoNuit(rando.meteo, jour, soir.d, altitudeA(rando.profil, soir.d)) : null;
+  const age = rando.meteo && vieille(rando.meteo);
 
   const prochain = soir ?? refuge;
   const enPoche = tempsRestant(rando.profil, suivi.d, prochain?.d ?? total, reglages);
@@ -133,6 +139,13 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
           else e.target.value = String(reglages[cle]);
         }} />
     </label>
+  );
+
+  const boutonMeteo = (
+    <>
+      <button type="button" className="btn" disabled={lectureMeteo === 'lecture'} onClick={() => void lireMeteo()}>{lectureMeteo === 'lecture' ? 'Lecture de la météo…' : 'Relire la météo'}</button>
+      {lectureMeteo === 'echec' && <p className="note" role="status">Météo non lue : réseau absent ou service occupé. {rando.meteo ? 'L’ancienne prévision reste affichée.' : ''}</p>}
+    </>
   );
 
   return (
@@ -239,16 +252,25 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
       <Profil profil={rando.profil} position={suivi.d} />
       {rando.meteo ? (
         <section className="but" aria-label="Météo">
+          {age && <p className="alerte">⚠ Prévision vieille de {age} : ne comptez plus dessus, relisez-la dès que vous avez du réseau.</p>}
+          {orage && new Date().getHours() < orage.a && (
+            <p className="alerte">⛈️ Orage possible entre {orage.de} h et {orage.a} h : avant, soyez redescendu des sommets et des crêtes, loin des arbres isolés.</p>
+          )}
           {meteo.map((m) => (
             <div key={m.titre}>
               <small>{m.titre}</small>
-              {m.prevision ? <LigneMeteo prevision={m.prevision} /> : <p className="note">Pas de prévision enregistrée.</p>}
+              {m.prevision ? <LigneMeteo prevision={m.prevision} incertaine={peuSure(rando.meteo!, m.prevision.jour.date)} /> : <p className="note">Pas de prévision enregistrée.</p>}
+              {m.titre !== 'Demain' && nuit && <LigneNuit nuit={nuit} />}
             </div>
           ))}
           <p className="note">Prévision du {formaterInstant(rando.meteo.releveLe)} · Open-Meteo.com</p>
+          {boutonMeteo}
         </section>
       ) : (
-        <p className="note">Aucune météo enregistrée : actualisez dans « Préparer » avant de partir.</p>
+        <>
+          <p className="alerte">⚠ Aucune météo enregistrée : relisez-la dès que vous avez du réseau.</p>
+          {boutonMeteo}
+        </>
       )}
       <p className="note">Parcouru : {formaterDistance(suivi.d)} sur {formaterDistance(total)}. Temps sans les pauses. L’écran doit rester allumé.</p>
 

@@ -1,10 +1,15 @@
 // Météo Open-Meteo (CC BY 4.0, usage non commercial), relevée avant le départ et lue sans réseau.
-import type { Meteo, MeteoJour, PointMeteo, PointProfil, Position } from '../types';
+import type { Meteo, MeteoJour, MeteoNuit, PointMeteo, PointProfil, Position } from '../types';
+import { aujourdHui } from './dates';
 import { positionA } from './geo';
 import { lireJson } from './http';
 
 const API = 'https://api.open-meteo.com/v1/forecast';
 const CHAMPS = 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_gusts_10m_max';
+
+const PAR_HEURE = 'weather_code,temperature_2m,precipitation,wind_gusts_10m';
+/** Refroidissement moyen de l'air avec l'altitude, en °C par mètre. */
+const GRADIENT = 0.0065;
 
 type PointHaut = Omit<PointMeteo, 'jours'>;
 
@@ -34,9 +39,38 @@ interface Reponse {
     precipitation_probability_max: (number | null)[];
     wind_gusts_10m_max: (number | null)[];
   };
+  hourly?: {
+    time: string[];
+    weather_code: (number | null)[];
+    temperature_2m: (number | null)[];
+    precipitation: (number | null)[];
+    wind_gusts_10m: (number | null)[];
+  };
 }
 
-const versJours = ({ daily: j }: Reponse): MeteoJour[] =>
+const estOrage = (code: number | null | undefined): boolean => (code ?? 0) >= 95;
+
+/** Pluie, rafales et temps d'une heure décrivent les soixante minutes qui la précèdent. */
+function heuresDuJour(h: NonNullable<Reponse['hourly']>, date: string): Pick<MeteoJour, 'orage' | 'nuit'> {
+  const debut = h.time.indexOf(`${date}T00:00`);
+  if (debut < 0) return {};
+  const orages = Array.from({ length: 24 }, (_, i) => i + 1).filter((i) => estOrage(h.weather_code[debut + i]));
+  const nuit = Array.from({ length: 12 }, (_, i) => debut + 21 + i);
+  const temps = nuit.flatMap((i) => h.temperature_2m[i] ?? []);
+  return {
+    ...(orages.length ? { orage: { de: orages[0]! - 1, a: orages.at(-1)! } } : {}),
+    ...(temps.length === nuit.length ? {
+      nuit: {
+        tmin: Math.min(...temps),
+        pluie: nuit.reduce((s, i) => s + (h.precipitation[i] ?? 0), 0),
+        rafales: Math.max(...nuit.map((i) => h.wind_gusts_10m[i] ?? 0)),
+        orage: nuit.some((i) => estOrage(h.weather_code[i])),
+      },
+    } : {}),
+  };
+}
+
+const versJours = ({ daily: j, hourly }: Reponse): MeteoJour[] =>
   j.time.map((date, i) => ({
     date,
     code: j.weather_code[i] ?? null,
@@ -45,6 +79,7 @@ const versJours = ({ daily: j }: Reponse): MeteoJour[] =>
     pluie: j.precipitation_sum[i] ?? null,
     proba: j.precipitation_probability_max[i] ?? null,
     rafales: j.wind_gusts_10m_max[i] ?? null,
+    ...(hourly ? heuresDuJour(hourly, date) : {}),
   }));
 
 export async function releverMeteo(points: PointHaut[]): Promise<Meteo> {
@@ -54,6 +89,7 @@ export async function releverMeteo(points: PointHaut[]): Promise<Meteo> {
     longitude: points.map((p) => p.position[0].toFixed(4)).join(','),
     elevation: points.map((p) => p.alt).join(','),
     daily: CHAMPS,
+    hourly: PAR_HEURE,
     timezone: 'auto',
     forecast_days: '16',
   });
@@ -62,7 +98,16 @@ export async function releverMeteo(points: PointHaut[]): Promise<Meteo> {
   return { releveLe: Date.now(), points: points.map((p, i) => ({ ...p, jours: versJours(liste[i]!) })) };
 }
 
-/** Prévision du jour au point le plus haut entre `de` et `a` (le plus proche si l'étape est courte). */
+/** Le temps le plus gênant d'abord : les codes de l'OMM ne sont pas rangés par danger. */
+const gravite = (code: number | null): number =>
+  code === null ? -1 : estOrage(code) ? 400 : [56, 57, 66, 67].includes(code) ? 300 : (code >= 71 && code <= 77) || code === 85 || code === 86 ? 200 + code : code;
+
+const plusGrand = (v: (number | null)[]): number | null => v.reduce<number | null>((m, x) => (x !== null && (m === null || x > m) ? x : m), null);
+
+/**
+ * Prévision du jour entre `de` et `a` : températures au point le plus haut (le plus proche si l'étape est courte),
+ * et pour l'orage, le vent et la pluie, le pire de tous les points : un orage plus bas compte aussi.
+ */
 export function meteoEtape(meteo: Meteo | undefined, date: string, de: number, a: number): { alt: number; jour: MeteoJour } | null {
   if (!meteo?.points.length) return null;
   const dedans = meteo.points.filter((p) => p.d >= de && p.d <= a);
@@ -71,7 +116,41 @@ export function meteoEtape(meteo: Meteo | undefined, date: string, de: number, a
     ? dedans.reduce((m, p) => (p.alt > m.alt ? p : m))
     : meteo.points.reduce((m, p) => (Math.abs(p.d - milieu) < Math.abs(m.d - milieu) ? p : m));
   const jour = point.jours.find((j) => j.date === date);
-  return jour && jour.tmin !== null ? { alt: point.alt, jour } : null;
+  if (!jour || jour.tmin === null) return null;
+  const tous = (dedans.length ? dedans : [point]).flatMap((p) => p.jours.find((j) => j.date === date) ?? []);
+  const orages = tous.flatMap((j) => j.orage ?? []);
+  return {
+    alt: point.alt,
+    jour: {
+      ...jour,
+      code: tous.reduce((m, j) => (gravite(j.code) > gravite(m) ? j.code : m), jour.code),
+      pluie: plusGrand(tous.map((j) => j.pluie)), proba: plusGrand(tous.map((j) => j.proba)), rafales: plusGrand(tous.map((j) => j.rafales)),
+      ...(orages.length ? { orage: { de: Math.min(...orages.map((o) => o.de)), a: Math.max(...orages.map((o) => o.a)) } } : {}),
+    },
+  };
+}
+
+/** Prévision de la nuit du `date` au lendemain, là où l'on dort ; la température est ramenée à cette altitude. */
+export function meteoNuit(meteo: Meteo | undefined, date: string, d: number, alt: number | null): MeteoNuit | null {
+  if (!meteo?.points.length) return null;
+  const point = meteo.points.reduce((m, p) => (Math.abs(p.d - d) < Math.abs(m.d - d) ? p : m));
+  const nuit = point.jours.find((j) => j.date === date)?.nuit;
+  return nuit ? { ...nuit, tmin: nuit.tmin + (alt === null ? 0 : (point.alt - alt) * GRADIENT) } : null;
+}
+
+export const risquesNuit = (n: MeteoNuit): string[] =>
+  [n.orage && 'orage', n.rafales >= 50 && 'vent fort pour une tente', n.tmin <= 0 && 'gel', n.pluie >= 10 && 'forte pluie'].filter((x): x is string => Boolean(x));
+
+/** À partir de quatre jours, l'indice de confiance de Météo-France est rarement bon. */
+const LOIN_JOURS = 4;
+/** Vraie si le `date` était encore loin quand la prévision a été lue. */
+export const peuSure = (meteo: Meteo, date: string): boolean =>
+  (Date.parse(`${date}T00:00:00Z`) - Date.parse(`${aujourdHui(new Date(meteo.releveLe))}T00:00:00Z`)) / 86_400_000 >= LOIN_JOURS;
+
+/** « 30 heures », « 3 jours » quand la prévision a un jour ou plus ; null si elle est récente. */
+export function vieille(meteo: Meteo, maintenant = Date.now()): string | null {
+  const heures = (maintenant - meteo.releveLe) / 3_600_000;
+  return heures < 24 ? null : heures < 48 ? `${Math.floor(heures)} heures` : `${Math.floor(heures / 24)} jours`;
 }
 
 export function decrireTemps(code: number | null): string {
@@ -93,7 +172,8 @@ export function decrireTemps(code: number | null): string {
 export function aSurveiller(j: MeteoJour): string[] {
   const neige = j.code !== null && ((j.code >= 71 && j.code <= 77) || j.code === 85 || j.code === 86);
   return [
-    j.code !== null && j.code >= 95 && 'orage',
+    (estOrage(j.code) || j.orage) && (j.orage ? `orage entre ${j.orage.de} h et ${j.orage.a} h` : 'orage'),
+    j.code !== null && [56, 57, 66, 67].includes(j.code) && 'verglas',
     neige && 'neige',
     (j.rafales ?? 0) >= 60 && 'vent fort',
     (j.tmin ?? 1) <= 0 && 'gel',

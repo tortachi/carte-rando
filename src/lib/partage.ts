@@ -66,6 +66,11 @@ const poi = (v: unknown): PoiSurTrace => {
 const jour = (v: unknown): MeteoJour => {
   const j = objet(v);
   return {
+    ...option('orage', j.orage, (x) => ({ de: nombre(objet(x).de), a: nombre(objet(x).a) })),
+    ...option('nuit', j.nuit, (x) => {
+      const n = objet(x);
+      return { tmin: nombre(n.tmin), pluie: nombre(n.pluie), rafales: nombre(n.rafales), orage: n.orage === true };
+    }),
     date: date(j.date), code: nombreOuNul(j.code), tmin: nombreOuNul(j.tmin), tmax: nombreOuNul(j.tmax),
     pluie: nombreOuNul(j.pluie), proba: nombreOuNul(j.proba), rafales: nombreOuNul(j.rafales),
   };

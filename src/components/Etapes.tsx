@@ -3,14 +3,15 @@ import { memo, useMemo } from 'react';
 import { REGLE_FRANCE } from '../lib/bivouac';
 import { formaterInstant, formaterJour, instantA } from '../lib/dates';
 import { ensoleillement } from '../lib/ensoleillement';
-import { estBivouac, etapesDe } from '../lib/etapes';
+import { estBivouac, estGarde, etapesDe } from '../lib/etapes';
 import { positionA } from '../lib/geo';
 import type { Relief } from '../lib/relief';
-import { fuseauDe } from '../lib/territoires';
-import { departLimite, formaterDistance, formaterDuree, formaterHeure } from '../lib/temps';
+import { fuseauDe, ignPossible } from '../lib/territoires';
+import { altitudeA, departLimite, formaterDistance, formaterDuree, formaterHeure } from '../lib/temps';
 import type { Randonnee, Reglages } from '../types';
 import { AvisBivouac } from './Bivouac';
-import LigneMeteo from './LigneMeteo';
+import { meteoNuit, peuSure, vieille } from '../lib/meteo';
+import LigneMeteo, { LigneNuit } from './LigneMeteo';
 import Soleil from './Soleil';
 
 function Etapes({ rando, reglages, relief }: { rando: Randonnee; reglages: Reglages; relief: Relief | null }) {
@@ -29,6 +30,9 @@ function Etapes({ rando, reglages, relief }: { rando: Randonnee; reglages: Regla
       <ol className="etapes">
         {etapes.map(({ id, nom, date, a, temps: t, prevision, repos }, i) => {
           const limite = !repos && departLimite(positionA(rando.ligne, a), date, t.heures);
+          // Dans un refuge gardé, le temps de la nuit importe peu.
+          const dehors = id !== 'arrivee' && !rando.pois.some((p) => p.id === id && estGarde(p));
+          const nuit = dehors ? meteoNuit(rando.meteo, date, a, altitudeA(rando.profil, a)) : null;
           return (
             <li key={date}>
               <strong>{formaterJour(date)} · {id === 'arrivee' ? nom : `${repos ? 'repos, ' : ''}nuit : ${nom}`}</strong>
@@ -41,17 +45,20 @@ function Etapes({ rando, reglages, relief }: { rando: Randonnee; reglages: Regla
               )}
               {estBivouac({ id }) && <AvisBivouac rando={rando} d={a} reglages={reglages} bref />}
               {soleils[i] && <Soleil e={soleils[i]!} fuseau={fuseau} />}
-              {prevision ? <LigneMeteo prevision={prevision} /> : rando.meteo && <span className="note">Pas de prévision pour ce jour (16 jours au plus).</span>}
+              {prevision ? <LigneMeteo prevision={prevision} incertaine={rando.meteo !== undefined && peuSure(rando.meteo, date)} /> : rando.meteo && <span className="note">Pas de prévision pour ce jour (16 jours au plus).</span>}
+              {nuit && <LigneNuit nuit={nuit} />}
             </li>
           );
         })}
       </ol>
       {etapes.some(estBivouac) && <p className="note">⛺ {REGLE_FRANCE} Une seule nuit, du soir au matin, sans feu ni trace.</p>}
       {decale && <p className="note">🕗 Heures données à l’heure du parcours, pas à celle de ce téléphone.</p>}
+      {rando.meteo && vieille(rando.meteo) && <p className="alerte">⚠ Prévision vieille de {vieille(rando.meteo)} : actualisez les données avant de partir.</p>}
       {rando.meteo && (
         <p className="note">
-          Prévision relevée le {formaterInstant(rando.meteo.releveLe)}, au point le plus haut de l’étape.{' '}
+          Prévision relevée le {formaterInstant(rando.meteo.releveLe)}, températures au point le plus haut de l’étape ; vent, pluie et orage : le pire de l’étape.{' '}
           <a href="https://open-meteo.com/" target="_blank" rel="noopener noreferrer">Open-Meteo.com</a> (CC BY 4.0).
+          {ignPossible(rando.ligne[0]!) && <>{' '}Avant de partir, lisez aussi la <a href="https://vigilance.meteofrance.fr/" target="_blank" rel="noopener noreferrer">vigilance de Météo-France</a>.</>}
         </p>
       )}
     </>
