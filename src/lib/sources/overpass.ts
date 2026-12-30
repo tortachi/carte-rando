@@ -60,5 +60,6 @@ async function demander(texte: string): Promise<Element[]> {
 export function interrogerOverpass(ligne: Position[], marge: number, criteres: (cadre: string) => string[], portion?: { de: number; a: number }): Promise<Element[]> {
   const zones = emprises(portion ? extraire(ligne, portion.de, portion.a) : ligne, marge, 10_000);
   const lignes = zones.flatMap(([o, s, e, n]) => criteres([s, o, n, e].map((v) => v.toFixed(4)).join(',')));
-  return demander(`[out:json][timeout:25];(${lignes.join('')});out center meta;`);
+  // Peu de temps et de mémoire réservés (32 Mo) : un serveur chargé accepte plus volontiers.
+  return demander(`[out:json][timeout:25][maxsize:33554432];(${lignes.join('')});out center meta;`);
 }

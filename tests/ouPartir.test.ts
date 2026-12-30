@@ -3,13 +3,13 @@ import catalogue from '../src/donnees/catalogue.json';
 import { accesDe, creerFiche, heuresCumulees, heuresEntre, parKilometre, resituer, type Acces, type FicheItineraire } from '../src/lib/fiche';
 import { longueur } from '../src/lib/geo';
 import { MASSIFS } from '../src/lib/massifs';
-import { bonsMois, conditions, decouper, departDuMois, direMois, suggerer } from '../src/lib/ouPartir';
+import { bonsMois, conditions, decouper, departDuMois, direMois, suggerer, tropLongs } from '../src/lib/ouPartir';
 import { REGLAGES_PAR_DEFAUT, type Position, type Transport } from '../src/types';
 
 const r = REGLAGES_PAR_DEFAUT; // 3 km/h, 400 m/h, 6 h par jour : 18 km de plat
 const acces = (km: number, type: Acces['type'] = 'train', nom = `G${km}`): Acces => ({ d: km * 1000, nom, type, ecart: 0, position: [6, 45] });
 const fiche = (km: number, l: Acces[], c: Partial<FicheItineraire> = {}): FicheItineraire => ({ total: km * 1000, boucle: false, milieu: [6, 45], km: Array.from({ length: km }, () => [1000, 0, 0]), acces: l, ...c });
-const climat = (neige: number[]): FicheItineraire['climat'] => [{ d: 0, alt: 1000, tmin: Array(12).fill(8), tmax: Array(12).fill(20), pluie: Array(12).fill(30), neige: Array.from({ length: 7 }, (_, i) => neige.map((n) => (i >= 4 ? n : 0))) }];
+const climat = (neige: number[]): FicheItineraire['climat'] => [{ d: 0, alt: 1000, tmin: Array(12).fill(15), tmax: Array(12).fill(20), pluie: Array(12).fill(30), neige: Array.from({ length: 7 }, (_, i) => neige.map((n) => (i >= 4 ? n : 0))) }];
 const ete = [100, 100, 100, 90, 70, 20, 0, 0, 0, 10, 60, 100];
 
 describe('fiche d’un itinéraire', () => {
@@ -61,13 +61,23 @@ describe('où partir', () => {
   it('ne propose rien de plus long que demandé', () => {
     expect(suggerer(fiches, { mois: 7, jours: 2, reglages: r })).toEqual([]);
   });
+  it('signale ce qui est trop long, et la saison des cyclones', () => {
+    expect(tropLongs(fiches, { mois: 7, jours: 2, reglages: r })).toEqual([{ id: 'montagne', jours: 4 }, { id: 'plaine', jours: 4 }]);
+    const ile = { ...fiches.plaine, milieu: [55.5, -21.1] as Position };
+    const s = (mois: number) => suggerer({ ile }, { mois, jours: 4, reglages: r })[0]!;
+    expect([s(1).verdict, s(7).verdict]).toEqual(['prudence', 'bon']);
+  });
+  it('laisse de côté le début d’un itinéraire hors du massif', () => {
+    const f = { x: fiche(100, [acces(0), acces(50), acces(100)]) };
+    expect(suggerer(f, { mois: 7, jours: 3, reglages: r }, { x: 40 })[0]!.morceau.de.d).toBe(50_000);
+  });
   it('raccourcit les journées d’hiver', () => {
     expect(suggerer(fiches, { mois: 11, jours: 5, reglages: r })[0]!.parJour).toBeLessThan(6.5);
     expect(suggerer(fiches, { mois: 11, jours: 9, reglages: { ...r, heuresParJour: 10 } })[0]!.parJour).toBeLessThan(6.5);
   });
   it('dit la bonne saison en clair, Nouvel An compris', () => {
     const f = fiches.montagne;
-    expect(direMois(bonsMois(f, { de: f.acces[0]!, a: f.acces[1]!, haut: 2500 }))).toBe('d’août à septembre'.replace('d’août', 'de juillet'));
+    expect(direMois(bonsMois(f, { de: f.acces[0]!, a: f.acces[1]!, haut: 2500 }))).toBe('de juillet à septembre');
     expect([direMois([10, 11, 0, 1]), direMois([7]), direMois([3, 4, 8, 9])]).toEqual(['de novembre à février', 'en août', 'd’avril à mai et de septembre à octobre']);
   });
   it('choisit la prochaine date de ce mois', () => {

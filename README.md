@@ -136,6 +136,11 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Loin de la France** (île de Skye) : l'appli dessine la carte avec les données d'OpenFreeMap (3 000 tuiles au plus par
   téléchargement, conservation hors ligne permise) et le relief Terrain Tiles (AWS). Altitudes à 30 m près environ.
   Hébergements, eau et lieux à voir : OpenStreetMap. Ni échappatoires, ni zones réglementées.
+- **Où partir ?** : un mois, un nombre de jours, et les itinéraires des massifs sont classés (`src/lib/ouPartir.ts`),
+  même sans réseau. Le relief, les accès, les règles et le climat sont préparés à l'avance dans `src/donnees/catalogue.json` :
+  `npm run catalogue` le refait (long : beaucoup de lectures, gardées dans `node_modules/.catalogue-cache`).
+  La neige au sol est estimée (chute, puis fonte de 4 mm d'eau par degré et par jour) : un ordre de grandeur, pas un bulletin.
+- **Découper un grand itinéraire** : en morceaux de quelques jours, de gare à gare d'abord, d'un arrêt de car sinon.
 - **Idées par massif** : `src/lib/massifs.ts`, identifiants OpenStreetMap contrôlés un par un.
 - **Gîtes et campings** : IGN, à moins de 1 km, sans téléphone ni ouverture ; à appeler avant d'y compter. Les refuges non gardés connus du seul IGN
   sont laissés de côté. Un camping n'est jamais proposé d'office ni donné comme abri de secours.
@@ -183,6 +188,9 @@ src/
     etat.ts, http.ts, demander.ts
     etapes.ts         nuits proposées selon les heures de marche
     meteo.ts          points hauts et prévision Open-Meteo
+    fiche.ts          résumé d'un itinéraire : relief par kilomètre, accès
+    ouPartir.ts       classement par mois et par durée, découpage
+    catalogue.ts      fiches préparées par scripts/catalogue.ts
     actualiser.ts     refuges et météo relus avant le départ
     elevation.ts, gpx.ts, alertes.ts, fonds.ts, dates.ts, gr.ts
     sources/          ign.ts, waymarked.ts, refuges.ts, bdtopo.ts, lieux.ts (points d'intérêt), sorties.ts (échappatoires)

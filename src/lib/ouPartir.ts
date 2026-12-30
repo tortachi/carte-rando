@@ -29,7 +29,7 @@ function mesurer(f: FicheItineraire, cumul: number[], de: Acces, a: Acces, parJo
   const km = f.km.slice(Math.floor(de.d / 1000), Math.ceil(a.d / 1000));
   const heures = heuresEntre(cumul, de.d, a.d);
   // Un quart d'heure de trop par jour ne justifie pas une journée de plus.
-  const n = Math.max(1, Math.ceil(heures / (parJour + 0.25)));
+  const n = Math.max(1, Math.ceil(heures / (parJour + 0.25) - 1e-6));
   return { de, a, heures, jours: n, plus: km.reduce((s, k) => s + k[1], 0), haut: Math.max(...km.map((k) => k[0])), trop: n > jours };
 }
 
@@ -50,7 +50,6 @@ export function decouper(f: FicheItineraire, jours: number, parJour: number, r: 
       const vide = Math.max(0, jours - m.heures / parJour) / jours;
       const c = cout[i]! + 0.6 + (m.trop ? 20 * (m.jours - jours) : vide * vide * 3) + (j < n - 1 ? peine(f.acces[j]!) * 1.5 : 0);
       if (c < cout[j]!) [cout[j], avant[j], vers[j]] = [c, i, m];
-      if (m.jours > jours * 4 && !m.trop) break;
     }
   }
   const morceaux: Morceau[] = [];
@@ -91,6 +90,9 @@ export interface Suggestion {
   climat: Conditions | null;
   /** Part des kilomètres où planter une tente est interdit, de 0 à 1. */
   tenteInterdite: number;
+  /** Pluie presque tous les jours, ou saison des cyclones. */
+  humide: boolean;
+  cyclones: boolean;
   /** « deconseille » : neige au sol plus d'un jour sur deux en haut. */
   verdict: 'bon' | 'prudence' | 'deconseille';
   note: number;
@@ -102,28 +104,34 @@ export interface Demande {
   reglages: Allure & Pick<Reglages, 'tente'>;
 }
 
+/** Océan Indien Sud : la saison officielle va de novembre à avril. */
+export const saisonCyclonique = (f: FicheItineraire, mois: number): boolean => f.milieu[1] < -5 && f.milieu[1] > -30 && (mois >= 10 || mois <= 3);
+const HUMIDE = 60;
+
 function noter(f: FicheItineraire, m: Morceau, parJour: number, { mois, jours, reglages }: Demande): Omit<Suggestion, 'id'> {
   const climat = conditions(f, m, mois);
   const lettres = f.tente?.slice(Math.floor(m.de.d / 1000), Math.ceil(m.a.d / 1000)) ?? '';
   const tenteInterdite = lettres ? [...lettres].filter((x) => x === 'i').length / lettres.length : 0;
   const neige = climat?.neige ?? 0;
+  const humide = (climat?.pluie ?? 0) >= HUMIDE;
+  const cyclones = saisonCyclonique(f, mois);
   const chaud = Math.max(0, (climat?.tmax ?? 0) - 28) / 10;
   const froid = reglages.tente ? Math.max(0, 2 - (climat?.tmin ?? 10)) / 12 : 0;
   const entier = m.de.d === 0 && m.a.d >= f.total - 1;
   const note = (neige / 100) * 4 + ((climat?.pluie ?? 0) / 100) * 1.5 + chaud + froid
     + (reglages.tente && jours > 1 ? tenteInterdite * 1.2 : 0)
     + (peine(m.de) + peine(m.a)) * 0.6
-    + Math.abs(jours - m.heures / parJour) * 0.5 + (m.trop ? 5 : 0) - (entier ? 0.4 : 0);
-  return { morceau: m, entier, parJour, climat, tenteInterdite, note, verdict: neige >= 50 ? 'deconseille' : neige >= 10 ? 'prudence' : 'bon' };
+    + Math.abs(jours - m.heures / parJour) * 0.5 + (m.trop ? 5 : 0) + (cyclones ? 1.5 : 0) - (entier ? 0.4 : 0);
+  return { morceau: m, entier, parJour, climat, tenteInterdite, humide, cyclones, note, verdict: neige >= 50 ? 'deconseille' : neige >= 10 || humide || cyclones ? 'prudence' : 'bon' };
 }
 
 /** Le meilleur morceau de chaque itinéraire, le mieux noté d'abord ; ce qui est déconseillé vient à la fin. */
-export function suggerer(fiches: Record<string, FicheItineraire>, demande: Demande): Suggestion[] {
+export function suggerer(fiches: Record<string, FicheItineraire>, demande: Demande, depuisKm: Record<string, number> = {}): Suggestion[] {
   return Object.entries(fiches).flatMap(([id, f]): Suggestion[] => {
     const parJour = heuresUtiles(f, demande.mois, demande.reglages);
     const cumul = heuresCumulees(f, demande.reglages);
     let mieux: Omit<Suggestion, 'id'> | null = null;
-    f.acces.forEach((de, i) => f.acces.slice(i + 1).forEach((a) => {
+    f.acces.forEach((de, i) => de.d >= (depuisKm[id] ?? 0) * 1000 && f.acces.slice(i + 1).forEach((a) => {
       const m = mesurer(f, cumul, de, a, parJour, demande.jours);
       if (m.trop) return;
       const s = noter(f, m, parJour, demande);
@@ -133,11 +141,22 @@ export function suggerer(fiches: Record<string, FicheItineraire>, demande: Deman
   }).sort((a, b) => Number(a.verdict === 'deconseille') - Number(b.verdict === 'deconseille') || a.note - b.note);
 }
 
-/** Les mois où l'itinéraire se marche sans neige ni jour trop court, pour « meilleure saison ». */
+/** Itinéraires qu'aucun accès connu ne permet de faire en `jours` jours, avec la durée du plus court morceau. */
+export function tropLongs(fiches: Record<string, FicheItineraire>, { mois, jours, reglages }: Demande, depuisKm: Record<string, number> = {}): { id: string; jours: number }[] {
+  return Object.entries(fiches).flatMap(([id, f]) => {
+    const parJour = heuresUtiles(f, mois, reglages);
+    const cumul = heuresCumulees(f, reglages);
+    const durees = f.acces.slice(1).flatMap((a, i) => (f.acces[i]!.d >= (depuisKm[id] ?? 0) * 1000 ? [mesurer(f, cumul, f.acces[i]!, a, parJour, jours).jours] : []));
+    const mini = Math.min(...durees);
+    return mini > jours && Number.isFinite(mini) ? [{ id, jours: mini }] : [];
+  });
+}
+
+/** Les mois sans neige, sans gel la nuit, sans pluie continuelle ni cyclone, et aux jours assez longs. */
 export const bonsMois = (f: FicheItineraire, m: Pick<Morceau, 'de' | 'a' | 'haut'>): number[] =>
   Array.from({ length: 12 }, (_, k) => k).filter((k) => {
     const c = conditions(f, m, k);
-    return c !== null && c.neige < 10 && heuresDeJour(f, k) >= 6 && c.tmin >= 0;
+    return c !== null && c.neige < 10 && c.pluie < HUMIDE && !saisonCyclonique(f, k) && heuresDeJour(f, k) >= 7 && c.tmin >= 0;
   });
 
 const NOMS_MOIS = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre'];

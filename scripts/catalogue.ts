@@ -8,7 +8,7 @@ import { creerFiche, type Climat, type FicheItineraire } from '../src/lib/fiche'
 import { cumul, distance, echantillonner, extraire, longueur, positionA } from '../src/lib/geo';
 import { MASSIFS } from '../src/lib/massifs';
 import { parLots } from '../src/lib/sources/bdtopo';
-import { interrogerOverpass } from '../src/lib/sources/overpass';
+import { interrogerOverpass, type Element } from '../src/lib/sources/overpass';
 import { sortiesLeLong } from '../src/lib/sources/sorties';
 import { decoder } from '../src/lib/sources/terrarium';
 import { criteresArrets, garesLeLong, trierArrets } from '../src/lib/sources/transports';
@@ -34,6 +34,19 @@ async function garder<T>(cle: string, faire: () => Promise<T>): Promise<T> {
 /** Sans les arrêts de car : le serveur d'OpenStreetMap refuse vite, le reste n'a pas à l'attendre. */
 const SANS_CARS = process.argv.includes('--sans-cars');
 const attendre = (s: number) => new Promise((ok) => setTimeout(ok, s * 1000));
+
+/** Une connexion coupée en route se redemande : le script fait des centaines de lectures d'affilée. */
+const fetchSimple = globalThis.fetch;
+globalThis.fetch = async (url, options) => {
+  for (let essai = 0; ; essai++) {
+    try {
+      return await fetchSimple(url, options);
+    } catch (e) {
+      if (!(e instanceof TypeError) || essai >= 5) throw e;
+      await attendre(2 + essai * 2);
+    }
+  }
+};
 
 /** Image PNG sans palette ni entrelacement, comme celles du relief mondial : Node ne sait pas les lire seul. */
 function lirePng(b: Buffer): Uint8ClampedArray {
@@ -126,19 +139,34 @@ async function climat(id: string, ligne: Position[], profil: PointProfil[]): Pro
   return sortie;
 }
 
+const communeDe = async (a: Transport): Promise<string | undefined> =>
+  (await garder(`commune-${a.id}`, async () => (await fetch(`https://geo.api.gouv.fr/communes?lat=${a.position[1]}&lon=${a.position[0]}&fields=nom`)).json() as Promise<{ nom: string }[]>))[0]?.nom;
+
+/** L'IGN laisse parfois « Gare routière » tout court : la commune dit où elle est. */
+const nommer = (gares: Transport[]): Promise<Transport[]> =>
+  Promise.all(gares.map(async (g) => (/^(gare routière|gare maritime|gare sans nom)$/i.test(g.nom) ? { ...g, nom: `${g.nom.replace(/ sans nom/i, '')} de ${(await communeDe(g)) ?? '?'}`.replace(/ de ([AEIOUYÉÈH])/, ' d’$1').replace(' de Le ', ' du ').replace(' de Les ', ' des ') } : g)));
+
 /** Arrêts de car, un par commune, sous le nom de la commune : « Mairie » ne dirait rien. */
 async function cars(id: string, ligne: Position[]): Promise<Transport[]> {
   const loin = loinDeFrance(ligne);
-  const elements = await garder(`cars-${id}`, async () => {
-    for (let essai = 0; ; essai++) {
-      try {
-        return await interrogerOverpass(ligne, 500, (c) => [...criteresArrets(c, loin), ...(loin ? [`node[place~"^(town|village)$"][name](${c});`] : [])]);
-      } catch (e) {
-        if (essai >= 10) throw e;
-        await attendre(90); // « 429 » : trop de demandes, le serveur veut du calme
+  const total = longueur(ligne);
+  const lus = new Map<string, Element>();
+  // Par petits morceaux et sans se presser : le serveur est gratuit et refuse les grosses demandes.
+  for (let de = 0; de < total; de += 40_000) {
+    const morceau = await garder(`cars-${id}-${de / 1000}`, async () => {
+      for (let essai = 0; ; essai++) {
+        await attendre(essai ? 12 : 3); // il demande 10 s de pause quand il est débordé
+        try {
+          return await interrogerOverpass(ligne, 500, (c) => [...criteresArrets(c, loin), ...(loin ? [`node[place~"^(town|village)$"][name](${c});`] : [])], { de, a: Math.min(total, de + 40_000) });
+        } catch (e) {
+          if (essai >= 40) throw e;
+          console.error(`  cars ${id} km ${de / 1000}, essai ${essai + 1} : ${String(e)}`);
+        }
       }
-    }
-  });
+    });
+    for (const e of morceau) lus.set(`${e.type}${e.id}`, e);
+  }
+  const elements = [...lus.values()];
   const arrets = trierArrets(elements, ligne);
   const villages = elements.filter((e) => e.tags?.place);
   const gardes: Transport[] = [];
@@ -146,7 +174,7 @@ async function cars(id: string, ligne: Position[]): Promise<Transport[]> {
     if (gardes.some((g) => Math.abs(g.d - a.d) < 3000)) continue;
     const nom = loin
       ? villages.map((v) => ({ nom: v.tags!.name!, m: distance([v.lon!, v.lat!], a.position) })).filter((v) => v.m < 3000).sort((x, y) => x.m - y.m)[0]?.nom ?? a.nom
-      : (await garder(`commune-${a.id}`, async () => (await fetch(`https://geo.api.gouv.fr/communes?lat=${a.position[1]}&lon=${a.position[0]}&fields=nom`)).json() as Promise<{ nom: string }[]>))[0]?.nom ?? a.nom;
+      : (await communeDe(a)) ?? a.nom;
     gardes.push({ ...a, nom });
   }
   return [...arrets.filter((a) => a.type !== 'car'), ...gardes];
@@ -166,7 +194,7 @@ async function preparer(id: string, nom: string): Promise<[string, FicheItinerai
     const [de, a] = [Math.max(0, p.de - 4000), Math.min(total, p.a + 4000)];
     return (await garder(`sorties-${id}-${Math.round(de)}`, () => sortiesLeLong(extraire(ligne, de, a)))).map((s): Sortie => ({ ...s, d: s.d + de }));
   }))).flat();
-  const transports = [...gares, ...(SANS_CARS ? [] : await cars(id, ligne))];
+  const transports = [...(await nommer(gares)), ...(SANS_CARS ? [] : await cars(id, ligne))];
   const rando = { id, nom, creeLe: 0, ligne, profil, pois: [], nuits: [], manques: [], zones, sorties };
   const f = creerFiche(ligne, profil, transports);
   const court = (p: Position): Position => [Number(p[0].toFixed(5)), Number(p[1].toFixed(5))];
@@ -187,7 +215,7 @@ await parLots(MASSIFS.flatMap((m) => m.itineraires), async ({ id, nom }) => {
     catalogue[cle] = fiche;
   } catch (e) {
     rates.push(nom);
-    console.error(`RATÉ ${nom} : ${String(e)}`);
+    console.error(`RATÉ ${nom} :`, e);
   }
 }, SANS_CARS ? 3 : 1);
 if (rates.length) process.exitCode = 1;
