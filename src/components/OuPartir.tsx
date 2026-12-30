@@ -1,4 +1,5 @@
 // « Où partir ? » : un mois, un nombre de jours, et les randos des massifs classées.
+import Icone from './Icone';
 import { useEffect, useMemo, useState } from 'react';
 import { lireCatalogue, type Catalogue } from '../lib/catalogue';
 import { noter } from '../lib/erreurs';
@@ -81,7 +82,7 @@ export default function OuPartir({ reglages, surReglages, surOuvrir }: Props) {
   const bons = liste.filter((s) => s.verdict !== 'deconseille').length;
   return (
     <details className="fiche" onToggle={(e) => e.target === e.currentTarget && setOuvert(e.currentTarget.open)}>
-      <summary>🧭 Où partir ?</summary>
+      <summary><Icone nom="boussole" />Où partir ?</summary>
       <div className="ligne">
         <label>Mois{' '}
           <select value={mois} onChange={(e) => { setMois(Number(e.target.value)); setTout(false); }}>

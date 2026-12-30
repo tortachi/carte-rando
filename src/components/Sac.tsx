@@ -1,4 +1,5 @@
 // Liste du sac à cocher, adaptée à la rando et à la météo relevée.
+import Icone from './Icone';
 import { useMemo, useState, type FormEvent } from 'react';
 import { preparerSac } from '../lib/sac';
 import type { Complet, Randonnee, Reglages } from '../types';
@@ -35,7 +36,7 @@ export default function Sac({ rando, reglages, surModifier }: Props) {
 
   return (
     <details className="fiche">
-      <summary>🎒 Mon sac ({faits} sur {nombre})</summary>
+      <summary><Icone nom="sac" /><span>Mon sac ({faits} sur {nombre})</span></summary>
       {!meteoConnue && <p className="note">Liste établie en partie d’après la saison : la météo de certains jours manque encore. Actualisez à l’approche du départ.</p>}
       {tous.map((r) => (
         <fieldset key={r.titre} className="rayon">

@@ -1,4 +1,5 @@
 // Ce que l'on sait des règles pour une nuit sous la tente, et l'ajout d'un bivouac à la main.
+import Icone from './Icone';
 import { useMemo, useState } from 'react';
 import { avisBivouac, creerBivouac, joursPossibles, TITRES_AVIS } from '../lib/bivouac';
 import { interditsLocaux, REGLES_LOCALES_RELEVEES_LE } from '../lib/reglesLocales';
@@ -45,7 +46,7 @@ export function AjouterBivouac({ rando, reglages, total, surAjouter }: { rando: 
   const valide = km !== '' && d > 100 && d < total - 100;
   return (
     <details className="fiche">
-      <summary>⛺ Choisir moi-même un bivouac</summary>
+      <summary><Icone nom="tente" /><span>Choisir moi-même un bivouac</span></summary>
       <div className="ligne">
         <label>Au km<input type="number" min="0.2" max={(total / 1000).toFixed(1)} step="0.1" value={km} onChange={(e) => setKm(e.target.value)} /></label>
         <button type="button" className="btn" disabled={!valide} onClick={() => { surAjouter(creerBivouac(rando, d)); setKm(''); }}>Ajouter cette nuit</button>

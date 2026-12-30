@@ -1,4 +1,5 @@
 // En route : choisir où dormir ce soir, comparer les suites possibles et adopter l'une d'elles.
+import Icone from './Icone';
 import { useFigee } from '../hooks/useFigee';
 import { noterDans } from '../lib/erreurs';
 import { useEffect, useMemo, useState } from 'react';
@@ -76,7 +77,7 @@ export default function ChangerPlan({ rando: preparee, reglages, d, surModifier 
 
   return (
     <details className="fiche" onToggle={(e) => e.target === e.currentTarget && setOuvert(e.currentTarget.open)}>
-      <summary>🔀 Changer de plan</summary>
+      <summary><Icone nom="comparer" /><span>Changer de plan</span></summary>
       {fait && (
         <div className="alerte" role="status">
           <p>✓ Plan modifié.{fait.reservations.length > 0 ? ' Il reste à prévenir :' : ' Aucun refuge à prévenir.'}</p>

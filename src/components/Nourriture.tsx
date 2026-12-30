@@ -1,4 +1,5 @@
 // Nourriture à porter : quoi acheter, où, et le poids dans le sac chaque matin.
+import Icone from './Icone';
 import { memo, useMemo } from 'react';
 import { formaterJour } from '../lib/dates';
 import { direRepas, prevoirVivres } from '../lib/nourriture';
@@ -16,7 +17,7 @@ function Nourriture({ rando, reglages, surReglages }: { rando: Randonnee; reglag
   const pire = Math.max(0, ...v.achats.map((a) => a.kg));
   return (
     <details className="fiche">
-      <summary>🥪 Nourriture à porter : jusqu’à {kilos(pire)} par personne</summary>
+      <summary><Icone nom="repas" /><span>Nourriture à porter : jusqu’à {kilos(pire)} par personne</span></summary>
       <div className="ligne">
         <label>Par personne et par jour
           <select value={reglages.nourritureG} onChange={(e) => surReglages({ ...reglages, nourritureG: Number(e.target.value) })}>

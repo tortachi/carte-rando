@@ -1,6 +1,22 @@
 // Profil altimétrique en SVG.
 import type { PointProfil } from '../types';
 
+/** Silhouette d'une rando dans la liste, sans échelle : elle aide à la reconnaître. */
+export function Silhouette({ profil }: { profil: PointProfil[] }) {
+  const connus = profil.filter((p): p is { d: number; alt: number } => p.alt !== null);
+  if (connus.length < 2) return null;
+  const bas = connus.reduce((m, p) => Math.min(m, p.alt), Infinity);
+  const haut = connus.reduce((m, p) => Math.max(m, p.alt), -Infinity);
+  const total = profil.at(-1)!.d || 1;
+  const points = connus.map((p) => `${((p.d / total) * 1000).toFixed(0)},${(140 - ((p.alt - bas) / (haut - bas || 1)) * 130).toFixed(0)}`);
+  return (
+    <svg className="silhouette" viewBox="0 0 1000 150" preserveAspectRatio="none" aria-hidden="true">
+      <polygon points={`${points[0]!.split(',')[0]},150 ${points.join(' ')} ${points.at(-1)!.split(',')[0]},150`} />
+      <polyline points={points.join(' ')} />
+    </svg>
+  );
+}
+
 export default function Profil({ profil, position, reperes = [] }: { profil: PointProfil[]; position?: number | undefined; reperes?: number[] }) {
   const connus = profil.filter((p): p is { d: number; alt: number } => p.alt !== null);
   if (connus.length < 2) return <p className="note">Profil indisponible.</p>;

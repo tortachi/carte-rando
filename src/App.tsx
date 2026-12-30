@@ -183,7 +183,7 @@ export default function App() {
   return (
     <div className="appli">
       <header>
-        <h1>Carte rando</h1>
+        <h1><i className="balise" aria-hidden="true" />Carte rando</h1>
         <nav className="modes">
           <button type="button" aria-pressed={mode === 'preparer'} onClick={() => choisirMode('preparer')}>Préparer</button>
           <button type="button" aria-pressed={mode === 'marche'} disabled={!rando || dessin.actif} onClick={() => choisirMode('marche')}>En rando</button>

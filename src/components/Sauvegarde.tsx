@@ -1,5 +1,6 @@
 // Sauvegarde et restauration de toutes les données de l'appli, par fichier.
 import { useEffect, useState } from 'react';
+import Icone from './Icone';
 import { lireValeur } from '../lib/db';
 import { noter, noterDans } from '../lib/erreurs';
 import { casse, exporterSauvegarde, pluriel, restaurer } from '../lib/sauvegarde';
@@ -56,7 +57,7 @@ export default function Sauvegarde({ vide, surRestaure }: { vide: boolean; surRe
 
   return (
     <details className="fiche">
-      <summary>💾 Sauvegarde{!vide && etatDate(derniere)}</summary>
+      <summary><Icone nom="sauvegarde" /><span>Sauvegarde{!vide && etatDate(derniere)}</span></summary>
       <p>Randos, sac, traces marchées, photos et réglages dans un seul fichier, pour changer de téléphone ou ne rien perdre. Les cartes n’y sont pas.</p>
       <div className="ligne">
         {!vide && <button type="button" className="btn main" disabled={occupe} onClick={() => void creer()}>Tout sauvegarder</button>}

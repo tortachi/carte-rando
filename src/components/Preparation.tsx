@@ -43,16 +43,19 @@ import Etapes from './Etapes';
 import FichePapier from './FichePapier';
 import FicheRefuge from './FicheRefuge';
 import LienGr from './LienGr';
+import Icone from './Icone';
 import JournalErreurs from './JournalErreurs';
 import Lieux from './Lieux';
 import OuPartir, { type Portion } from './OuPartir';
 import PentesRaides from './PentesRaides';
-import Profil from './Profil';
+import Profil, { Silhouette } from './Profil';
 import Ravitaillement from './Ravitaillement';
 import Sac from './Sac';
 import Sauvegarde from './Sauvegarde';
 import Sources from './Sources';
 import Zones from './Zones';
+
+const DUREES: [DureeCherchee, string][] = [['longue', 'Plusieurs jours'], ['courte', 'Une journée'], ['toutes', 'Toutes']];
 
 interface Props {
   trace: Trace | null;
@@ -170,29 +173,35 @@ export default function Preparation(p: Props) {
             <input type="search" value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="GR 107, Tour de la Vanoise…" aria-label="Nom d’une randonnée" />
             <button className="btn main">Chercher</button>
           </form>
-          <div className="ligne">
-            <label>Montrer{' '}
-              <select value={duree} onChange={(e) => p.surReglages({ ...p.reglages, duree: e.target.value as DureeCherchee })}>
-                <option value="longue">les randos sur plusieurs jours</option>
-                <option value="courte">les randos à la journée</option>
-                <option value="toutes">toutes les randos</option>
-              </select>
-            </label>
-          </div>
-          <div className="ligne">
-            <label className="btn">
-              Importer (GPX ou rando partagée)
+          <fieldset className="durees">
+            <legend className="masque">Durée des randos cherchées</legend>
+            {DUREES.map(([id, nom]) => (
+              <label key={id}>
+                <input type="radio" name="duree" className="masque" checked={duree === id} onChange={() => p.surReglages({ ...p.reglages, duree: id })} />
+                {nom}
+              </label>
+            ))}
+          </fieldset>
+          <div className="entrees">
+            <label className="entree">
+              <Icone nom="importer" />
+              <span><strong>Importer</strong><small>GPX ou partage</small></span>
               <input type="file" accept=".gpx,.json,application/gpx+xml,application/json" className="masque" onChange={(e) => {
                 const fichier = e.target.files?.[0];
                 e.target.value = ''; // sinon, rechoisir le même fichier ne ferait rien
                 if (fichier) importer(fichier);
               }} />
             </label>
+            {resultats.length === 0 && (
+              <button type="button" className="entree" onClick={() => { setEtat(''); p.surDessiner(null); }}>
+                <Icone nom="tracer" />
+                <span><strong>Tracer</strong><small>Sur la carte</small></span>
+              </button>
+            )}
           </div>
-          {resultats.length === 0 && (
+          {resultats.length === 0 && p.brouillon && (
             <div className="ligne">
-              <button type="button" className="btn" onClick={() => { setEtat(''); p.surDessiner(null); }}>✏️ Tracer mon parcours</button>
-              {p.brouillon && <button type="button" className="btn" onClick={p.surReprendre}>Reprendre mon tracé</button>}
+              <button type="button" className="btn" onClick={p.surReprendre}>Reprendre mon tracé</button>
             </div>
           )}
           {enFrance.length > 0 && <ul className="liste">{enFrance.map(ligneResultat)}</ul>}
@@ -212,7 +221,7 @@ export default function Preparation(p: Props) {
           {resultats.length === 0 && <OuPartir reglages={p.reglages} surReglages={p.surReglages} surOuvrir={ouvrir} />}
           {resultats.length === 0 && (
             <details className="fiche">
-              <summary>🏔️ Idées par massif</summary>
+              <summary><Icone nom="massif" />Idées par massif</summary>
               {MASSIFS.map((m) => (
                 <details key={m.nom} className="fiche">
                   <summary>{m.nom}</summary>
@@ -222,12 +231,21 @@ export default function Preparation(p: Props) {
             </details>
           )}
           <h2>Mes randos</h2>
-          <ul className="liste">
-            {p.randos.length === 0 && <li className="note">Aucune rando préparée.</li>}
+          {p.randos.length === 0 && (
+            <div className="vide">
+              <strong>Aucune rando préparée.</strong>
+              <p>Cherchez un GR ou un tour, ou importez une trace : elle s’enregistre ici, prête à suivre sans réseau.</p>
+            </div>
+          )}
+          <ul className="liste randos">
             {p.randos.map((r) => (
               <li key={r.id}>
                 <button type="button" className="choix" onClick={() => { setEtat(''); p.surRando(r); }}>
-                  <strong>{r.nom}</strong>
+                  <Silhouette profil={r.profil} />
+                  <span>
+                    <strong>{r.nom}</strong>
+                    <small>{resumeDe(r)}</small>
+                  </span>
                 </button>
               </li>
             ))}
@@ -240,6 +258,12 @@ export default function Preparation(p: Props) {
       )}
     </div>
   );
+}
+
+/** « 42 km, + 2 300 m, 3 nuits » : de quoi reconnaître une rando dans la liste. */
+function resumeDe(r: Randonnee): string {
+  const montee = r.profil.some((x) => x.alt !== null) && `+ ${denivele(r.profil.map((x) => x.alt)).plus.toLocaleString('fr-FR')} m`;
+  return [formaterDistance(longueur(r.ligne)), montee, r.nuits.length > 0 && `${r.nuits.length} nuit${r.nuits.length > 1 ? 's' : ''}`].filter(Boolean).join(', ');
 }
 
 interface Ouverte {
@@ -323,7 +347,7 @@ function Apercu({ trace, ouverte, reglages, surDessiner, surTrace, surRando, sur
         <label>Du km<input type="number" min="0" step="0.1" value={de} onChange={(e) => setDe(e.target.value)} /></label>
         <label>au km<input type="number" min="0" step="0.1" value={a} onChange={(e) => setA(e.target.value)} /></label>
       </div>
-      <button type="button" className="btn" onClick={() => surDessiner(trace)}>✏️ Faire une variante</button>
+      <button type="button" className="btn" onClick={() => surDessiner(trace)}><Icone nom="tracer" />Faire une variante</button>
       {total > LONG_M && (
         <Decoupage
           id={ouverte.id} ligne={ligne} total={total} reglages={reglages}
@@ -613,8 +637,18 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
       <button type="button" className="btn" onClick={() => surRando(null)} disabled={arret !== null}>← Mes randos</button>
       <h2>{rando.nom}</h2>
       {rando.profil.some((x) => x.alt !== null)
-        ? <p>+ {plus} m · − {moins} m{rando.profil.some((x) => x.alt === null) && <span className="alerte"> Altitudes inconnues par endroits : dénivelé et durées sous-estimés.</span>}</p>
-        : <p className="alerte">Altitudes inconnues : les durées ne tiennent pas compte des montées.</p>}
+        ? (
+          <>
+            <dl className="chiffres">
+              <div><dt>Distance</dt><dd>{formaterDistance(total)}</dd></div>
+              <div><dt>Montée</dt><dd>+ {plus.toLocaleString('fr-FR')} m</dd></div>
+              <div><dt>Descente</dt><dd>− {moins.toLocaleString('fr-FR')} m</dd></div>
+            </dl>
+            {rando.profil.some((x) => x.alt === null) && <p className="alerte">Altitudes inconnues par endroits : dénivelé et durées sous-estimés.</p>}
+            <Profil profil={rando.profil} />
+          </>
+        )
+        : <p className="alerte">{formaterDistance(total)}. Altitudes inconnues : les durées ne tiennent pas compte des montées.</p>}
       {rando.manques.length > 0 && <p className="alerte">Non obtenu : {rando.manques.join(', ')}. Touchez « Actualiser les données » avec du réseau.</p>}
       <div className="ligne">
         <button type="button" className="btn main" onClick={surPartir}>Partir : passer en mode En rando</button>
@@ -622,9 +656,8 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
       </div>
       {actu && <p role="status">{actu}</p>}
       <AvantDepart rando={rando} reglages={reglages} manquantes={arret ? null : manquantes} tropGrand={tuiles.length > maxTuiles} message={[cartes, actu].filter(Boolean).join(' ')} occupe={enCours || arret !== null} surCartes={() => void telechargerCartes()} surActualiser={() => void rafraichir()} />
-      <Profil profil={rando.profil} />
 
-      <Partie rando={rando.id} id="prep-nuits" titre="🌙 Mes nuits" resume={nuits ? `${nuits} nuit${nuits > 1 ? 's' : ''} prévue${nuits > 1 ? 's' : ''}` : refuges.length ? `aucune choisie, ${refuges.length} endroits connus` : 'aucun endroit connu'} ouverte={!nuits}>
+      <Partie rando={rando.id} id="prep-nuits" icone="nuit" titre="Mes nuits" resume={nuits ? `${nuits} nuit${nuits > 1 ? 's' : ''} prévue${nuits > 1 ? 's' : ''}` : refuges.length ? `aucune choisie, ${refuges.length} endroits connus` : 'aucun endroit connu'} ouverte={!nuits}>
         <div className="ligne">
           <label>Marche par jour (h)<input type="number" min="2" max="14" step="0.5" value={heures} onChange={(e) => setHeures(e.target.value)} /></label>
           <button type="button" className="btn main" onClick={proposer} disabled={!reglages.tente && refuges.length === 0}>Proposer mes nuits</button>
@@ -655,14 +688,14 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
           ))}
         </ul>
       </Partie>
-      <Partie rando={rando.id} id="prep-etapes" titre="🥾 Mes étapes" resume={!nuits && longues ? 'à découper : choisissez vos nuits' : `${etapes.length} jour${etapes.length > 1 ? 's' : ''}${longues ? ` · ⚠ ${longues} de plus de ${reglages.heuresParJour} h` : ''}`} alerte={longues > 0} ouverte={nuits > 0}>
+      <Partie rando={rando.id} id="prep-etapes" icone="etapes" titre="Mes étapes" resume={!nuits && longues ? 'à découper : choisissez vos nuits' : `${etapes.length} jour${etapes.length > 1 ? 's' : ''}${longues ? ` · ⚠ ${longues} de plus de ${reglages.heuresParJour} h` : ''}`} alerte={longues > 0} ouverte={nuits > 0}>
         <div className="ligne">
           <label>Départ à<input type="time" value={rando.heureDepart ?? '08:00'} onChange={(e) => e.target.value && modifier({ heureDepart: e.target.value })} /></label>
           <label>Départ le<input type="date" value={rando.depart ?? aujourdHui()} onChange={(e) => e.target.value && modifier({ depart: e.target.value })} /></label>
         </div>
         <Etapes rando={rando} reglages={reglages} relief={relief} />
       </Partie>
-      <Partie rando={rando.id} id="prep-cartes" titre="🗺️ Cartes hors ligne" resume={avance !== null ? `téléchargement, ${Math.floor((100 * avance) / tuiles.length)} %` : manquantes === null ? undefined : manquantes === 0 ? '✓ sur le téléphone' : `${presentes ? 'incomplètes' : 'pas téléchargées'}, ${mo(manquantes * octets)}`} alerte={!arret && presentes > 0 && !!manquantes}>
+      <Partie rando={rando.id} id="prep-cartes" icone="carte" titre="Cartes hors ligne" resume={avance !== null ? `téléchargement, ${Math.floor((100 * avance) / tuiles.length)} %` : manquantes === null ? undefined : manquantes === 0 ? '✓ sur le téléphone' : `${presentes ? 'incomplètes' : 'pas téléchargées'}, ${mo(manquantes * octets)}`} alerte={!arret && presentes > 0 && !!manquantes}>
         <p>{tuiles.length} images, environ {Math.ceil((tuiles.length * octets) / 1e6)} Mo.{!arret && manquantes === 0 && ' ✓ Toutes sur le téléphone.'}{place && <small className="note"> {place}</small>}</p>
         {!arret && !cartes && manquantes !== null && manquantes > 0 && (rando.cartes !== undefined || presentes > tuiles.length / 10) && (
           <p className="alerte" role="status">⚠ {presentes ? `${presentes} images sur ${tuiles.length}` : 'Les cartes ne'} sont {presentes ? '' : 'pas '}sur le téléphone : la carte aura des trous. Relancez le téléchargement.</p>
@@ -680,7 +713,7 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
         {avance !== null && <><progress max={tuiles.length} value={avance} /><p>{avance} / {tuiles.length}</p></>}
         {cartes && <p role="status">{cartes}</p>}
       </Partie>
-      <Partie rando={rando.id} id="prep-chemin" titre="🔭 En chemin" resume={[rando.lieux && `${rando.lieux.length} lieux`, achats === 'lecture' ? 'lecture des commerces…' : rando.commerces ? `${rando.commerces.length} commerces` : achats === 'echec' && 'commerces non lus'].filter(Boolean).join(', ') || 'pas encore lu'}>
+      <Partie rando={rando.id} id="prep-chemin" icone="chemin" titre="En chemin" resume={[rando.lieux && `${rando.lieux.length} lieux`, achats === 'lecture' ? 'lecture des commerces…' : rando.commerces ? `${rando.commerces.length} commerces` : achats === 'echec' && 'commerces non lus'].filter(Boolean).join(', ') || 'pas encore lu'}>
         <h4 id="prep-lieux">À voir, et points d’eau</h4>
         {rando.lieux ? <Lieux lieux={rando.lieux} /> : <p className="note">{enCours ? 'Recherche…' : 'Pas encore lus : touchez « Actualiser les données » en haut, avec du réseau.'}</p>}
         <h4>Manger</h4>
@@ -710,8 +743,8 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
       </Partie>
       <div id="prep-acces"><Acces rando={rando} reglages={reglages} total={total} surCreer={ouvrirNouvelle} /></div>
       <div id="prep-sac"><Sac rando={rando} reglages={reglages} surModifier={modifier} /></div>
-      <Partie rando={rando.id} id="prep-fichiers" titre="📄 Fichiers et sources" resume="variante, GPX, imprimer, partager, retirer">
-        <button type="button" className="btn" disabled={arret !== null} onClick={() => surDessiner({ nom: rando.nom.replace(/ \([\d\s,.]+ k?m\)$/, ''), source: rando.origine?.source ?? 'gpx', morceaux: [rando.ligne], ...(rando.gr ? { ref: `GR ${rando.gr}` } : {}) })}>✏️ Faire une variante</button>
+      <Partie rando={rando.id} id="prep-fichiers" icone="fichier" titre="Fichiers et sources" resume="variante, GPX, imprimer, partager, retirer">
+        <button type="button" className="btn" disabled={arret !== null} onClick={() => surDessiner({ nom: rando.nom.replace(/ \([\d\s,.]+ k?m\)$/, ''), source: rando.origine?.source ?? 'gpx', morceaux: [rando.ligne], ...(rando.gr ? { ref: `GR ${rando.gr}` } : {}) })}><Icone nom="tracer" />Faire une variante</button>
         <LienGr numero={rando.gr ?? numeroGr(rando.nom)} />
 
         <div className="ligne">

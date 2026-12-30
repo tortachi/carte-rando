@@ -1,4 +1,5 @@
 // Venir et repartir en train ou en car : gares près des deux bouts, et ce que l'on croise en chemin.
+import Icone from './Icone';
 import { memo } from 'react';
 import GareAGare from './GareAGare';
 import { garesPres, lienTrajets, quitterGare, rejoindreGare, tousTransports } from '../lib/correspondance';
@@ -61,7 +62,7 @@ function Acces({ rando, reglages, total, surCreer }: { rando: Randonnee; reglage
   const ligne = (g: Transport) => <li key={g.id}><strong>{SIGNES_TRANSPORT[g.type]} {g.nom}</strong><small>km {km(g.d)} · à {formaterDistance(g.ecart)} du parcours{g.saisonnier && ' · en saison seulement'}</small>{g.desserte && <small>{direDesserte(g.desserte)}</small>}</li>;
   return (
     <details className="fiche">
-      <summary>🚆 Venir en train ou en car</summary>
+      <summary><Icone nom="train" /><span>Venir en train ou en car</span></summary>
       <h4>{boucle ? 'Départ et arrivée' : 'Départ'}</h4>
       <ul className="liste">{bout('depart', 0)}</ul>
       {!boucle && <><h4>Arrivée</h4><ul className="liste">{bout('arrivee', total)}</ul></>}

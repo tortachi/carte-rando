@@ -1,4 +1,5 @@
 // Panneau des calques : fond de carte et informations à montrer.
+import Icone from './Icone';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CALQUES_PAR_DEFAUT, NOMS_FONDS, type CalqueId, type ChoixCalques, type FondId } from '../lib/calques';
 
@@ -36,7 +37,7 @@ export default function Calques({ choix, surChoix, presents }: Props) {
 
   return (
     <>
-      <button ref={bouton} type="button" className="btn" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)}>Calques</button>
+      <button ref={bouton} type="button" className="btn" aria-expanded={ouvert} onClick={() => setOuvert(!ouvert)}><Icone nom="calques" />Calques</button>
       {ouvert && (
         <div className="calques" role="dialog" aria-label="Calques de la carte">
           <div className="ligne"><strong>Calques</strong><button type="button" className="btn" onClick={() => { setOuvert(false); bouton.current?.focus(); }}>Fermer</button></div>
