@@ -43,6 +43,36 @@ test('les randos passent avant la recherche, trois d’abord', async ({ page }) 
   await expect(page.locator('.randos li')).toHaveCount(4);
 });
 
+test('un lien reçu ouvre le parcours, sans quitter la rando en cours', async ({ page, context }) => {
+  await context.addInitScript(() => Object.defineProperty(navigator, 'clipboard', { value: { writeText: (t: string) => { (window as unknown as { copie: string }).copie = t; return Promise.resolve(); } } }));
+  await page.reload();
+  await importer(page, 'a.json', partage({ nom: 'Tour du lac (2 km)', depart: '2027-07-10' }));
+  await expect(page.getByRole('heading', { name: 'Tour du lac (2 km)' })).toBeVisible();
+  await page.locator('#prep-fichiers > summary, #prep-fichiers summary').first().click();
+  await page.getByRole('button', { name: 'Partager par lien' }).click();
+  await expect(page.getByText('✓ Lien copié.')).toBeVisible();
+  const lien = await page.evaluate(() => (window as unknown as { copie: string }).copie);
+  await page.getByRole('button', { name: 'En rando', exact: true }).click();
+  // Appli déjà ouverte : seul le « # » change.
+  await page.evaluate((l) => { location.href = l; }, lien);
+  await expect(page.getByRole('button', { name: 'Créer ma rando' })).toBeVisible();
+  await expect(page.getByText('Tour du lac').first()).toBeVisible();
+  expect(page.url()).not.toContain('#');
+  // Refermée sans rien créer, l'appli retrouve la rando en cours.
+  await page.reload();
+  await expect(page.getByText('Fin de la rando')).toBeVisible();
+  await page.goto('/' + lien.slice(lien.indexOf('#'), -3));
+  await page.reload();
+  await expect(page.getByText('Ce lien est incomplet')).toBeVisible();
+});
+
+test('un lien collé dans la recherche ouvre le parcours', async ({ page }) => {
+  const champ = page.getByRole('searchbox', { name: 'Nom d’une randonnée' });
+  await champ.fill('Regarde : http://localhost/#rando=1&nom=Balade&n=2&t=gg');
+  await champ.press('Enter');
+  await expect(page.getByText('Ce lien est incomplet')).toBeVisible();
+});
+
 test('un GPX devient une rando', async ({ page }) => {
   await importer(page, 'a.gpx', '<gpx><trk><name>Balade</name><trkseg><trkpt lat="45.4" lon="6.8"><ele>1000</ele></trkpt><trkpt lat="45.41" lon="6.82"><ele>1200</ele></trkpt></trkseg></trk></gpx>');
   await page.getByRole('button', { name: 'Créer ma rando' }).click();

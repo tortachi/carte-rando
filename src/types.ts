@@ -216,6 +216,8 @@ export interface Trace {
   ref?: string;
   /** Dernière modification chez le producteur (AAAA-MM-JJ). */
   majLe?: string;
+  /** Jour de départ écrit dans un lien reçu (AAAA-MM-JJ). */
+  depart?: string;
 }
 
 export interface Tuile {

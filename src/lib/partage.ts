@@ -29,7 +29,7 @@ export const liste = (v: unknown, max = POINTS_MAX): unknown[] => (Array.isArray
 export const nombre = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : invalide());
 const nombreOuNul = (v: unknown): number | null => (v === null || v === undefined ? null : nombre(v));
 export const chaine = (v: unknown): string => (typeof v === 'string' && v.length <= 20_000 ? v : invalide());
-const date = (v: unknown): string => (/^\d{4}-\d{2}-\d{2}$/.test(chaine(v)) && !Number.isNaN(Date.parse(v as string)) ? (v as string) : invalide());
+export const date = (v: unknown): string => (/^\d{4}-\d{2}-\d{2}$/.test(chaine(v)) && !Number.isNaN(Date.parse(v as string)) ? (v as string) : invalide());
 export const position = (v: unknown): Position => {
   const [lon, lat] = liste(v, 3);
   // 85° : limite des cartes en projection Web Mercator.
