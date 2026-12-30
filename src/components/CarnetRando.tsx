@@ -5,6 +5,7 @@ import type { Suivi } from '../hooks/useSuivi';
 import { journees, pageCarnet, pages, resumer, type Journee } from '../lib/carnet';
 import { formaterJour } from '../lib/dates';
 import { lireJournal } from '../lib/db';
+import { noter } from '../lib/erreurs';
 import { nomFichier, telechargerFichier } from '../lib/gpx';
 import { enAdresse } from '../lib/image';
 import { formaterHeure } from '../lib/temps';
@@ -30,7 +31,8 @@ export default function CarnetRando({ rando, carnet, suivi }: { rando: Randonnee
     setEtat(attente);
     try {
       setEtat(await action());
-    } catch {
+    } catch (e) {
+      noter('carnet', e);
       setEtat(echec);
     }
   }
@@ -82,8 +84,14 @@ export default function CarnetRando({ rando, carnet, suivi }: { rando: Randonnee
               </figcaption>
               <div className="ligne">
                 <input type="text" defaultValue={f.legende} maxLength={200} placeholder="Légende" aria-label="Légende de la photo"
-                  onBlur={(e) => void carnet.legender(f.id, e.target.value.trim()).catch(() => setEtat('Légende non enregistrée.'))} />
-                <button type="button" className="btn" onClick={() => confirm('Supprimer cette photo du carnet ?') && void carnet.supprimer(f.id)}>Supprimer</button>
+                  onBlur={(e) => void carnet.legender(f.id, e.target.value.trim()).catch((erreur) => {
+                    noter('légende', erreur);
+                    setEtat('Légende non enregistrée.');
+                  })} />
+                <button type="button" className="btn" onClick={() => confirm('Supprimer cette photo du carnet ?') && void carnet.supprimer(f.id).catch((e) => {
+                  noter('photo', e);
+                  setEtat('Photo non supprimée. Réessayez.');
+                })}>Supprimer</button>
               </div>
             </figure>
           ))}

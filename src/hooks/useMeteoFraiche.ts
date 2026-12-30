@@ -1,6 +1,7 @@
 // En marche, relit la météo seule dès que le réseau revient : une prévision vieillit en quelques heures.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { pointsHauts, releverMeteo } from '../lib/meteo';
+import { noter } from '../lib/erreurs';
 import type { Randonnee } from '../types';
 
 const VIEILLE_MS = 3 * 3_600_000;
@@ -28,7 +29,8 @@ export function useMeteoFraiche(rando: Randonnee, surModifier: (c: Partial<Rando
       // Une autre rando a pu être ouverte entre-temps.
       if (monte.current && actuel.current.rando.id === id) actuel.current.surModifier({ meteo });
       if (monte.current) setEtat('');
-    } catch {
+    } catch (e) {
+      noter('météo en marche', e);
       if (monte.current) setEtat('echec');
     } finally {
       enCours.current = false;

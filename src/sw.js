@@ -3,7 +3,8 @@
 const VERSION = '__VERSION__';
 const FICHIERS = __FICHIERS__;
 const HOTE_TUILES = '__HOTE_TUILES__';
-const APPLI = `carte-rando-appli-${VERSION}`;
+const PREFIXE = 'carte-rando-appli-';
+const APPLI = `${PREFIXE}${VERSION}`;
 const TUILES = 'carte-rando-tuiles-vues';
 const MAX_TUILES_VUES = 400;
 
@@ -17,10 +18,14 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((noms) => Promise.all(noms
+      .then((noms) => {
+        // La version précédente reste : une page encore ouverte lui demandera peut-être la 3D ou les gares, sans réseau.
+        const precedente = noms.filter((n) => n.startsWith(PREFIXE) && n !== APPLI).at(-1);
         // « rando-appli- » : l'appli d'avant. Ses randos et ses cartes, rangées ailleurs, ne sont pas touchées.
-        .filter((n) => (n.startsWith('carte-rando-appli-') || n.startsWith('rando-appli-')) && n !== APPLI)
-        .map((n) => caches.delete(n))))
+        return Promise.all(noms
+          .filter((n) => (n.startsWith(PREFIXE) || n.startsWith('rando-appli-')) && n !== APPLI && n !== precedente)
+          .map((n) => caches.delete(n)));
+      })
       .then(() => self.clients.claim()),
   );
 });
@@ -41,6 +46,22 @@ async function tuile(requete) {
   return reponse;
 }
 
+const OPTIONS = { ignoreSearch: true, ignoreVary: true };
+async function fichier(requete) {
+  try {
+    const garde = await (await caches.open(APPLI)).match(requete, OPTIONS);
+    if (garde) return garde;
+    // Le nom des fichiers de « assets » contient leur empreinte : celui d'une version précédente ne peut pas être confondu.
+    if (requete.url.includes('/assets/')) {
+      for (const n of await caches.keys()) {
+        const ancien = n.startsWith(PREFIXE) && (await (await caches.open(n)).match(requete, OPTIONS));
+        if (ancien) return ancien;
+      }
+    }
+  } catch { /* cache illisible : le réseau reste */ }
+  return fetch(requete);
+}
+
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET') return;
@@ -50,7 +71,7 @@ self.addEventListener('fetch', (e) => {
   } else if (url.origin === self.location.origin) {
     // L'appli : la copie gardée d'abord, pour démarrer vite et sans réseau.
     // « ignoreVary » : sinon un serveur qui répond « Vary: Origin » empêche de retrouver le JS et le CSS.
-    // Seulement dans le cache de cette version : d'autres caches de la même adresse peuvent contenir de vieilles pages.
-    e.respondWith(caches.open(APPLI).then((c) => c.match(e.request, { ignoreSearch: true, ignoreVary: true })).then((r) => r ?? fetch(e.request)));
+    // Les pages, seulement dans le cache de cette version : d'autres caches de la même adresse peuvent en contenir de vieilles.
+    e.respondWith(fichier(e.request));
   }
 });

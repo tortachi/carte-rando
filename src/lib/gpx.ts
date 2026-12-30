@@ -14,7 +14,8 @@ export function lireGpx(texte: string, nomParDefaut: string): Trace {
     [...segment.querySelectorAll('trkpt, rtept')].flatMap((pt): Position[] => {
       const lon = Number.parseFloat(pt.getAttribute('lon') ?? '');
       const lat = Number.parseFloat(pt.getAttribute('lat') ?? '');
-      if (!(Math.abs(lon) <= 180 && Math.abs(lat) <= 90)) return [];
+      // 85° : limite des cartes en projection Web Mercator.
+      if (!(Math.abs(lon) <= 180 && Math.abs(lat) <= 85)) return [];
       const alt = Number.parseFloat(pt.querySelector('ele')?.textContent ?? '');
       if (Number.isFinite(alt)) altitudes.set(cle([lon, lat]), alt);
       return [[lon, lat]];

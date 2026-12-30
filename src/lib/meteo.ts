@@ -3,6 +3,7 @@ import type { Meteo, MeteoJour, MeteoNuit, PointMeteo, PointProfil, Position } f
 import { aujourdHui } from './dates';
 import { positionA } from './geo';
 import { lireJson } from './http';
+import { meteo as validerMeteo } from './partage';
 
 const API = 'https://api.open-meteo.com/v1/forecast';
 const CHAMPS = 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_gusts_10m_max';
@@ -95,7 +96,8 @@ export async function releverMeteo(points: PointHaut[]): Promise<Meteo> {
   });
   const corps = await lireJson<Reponse | Reponse[]>(`${API}?${q}`, 'Open-Meteo');
   const liste = Array.isArray(corps) ? corps : [corps];
-  return { releveLe: Date.now(), points: points.map((p, i) => ({ ...p, jours: versJours(liste[i]!) })) };
+  // Vérifiée ici : en marche, elle s'affiche avant d'être enregistrée.
+  return validerMeteo({ releveLe: Date.now(), points: points.map((p, i) => ({ ...p, jours: versJours(liste[i]!) })) });
 }
 
 /** Le temps le plus gênant d'abord : les codes de l'OMM ne sont pas rangés par danger. */

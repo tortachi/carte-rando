@@ -51,6 +51,7 @@ async function demander(texte: string): Promise<Element[]> {
       const corps = (await r.json()) as { elements: Element[]; remark?: string };
       // Réponse « 200 » mais coupée en route : une liste incomplète ferait croire qu'il n'y a rien.
       if (corps.remark) throw new Error('OpenStreetMap : réponse incomplète');
+      if (!Array.isArray(corps.elements)) throw new Error('OpenStreetMap : réponse illisible');
       return corps.elements;
     } catch (e) {
       erreur = e;

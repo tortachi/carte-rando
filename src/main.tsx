@@ -3,7 +3,10 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import App from './App';
 import Barriere from './components/Barriere';
+import { noterDans, surveillerErreurs } from './lib/erreurs';
 import './styles.css';
+
+surveillerErreurs();
 
 createRoot(document.getElementById('racine')!).render(
   <StrictMode>
@@ -13,4 +16,4 @@ createRoot(document.getElementById('racine')!).render(
   </StrictMode>,
 );
 
-if (import.meta.env.PROD && 'serviceWorker' in navigator) void navigator.serviceWorker.register('./sw.js');
+if (import.meta.env.PROD && 'serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(noterDans('installation hors ligne'));

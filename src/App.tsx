@@ -12,6 +12,9 @@ import { useMiseAJour } from './hooks/useMiseAJour';
 import { useSuivi } from './hooks/useSuivi';
 import { CALQUES_PAR_DEFAUT, lireChoix, type CalqueId, type ChoixCalques } from './lib/calques';
 import * as db from './lib/db';
+import { noter, noterDans } from './lib/erreurs';
+import { assainir } from './lib/partage';
+import { sansRando } from './lib/relance';
 import { viderReserve } from './lib/reserve';
 import { verifierCartes } from './lib/cartes';
 import { FOND_EN_LIGNE, FOND_MARCHE, fondPour } from './lib/fonds';
@@ -53,6 +56,12 @@ export default function App() {
   const dessin = useDessin();
   const [centre, setCentre] = useState<{ position: Position } | null>(null);
 
+  /** Écriture sans attente : un échec est dit, jamais passé sous silence. */
+  const garder = (quoi: string, ecriture: Promise<unknown>) => void ecriture.catch((e) => {
+    noter(quoi, e);
+    setPanne(true);
+  });
+
   const recharger = useCallback(async () => setRandos(await db.listerRandonnees()), []);
 
   // Un tracé commencé, fermé avant la fin, se reprend plus tard.
@@ -74,12 +83,19 @@ export default function App() {
       void viderReserve(); // laissée par un téléchargement coupé net
       setReglages(await db.lireReglages());
       setCalques(lireChoix(await db.lireValeur('calques')));
+      if (sansRando()) {
+        await db.ecrireValeur('mode', 'preparer');
+        await db.ecrireValeur('active', null);
+        return;
+      }
       const id = await db.lireValeur<string>('active');
-      const active = id ? await db.lireRandonnee(id) : undefined;
+      const gardee = id ? await db.lireRandonnee(id) : undefined;
+      const active = gardee && assainir(gardee);
       if (!active) return;
       setRando(active);
       if ((await db.lireValeur<Mode>('mode')) === 'marche') setMode('marche');
-    })().catch(() => {
+    })().catch((e) => {
+      noter('ouverture', e);
       clearTimeout(attente);
       setPanne(true);
     });
@@ -93,8 +109,8 @@ export default function App() {
       void verifierCartes(rando).then((r) => {
         if (!r) return;
         setRando((actuelle) => (actuelle?.id === r.id ? { ...actuelle, cartes: false } : actuelle));
-        void recharger();
-      }).catch(() => {});
+        return recharger();
+      }).catch(noterDans('contrôle des cartes'));
     }, 1000);
     return () => clearTimeout(attente);
   }, [rando?.id, rando?.cartes, mode]);
@@ -103,24 +119,30 @@ export default function App() {
     if (m === 'preparer') suivi.arreter();
     setSuivre(true);
     setMode(m);
-    void db.ecrireValeur('mode', m);
+    garder('mode', db.ecrireValeur('mode', m));
   };
 
-  const choisirRando = (r: Randonnee | null) => {
+  const choisirRando = (choisie: Randonnee | null) => {
+    // Contrôlée à l'ouverture seulement : ensuite, chaque écriture l'est déjà.
+    const r = choisie && choisie.id !== rando?.id ? assainir(choisie) : choisie;
+    if (choisie && !r) {
+      if (confirm('Le tracé de cette rando est abîmé ou démesuré : elle ne peut pas s’ouvrir. La retirer du téléphone ?')) garder('retirer une rando', db.supprimerRandonnee(choisie.id).then(recharger));
+      return;
+    }
     setRando(r);
     if (!r) setTrace(null);
-    void db.ecrireValeur('active', r?.id ?? null);
+    garder('rando active', db.ecrireValeur('active', r?.id ?? null));
   };
 
   const changerReglages = (r: Reglages) => {
     setReglages(r);
-    void db.ecrireValeur('reglages', r);
+    garder('réglages', db.ecrireValeur('reglages', r));
   };
 
   const choisirCalques = (c: ChoixCalques) => {
     setCalques(c);
     setAvisFond(false);
-    void db.ecrireValeur('calques', c).catch(() => {});
+    garder('calques', db.ecrireValeur('calques', c));
   };
   // Retour provisoire : le choix gardé reste celui de l'utilisateur, pour la prochaine ouverture avec réseau.
   const fondEnPanne = useCallback(() => {
@@ -203,7 +225,7 @@ export default function App() {
               surReglages={changerReglages}
               surModifier={(c) => {
                 setRando({ ...rando, ...c });
-                void db.modifierRandonnee(rando.id, () => c).then(recharger).catch(() => setPanne(true));
+                garder('modifier la rando', db.modifierRandonnee(rando.id, () => c).then(recharger));
               }}
               suivre={suivre}
               surRecentrer={() => setSuivre(true)}

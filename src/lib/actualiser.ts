@@ -2,6 +2,7 @@
 import type { Randonnee } from '../types';
 import { enregistrerRelief, lireRandonnee, modifierRandonnee, reliefPresent } from './db';
 import { calculerGares, calculerLieux, calculerSorties, calculerZones } from './calcul';
+import { noter } from './erreurs';
 import { estBivouac } from './etapes';
 import { horsDeFrance, profilIgn } from './elevation';
 import { pointsHauts, releverMeteo } from './meteo';
@@ -62,6 +63,7 @@ export async function actualiser(id: string, surPartiel?: (r: Randonnee) => void
     calculerGares(avant.ligne).then((v) => garder(({ releves }, lu) => ({ gares: v, releves: { ...releves, gares: lu } }))),
   ]);
 
+  for (const r of [pois, meteo, lieux, sorties, terrain, zones, gares]) if (r.status === 'rejected') noter('actualiser', r.reason);
   const echecs: string[] = [];
   if (!relief && reliefManquant) echecs.push('relief');
   if (pois.status === 'rejected') echecs.push('refuges');
