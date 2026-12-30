@@ -155,3 +155,10 @@ input[type='text'] { flex: 1; min-width: 0; min-height: 44px; font: 16px system-
 .etranger summary::before { content: '▸'; margin-right: 8px; }
 .etranger[open] summary::before { content: '▾'; }
 .apercu-note { white-space: pre-line; overflow-wrap: anywhere; margin: 0 0 6px; }
+/* Points du tracé à la main : 36 px pour le doigt, plus petits à l'œil. */
+.point { display: grid; place-items: center; touch-action: none; }
+.point i { width: 16px; height: 16px; border: 3px solid #1668d9; border-radius: 50%; background: #fff; box-shadow: 0 1px 4px #0006; }
+.point.debut i { background: #1f5c45; border-color: #fff; }
+.point.fin i { background: #1668d9; border-color: #fff; }
+.passer { margin-top: 8px; }
+input[type='text'] { display: block; width: 100%; min-height: 44px; font: 16px system-ui, sans-serif; padding: 0 10px; border: 1px solid var(--gris); border-radius: 8px; background: var(--panneau); color: var(--encre); }

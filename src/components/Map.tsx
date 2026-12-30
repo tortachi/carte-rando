@@ -9,6 +9,7 @@ import { relaisEspagnol } from '../lib/espagne';
 import type { PhotoAffichee } from '../hooks/useCarnet';
 import { CALQUE_PENTES, type Fond } from '../lib/fonds';
 import { extraire } from '../lib/geo';
+import type { Dessin } from '../lib/dessin';
 import type { Releve } from '../lib/gps';
 import { estCamping } from '../lib/etapes';
 import { CATEGORIES, nomRoute, provenance, tari } from '../lib/lieux';
@@ -38,6 +39,11 @@ interface Props {
   /** L'utilisateur a déplacé la carte : le recentrage automatique doit s'arrêter. */
   surDeplacement: () => void;
   surAppui?: ((p: Position) => void) | undefined;
+  /** Tracé à la main en cours. */
+  dessin?: Dessin | undefined;
+  surPointDeplace?: ((i: number, p: Position) => void) | undefined;
+  /** Amène la carte ici ; un nouvel objet la ramène, même au même endroit. */
+  centre?: { position: Position } | null;
 }
 
 // Les bulles s'ouvrent à l'écart du bouton « Vue 3D », en haut, et des commandes, à droite.
@@ -61,10 +67,10 @@ function bulle(p: { nom: string; detail: string; note?: string; lien?: string; t
   return boite;
 }
 
-export default function Carte({ fond, choix, surFondEnPanne, morceaux, pois, lieux, commerces, transports, sorties, pentes, zones, photos, releve, suivre, surDeplacement, surAppui }: Props) {
+export default function Carte({ fond, choix, surFondEnPanne, morceaux, pois, lieux, commerces, transports, sorties, pentes, zones, photos, releve, suivre, surDeplacement, surAppui, dessin, surPointDeplace, centre: cible }: Props) {
   const conteneur = useRef<HTMLDivElement>(null);
   const carte = useRef<L.Map | null>(null);
-  const calques = useRef({ trace: L.layerGroup(), pois: L.layerGroup(), position: L.layerGroup(), photos: L.layerGroup() });
+  const calques = useRef({ trace: L.layerGroup(), pois: L.layerGroup(), position: L.layerGroup(), photos: L.layerGroup(), dessin: L.layerGroup() });
   const categories = useRef<Record<CategorieLieu | 'commerces' | 'transports' | 'sorties' | 'pentes' | 'zones', L.LayerGroup>>({
     vue: L.layerGroup(), nature: L.layerGroup(), patrimoine: L.layerGroup(), passage: L.layerGroup(), eau: L.layerGroup(), commerces: L.layerGroup(), transports: L.layerGroup(), sorties: L.layerGroup(), pentes: L.layerGroup(), zones: L.layerGroup(),
   });
@@ -72,8 +78,8 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, pois, lie
     pentesIgn: L.tileLayer(CALQUE_PENTES.url, { opacity: 0.55, maxZoom: 19, maxNativeZoom: CALQUE_PENTES.zoomMax, zIndex: 5, attribution: 'Pentes © IGN' }),
     sentiers: L.tileLayer(SENTIERS.url, { maxZoom: 19, maxNativeZoom: SENTIERS.zoomMax, zIndex: 6, attribution: SENTIERS.attribution }),
   });
-  const actions = useRef({ surDeplacement, surAppui, surFondEnPanne });
-  actions.current = { surDeplacement, surAppui, surFondEnPanne };
+  const actions = useRef({ surDeplacement, surAppui, surFondEnPanne, surPointDeplace, enDessin: Boolean(dessin) });
+  actions.current = { surDeplacement, surAppui, surFondEnPanne, surPointDeplace, enDessin: Boolean(dessin) };
 
   useEffect(() => {
     const m = L.map(conteneur.current!, { zoomControl: false }).setView([45.6, 3.5], 6);
@@ -81,6 +87,22 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, pois, lie
     L.control.zoom({ position: 'topright' }).addTo(m);
     calques.current.trace.addTo(m);
     calques.current.position.addTo(m);
+    calques.current.dessin.addTo(m);
+    // Pendant le tracé, un refuge, une gare ou une source touchés deviennent un point de passage.
+    m.on('popupopen', ({ popup }: L.PopupEvent) => {
+      const boite = popup.getContent();
+      if (!(boite instanceof HTMLElement)) return;
+      boite.querySelector('.passer')?.remove();
+      if (!actions.current.enDessin) return;
+      const bouton = Object.assign(document.createElement('button'), { type: 'button', className: 'btn passer', textContent: 'Passer par ici' });
+      bouton.onclick = () => {
+        const { lng, lat } = popup.getLatLng()!;
+        m.closePopup();
+        actions.current.surAppui?.([lng, lat]);
+      };
+      boite.append(bouton);
+      popup.update();
+    });
     m.on('dragstart', () => actions.current.surDeplacement());
     m.on('click', (e: L.LeafletMouseEvent) => actions.current.surAppui?.([e.latlng.lng, e.latlng.lat]));
     carte.current = m;
@@ -236,6 +258,27 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, pois, lie
         .addTo(groupe);
     }
   }, [pois]);
+
+  useEffect(() => {
+    const groupe = calques.current.dessin.clearLayers();
+    if (!dessin) return;
+    for (const t of dessin.troncons) {
+      L.polyline(t.ligne.map(latlng), { color: '#fff', weight: 8, opacity: 0.9, interactive: false }).addTo(groupe);
+      L.polyline(t.ligne.map(latlng), { color: '#1668d9', weight: 4, interactive: false, ...(t.droit ? { dashArray: '4 8' } : {}) }).addTo(groupe);
+    }
+    dessin.points.forEach((p, i) => {
+      const bout = i === 0 ? ' debut' : i === dessin.points.length - 1 ? ' fin' : '';
+      const titre = i === 0 ? 'Départ du tracé' : `Point ${i + 1} du tracé`;
+      const m = L.marker(latlng(p), { draggable: true, icon: L.divIcon({ className: `point${bout}`, html: '<i></i>', iconSize: [36, 36] }), title: titre, alt: titre, zIndexOffset: 1000 });
+      m.on('dragend', () => actions.current.surPointDeplace?.(i, [m.getLatLng().lng, m.getLatLng().lat]));
+      m.addTo(groupe);
+    });
+    // Pas à chaque relief reçu : redessiner ferait lâcher le point que l'on déplace.
+  }, [dessin?.points]);
+
+  useEffect(() => {
+    if (cible) carte.current!.setView(latlng(cible.position), 14);
+  }, [cible]);
 
   const centre = useRef(false);
   useEffect(() => {

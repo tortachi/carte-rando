@@ -43,3 +43,4 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 - « Où partir ? » : randos des massifs classées par mois et par durée ; grands itinéraires découpés de gare à gare.
 - Marcher depuis la gare : chemin à pied ajouté au départ et à l'arrivée, dans une copie de la rando.
 - Téléphone, site et horaires des gîtes et campings, d'après OpenStreetMap.
+- Tracer son parcours en touchant la carte, faire une variante d'un parcours existant.

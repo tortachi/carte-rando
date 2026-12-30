@@ -175,7 +175,7 @@ export interface Releves {
 
 export interface Trace {
   nom: string;
-  source: 'ign' | 'waymarked' | 'gpx';
+  source: 'ign' | 'waymarked' | 'gpx' | 'dessin';
   /** Portions continues, la plus longue en premier. */
   morceaux: Position[][];
   /** Altitudes du premier morceau, quand le fichier GPX les fournit. */

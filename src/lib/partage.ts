@@ -140,7 +140,7 @@ const releves = (v: unknown): Releves => {
 };
 const origine = (v: unknown): NonNullable<Randonnee['origine']> => {
   const o = objet(v);
-  return { source: parmi<Trace['source']>('ign', 'waymarked', 'gpx')(o.source), ...option('majLe', o.majLe, date) };
+  return { source: parmi<Trace['source']>('ign', 'waymarked', 'gpx', 'dessin')(o.source), ...option('majLe', o.majLe, date) };
 };
 const heure = (v: unknown): string => (/^([01]\d|2[0-3]):[0-5]\d$/.test(chaine(v)) ? (v as string) : invalide());
 
