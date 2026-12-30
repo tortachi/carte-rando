@@ -29,6 +29,7 @@ import ModePoche from './ModePoche';
 import Panorama from './Panorama';
 import Profil from './Profil';
 import { LigneCommerce } from './Ravitaillement';
+import { RappelProche } from './Prevenir';
 import Reperes, { type Poser } from './Reperes';
 import Secours from './Secours';
 import Sources from './Sources';
@@ -313,6 +314,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
           ))}
         </section>
       )}
+      <RappelProche rando={rando} surModifier={surModifier} />
       <details id="nav-reperes" className="fiche">
         <summary>📍 Mes repères{mien ? ` : ${nomRepere(mien)} dans ${formaterDistance(mien.d - suivi.d)}` : rando.reperes?.length ? ` (${rando.reperes.length})` : ''}</summary>
         <Reperes key={rando.id} rando={rando} surModifier={surModifier} surPoser={surPoser} surCentrer={surCentrer} releve={suivi.releve} d={suivi.d} />

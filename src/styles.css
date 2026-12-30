@@ -81,7 +81,7 @@ progress { width: 100%; }
 summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; }
 a { color: var(--foret); }
 a.btn { text-decoration: none; }
-input[type='date'], input[type='time'] { display: block; min-height: 44px; font: 16px var(--police); padding: 0 10px; border: 1px solid var(--gris); border-radius: 8px; background: var(--panneau); color: var(--encre); }
+input[type='date'], input[type='time'], input[type='datetime-local'] { display: block; min-height: 44px; font: 16px var(--police); padding: 0 10px; border: 1px solid var(--gris); border-radius: 8px; background: var(--panneau); color: var(--encre); }
 .etapes { padding-left: 20px; }
 .etapes li { padding: 6px 0; border-bottom: 1px solid var(--trait); }
 .etapes strong, .etapes span { display: block; }
@@ -249,3 +249,4 @@ header :focus-visible { outline-color: #fff; }
   .leaflet-container .leaflet-bar a.leaflet-disabled { color: var(--gris); }
 }
 .leaflet-container .leaflet-control-attribution a { color: var(--foret); text-decoration: underline; }
+.message { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; padding: 12px; border: 1px solid var(--trait); border-radius: 8px; margin: 8px 0; }

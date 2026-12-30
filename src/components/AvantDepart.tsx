@@ -107,7 +107,8 @@ export default function AvantDepart({ rando, reglages, manquantes, tropGrand, me
       </ul>
       {occupe ? <p className="note">Lecture ou téléchargement en cours…</p> : message && <p>{message}</p>}
       {etat && <p role="status">{etat}</p>}
-      <p className="note">L’appli ne voit pas tout : confirmez vos réservations, l’état des sentiers, et dites à un proche où vous allez.</p>
+      <p className="note">L’appli ne voit pas tout : confirmez vos réservations et l’état des sentiers.</p>
+      <button type="button" className="btn" onClick={() => allerA('prep-prevenir')}>Prévenir un proche</button>
     </details>
   );
 }
