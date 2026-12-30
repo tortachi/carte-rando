@@ -1,7 +1,7 @@
 // État du tracé en cours : points touchés, calculs l'un après l'autre, annulation, brouillon gardé sur le téléphone.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ecrireValeur, lireValeur } from '../lib/db';
-import { ajouter, allerRetour, appliquerVariante, DESSIN_VIDE, deplacer, grandDetour, ligneDe, PasDeChemin, retirer, SUR_PARCOURS_M, type Chemin, type Dessin, type Variante } from '../lib/dessin';
+import { ajouter, allerRetour, appliquerVariante, DESSIN_VIDE, deplacer, grandDetour, ligneDe, PasDeChemin, retirer, SUR_PARCOURS_M, type Brouillon, type Chemin, type Dessin, type Variante } from '../lib/dessin';
 import { profilIgn } from '../lib/elevation';
 import { positionA, projeter } from '../lib/geo';
 import { cheminAPied } from '../lib/sources/transports';
@@ -13,10 +13,7 @@ const MAX_ENTRE_POINTS = 30_000;
 /** Doigt posé près du parcours, au premier point d'une variante. */
 const PREMIER_M = 400;
 
-export interface Brouillon {
-  base: Trace | null;
-  dessin: Dessin;
-}
+export type { Brouillon };
 
 export interface EtatDessin {
   actif: boolean;

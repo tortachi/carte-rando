@@ -5,15 +5,22 @@ import { ecrireValeur, lireValeur } from '../lib/db';
 import { telechargerFichier } from '../lib/gpx';
 import { restaurer, sauvegarder } from '../lib/sauvegarde';
 
+const casse = (abimes: string[]) => (abimes.length ? ` ⚠ Abîmé : ${abimes.join(' ; ')}.` : '');
+/** Discret tant que c'est récent. */
+const etatDate = (quand: number | null | undefined) => {
+  if (quand === undefined) return '';
+  const jours = quand === null ? null : Math.floor((Date.now() - quand) / 86_400_000);
+  return jours === null ? ' · jamais faite' : jours >= 30 ? ` · il y a ${jours} jours` : '';
+};
 const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
 export default function Sauvegarde({ vide, surRestaure }: { vide: boolean; surRestaure: () => Promise<void> }) {
   const [etat, setEtat] = useState('');
   const [occupe, setOccupe] = useState(false);
-  const [derniere, setDerniere] = useState<number>();
+  const [derniere, setDerniere] = useState<number | null>();
 
   useEffect(() => {
-    void lireValeur<number>('sauvegarde').then(setDerniere).catch(() => {});
+    void lireValeur<number>('sauvegarde').then((d) => setDerniere(d ?? null)).catch(() => {});
   }, []);
 
   async function faire(attente: string, action: () => Promise<string>, echec: (e: unknown) => string) {
@@ -29,31 +36,32 @@ export default function Sauvegarde({ vide, surRestaure }: { vide: boolean; surRe
 
   const creer = () =>
     faire('Préparation de la sauvegarde…', async () => {
-      const fichier = await sauvegarder();
+      const { fichier, randos, photos, abimes } = await sauvegarder();
       telechargerFichier(`carte-rando-${aujourdHui()}.sauvegarde`, fichier);
       const maintenant = Date.now();
       await ecrireValeur('sauvegarde', maintenant);
       setDerniere(maintenant);
-      return `Fichier créé (${Math.max(0.1, fichier.size / 1e6).toFixed(1).replace('.', ',')} Mo). Rangez-le ailleurs que sur ce téléphone.`;
+      return `✓ Fichier créé et relu : ${pluriel(randos, 'rando')}, ${pluriel(photos, 'photo')}, ${Math.max(0.1, fichier.size / 1e6).toFixed(1).replace('.', ',')} Mo. Rangez-le ailleurs que sur ce téléphone.${casse(abimes)}`;
     }, () => 'Sauvegarde impossible.');
 
   const relire = (fichier: File) =>
     faire('Restauration…', async () => {
       try {
-        const { randos, photos } = await restaurer(fichier);
-        return randos || photos
-          ? `Ajouté : ${pluriel(randos, 'rando')} et ${pluriel(photos, 'photo')}.${randos ? ' Retéléchargez les cartes avant de partir.' : ''}`
-          : 'Randos et photos étaient déjà sur ce téléphone.';
+        const { randos, traces, photos, abimes } = await restaurer(fichier);
+        return (randos || photos || traces
+          ? `Ajouté : ${pluriel(randos, 'rando')} et ${pluriel(photos, 'photo')}.${traces ? ` Trace marchée complétée pour ${pluriel(traces, 'rando')}.` : ''}${randos ? ' Retéléchargez les cartes avant de partir.' : ''}`
+          : 'Rien à ajouter : tout était déjà sur ce téléphone.') + casse(abimes);
       } finally {
         await surRestaure();
       }
-    }, (e) => (e instanceof DOMException && e.name === 'QuotaExceededError'
+    // Chrome répond aussi « DataError » ou « UnknownError » quand il n'y a plus de place.
+    }, (e) => (e instanceof DOMException && !/^Not(Readable|Found)Error$/.test(e.name)
       ? 'Téléphone plein : libérez de la place puis recommencez, ce qui est déjà restauré est gardé.'
       : 'Restauration interrompue : fichier abîmé, incomplet, ou qui n’est pas une sauvegarde.'));
 
   return (
     <details className="fiche">
-      <summary>💾 Sauvegarde</summary>
+      <summary>💾 Sauvegarde{!vide && etatDate(derniere)}</summary>
       <p>Randos, sac, traces marchées, photos et réglages dans un seul fichier, pour changer de téléphone ou ne rien perdre. Les cartes n’y sont pas.</p>
       <div className="ligne">
         {!vide && <button type="button" className="btn main" disabled={occupe} onClick={() => void creer()}>Tout sauvegarder</button>}

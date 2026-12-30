@@ -39,9 +39,10 @@ it('ramène randos, traces et réglages sur un téléphone vide, sans prétendre
   await db.enregistrerRandonnee(rando('a'));
   await db.ajouterAuJournal(point('a', 1));
   await db.ecrireValeur('avancement:a', 70);
-  const fichier = await sauvegarder();
+  const { fichier, abimes } = await sauvegarder();
+  expect(abimes).toEqual([]);
   await db.supprimerRandonnee('a');
-  expect(await restaurer(fichier)).toEqual({ randos: 1, photos: 0 });
+  expect(await restaurer(fichier)).toEqual({ randos: 1, traces: 0, photos: 0, abimes: [] });
   const r = (await db.lireRandonnee('a'))!;
   expect([r.cartes, r.releves, r.creeLe]).toEqual([undefined, { lieux: 3 }, 5]);
   expect([(await db.lireJournal('a')).length, await db.lireValeur('avancement:a')]).toEqual([1, 70]);
@@ -53,9 +54,37 @@ it('n’écrase rien, et n’ajoute que les photos manquantes', async () => {
   await db.ecrireValeur('reglages', { ...REGLAGES_PAR_DEFAUT, seuilM: 20 });
   await db.enregistrerPhoto({ ...photo('1', 'a', 'x'), legende: 'Ma légende' });
   const fichier = assembler(contenu('a'), [photo('1', 'a', 'image'), photo('2', 'a', 'image')]);
-  expect(await restaurer(fichier)).toEqual({ randos: 0, photos: 1 });
+  expect(await restaurer(fichier)).toEqual({ randos: 0, traces: 1, photos: 1, abimes: [] });
   expect((await db.lireRandonnee('a'))!.nom).toBe('Ma version');
-  expect([await db.lireValeur('avancement:a'), (await db.lireReglages()).seuilM]).toEqual([999, 20]);
+  expect([await db.lireValeur('avancement:a'), (await db.lireReglages()).seuilM]).toEqual([70, 20]); // la trace du fichier est plus récente : son avancement aussi
   expect((await db.listerPhotos('a')).map((p) => p.legende)).toEqual(['Ma légende', 'Col & lac']);
-  expect(await restaurer(fichier)).toEqual({ randos: 0, photos: 0 });
+  expect(await restaurer(fichier)).toEqual({ randos: 0, traces: 0, photos: 0, abimes: [] });
+});
+
+it('garde tout ce qui est lisible, et nomme le reste', async () => {
+  const c = contenu('a');
+  c.randos = [
+    { ...c.randos[0]!, rando: rando('a', { profil: [{ d: NaN, alt: 900 }], depart: '2027-07-10' }), journal: [point('a', 1), { ...point('a', 2), precision: NaN }] },
+    { rando: rando('b', { ligne: [[NaN, 45], [7, 45]] }), journal: [], avancement: 0 },
+    { rando: rando('c'), journal: [], avancement: 0 },
+  ];
+  const photos = [photo('1', 'b', 'perdue'), photo('2', 'c', 'gardée')];
+  const bilan = await restaurer(assembler(c, photos));
+  expect(bilan).toMatchObject({ randos: 2, photos: 1 });
+  expect(bilan.abimes).toEqual([expect.stringMatching(/Été a.*en partie/), expect.stringMatching(/illisibles : 1/), expect.stringMatching(/Été b.*non reprise/)]);
+  expect(await db.lireRandonnee('a')).toMatchObject({ profil: [], manques: ['relief'], depart: '2027-07-10', sac: ['eau'] });
+  expect(await db.lireRandonnee('b')).toBeUndefined();
+  // Décalage compris : l'image de la rando perdue est sautée. (La copie de fake-indexeddb perd les Blob.)
+  expect(await (await lireSauvegarde(assembler(c, photos))).image(0).text()).toBe('gardée');
+});
+
+it('ne ressuscite pas une trace plus ancienne, et garde le tracé commencé', async () => {
+  await db.enregistrerRandonnee(rando('a'));
+  await db.ajouterAuJournal(point('a', 9));
+  await db.ecrireValeur('avancement:a', 999);
+  await db.ecrireValeur('dessin', null);
+  const dessin = { base: null, dessin: { points: [[6, 45], [6.1, 45]] as [number, number][], troncons: [{ ligne: [[6, 45], [6.1, 45]] as [number, number][], droit: true }] } };
+  expect(await restaurer(assembler({ ...contenu('a'), dessin }, []))).toMatchObject({ randos: 0, traces: 0 });
+  expect([(await db.lireJournal('a')).length, await db.lireValeur('avancement:a')]).toEqual([1, 999]);
+  expect(await db.lireValeur('dessin')).toEqual(dessin);
 });

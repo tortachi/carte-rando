@@ -17,6 +17,12 @@ export interface Dessin {
   troncons: Troncon[];
 }
 
+/** Tracé commencé, gardé sur le téléphone ; `base` est le parcours dont on fait une variante. */
+export interface Brouillon {
+  base: Trace | null;
+  dessin: Dessin;
+}
+
 export const DESSIN_VIDE: Dessin = { points: [], troncons: [] };
 /** Au-delà, le doigt n'était pas près d'un chemin : mieux vaut le dire que d'ajouter un détour. */
 export const ACCROCHE_M = 300;

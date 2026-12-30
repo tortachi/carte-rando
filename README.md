@@ -107,7 +107,7 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
   fermetures et difficulté inconnus.
 - **Carnet** : photos réduites à 1600 pixels, gardées sur ce téléphone seulement ; la page exportée les contient, avec le tracé.
   Une photo sans position est placée d'après son heure et la trace marchée. « Gardé » ne dit pas si le gardien est là en cette saison.
-- **Sauvegarde** : sans les cartes, à retélécharger. Restaurer ajoute ce qui manque et ne remplace rien ; le fichier est vérifié en entier avant.
+- **Sauvegarde** : sans les cartes, à retélécharger. Le fichier est relu dès sa création. Restaurer ajoute ce qui manque (suite d’une trace marchée comprise) et ne remplace aucune rando ; une partie abîmée est signalée, le reste est repris.
   Il n'est pas chiffré et contient vos positions et vos photos.
 - **Changement de plan** : un jour de repos est une nuit de plus au même refuge (5 nuits au plus). L'appli ne connaît pas les places libres.
 - **Zones réglementées** : limites officielles du Patrinat (parcs, réserves naturelles, biologiques et de faune, biotopes) ; règles de sept parcs nationaux résumées à la main dans `src/lib/reglementation.ts`,

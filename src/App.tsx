@@ -238,6 +238,8 @@ export default function App() {
               surChangement={recharger}
               surRestaure={async () => {
                 setReglages(await db.lireReglages());
+                setCalques(lireChoix(await db.lireValeur('calques')));
+                setBrouillon(Boolean((await db.lireValeur<Brouillon | null>('dessin'))?.dessin?.points?.length));
                 await recharger();
               }}
               surSupprimer={async (id) => {

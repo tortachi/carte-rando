@@ -1,5 +1,6 @@
 // Partage d'une rando préparée, par fichier : tout sauf les cartes, trop lourdes, à retélécharger.
 import type { Commerce, ContactOsm, CategorieLieu, Motif, Signalement, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Sortie, Trace, Transport, Zone } from '../types';
+import type { Brouillon } from './dessin';
 import { longueur } from './geo';
 
 const FORMAT = 'carte-rando';
@@ -79,7 +80,7 @@ const meteo = (v: unknown): Meteo => {
     }),
   };
 };
-const pointProfil = (v: unknown): PointProfil => {
+export const pointProfil = (v: unknown): PointProfil => {
   const p = objet(v);
   return { d: nombre(p.d), alt: nombreOuNul(p.alt) };
 };
@@ -138,9 +139,26 @@ const releves = (v: unknown): Releves => {
   const r = objet(v);
   return { ...option('refuges', r.refuges, nombre), ...option('logements', r.logements, nombre), ...option('commerces', r.commerces, nombre), ...option('lieux', r.lieux, nombre), ...option('sorties', r.sorties, nombre), ...option('zones', r.zones, nombre), ...option('gares', r.gares, nombre), ...option('contacts', r.contacts, nombre) };
 };
+const source = parmi<Trace['source']>('ign', 'waymarked', 'gpx', 'dessin');
+export const brouillon = (v: unknown): Brouillon => {
+  const o = objet(v);
+  const d = objet(o.dessin);
+  const points = liste(d.points).map(position);
+  const troncons = liste(d.troncons).map((x) => {
+    const t = objet(x);
+    const ligne = liste(t.ligne).map(position);
+    return ligne.length < 2 ? invalide() : { ligne, droit: t.droit === true, ...option('profil', t.profil, (p) => liste(p).map(pointProfil)) };
+  });
+  if (!points.length || troncons.length !== points.length - 1) invalide();
+  if (o.base === null) return { base: null, dessin: { points, troncons } };
+  const b = objet(o.base);
+  const morceaux = liste(b.morceaux).map((m) => liste(m).map(position));
+  if (!morceaux.length || morceaux.some((m) => m.length < 2)) invalide();
+  return { base: { nom: chaine(b.nom), source: source(b.source), morceaux, ...option('ref', b.ref, chaine), ...option('majLe', b.majLe, date) }, dessin: { points, troncons } };
+};
 const origine = (v: unknown): NonNullable<Randonnee['origine']> => {
   const o = objet(v);
-  return { source: parmi<Trace['source']>('ign', 'waymarked', 'gpx', 'dessin')(o.source), ...option('majLe', o.majLe, date) };
+  return { source: source(o.source), ...option('majLe', o.majLe, date) };
 };
 const heure = (v: unknown): string => (/^([01]\d|2[0-3]):[0-5]\d$/.test(chaine(v)) ? (v as string) : invalide());
 

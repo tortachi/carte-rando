@@ -3,7 +3,9 @@
 // Les images restent telles quelles : pas de conversion, qui saturerait la mémoire d'un téléphone.
 import { REGLAGES_PAR_DEFAUT, type Randonnee, type Reglages } from '../types';
 import * as db from './db';
-import { chaine, invalide, liste, lireRando, nombre, objet, option, position, sansCartes, signalement } from './partage';
+import { lireChoix, type ChoixCalques } from './calques';
+import type { Brouillon } from './dessin';
+import { brouillon, chaine, invalide, liste, lireRando, nombre, objet, option, position, sansCartes, signalement } from './partage';
 
 const FORMAT = 'carte-rando-sauvegarde';
 
@@ -14,6 +16,16 @@ export interface Contenu {
   reglages: Reglages;
   randos: { rando: Randonnee; avancement?: number; journal: db.PointJournal[] }[];
   photos: PhotoDecrite[];
+  /** Tracé à la main commencé, et calques choisis. */
+  dessin?: Brouillon;
+  calques?: ChoixCalques;
+}
+
+export interface Lue {
+  contenu: Contenu;
+  image: (rang: number) => Blob;
+  /** Ce qui était illisible, nommé pour l'utilisateur : le reste du fichier est gardé. */
+  abimes: string[];
 }
 
 export function assembler(contenu: Omit<Contenu, 'photos'>, photos: db.Photo[]): Blob {
@@ -33,8 +45,40 @@ function lireReglages(v: unknown): Reglages {
   return { ...reglages, duree: ['longue', 'courte', 'toutes'].includes(reglages.duree) ? reglages.duree : REGLAGES_PAR_DEFAUT.duree };
 }
 
-/** Relit et vérifie tout le fichier avant que quoi que ce soit ne soit enregistré. */
-export async function lireSauvegarde(fichier: Blob): Promise<{ contenu: Contenu; image: (rang: number) => Blob }> {
+type Objet = Record<string, unknown>;
+const essayer = <T>(lire: () => T): T | undefined => {
+  try {
+    return lire();
+  } catch {
+    return undefined;
+  }
+};
+
+const lireFiche = (r: Objet, id: string): Randonnee => ({
+  ...lireRando(r, id, nombre(r.creeLe)),
+  ...option('sac', r.sac, (s) => liste(s).map(chaine)),
+  ...option('sacPerso', r.sacPerso, (s) => liste(s).map(chaine)),
+  ...option('signalements', r.signalements, (s) => liste(s).map(signalement)),
+});
+
+/** Une rando dont une partie est abîmée : le tracé est repris, avec chaque autre partie lisible. Rien sans tracé. */
+function reparer(r: Objet, id: string): Randonnee | undefined {
+  let saine: Objet = { nom: essayer(() => chaine(r.nom)) ?? 'Rando sans nom', creeLe: essayer(() => nombre(r.creeLe)) ?? 0, ligne: r.ligne, profil: [], pois: [], nuits: [], manques: [] };
+  if (!essayer(() => lireFiche(saine, id))) return undefined;
+  const perdues: string[] = [];
+  for (const cle of Object.keys(r)) {
+    if (cle === 'nom' || cle === 'creeLe' || cle === 'ligne') continue;
+    const essai = { ...saine, [cle]: r[cle] };
+    if (essayer(() => lireFiche(essai, id))) saine = essai;
+    else perdues.push(cle);
+  }
+  if (perdues.includes('pois')) saine.nuits = [];
+  const manques = [...(saine.manques as string[]), ...(perdues.includes('profil') ? ['relief'] : []), ...(perdues.includes('pois') ? ['refuges'] : [])];
+  return lireFiche({ ...saine, manques: [...new Set(manques)] }, id);
+}
+
+/** Relit et vérifie tout le fichier avant que quoi que ce soit ne soit enregistré. Une partie abîmée ne fait pas perdre le reste. */
+export async function lireSauvegarde(fichier: Blob): Promise<Lue> {
   const entete = /^carte-rando-sauvegarde 1 (\d{1,10})\n/.exec(await fichier.slice(0, 60).text()) ?? invalide();
   const debut = entete[0].length;
   const fin = debut + Number(entete[1]);
@@ -45,28 +89,38 @@ export async function lireSauvegarde(fichier: Blob): Promise<{ contenu: Contenu;
     invalide();
   }
   const o = objet(brut);
-  const randos = liste(o.randos).map((v) => {
+  const abimes: string[] = [];
+  const randos = liste(o.randos).flatMap((v): Contenu['randos'] => {
     const x = objet(v);
     const r = objet(x.rando);
     const id = identifiant(r.id);
-    const rando: Randonnee = {
-      ...lireRando(r, id, nombre(r.creeLe)),
-      ...option('sac', r.sac, (s) => liste(s).map(chaine)),
-      ...option('sacPerso', r.sacPerso, (s) => liste(s).map(chaine)),
-      ...option('signalements', r.signalements, (s) => liste(s).map(signalement)),
-    };
-    const journal = liste(x.journal, 2_000_000).map((v): db.PointJournal => {
-      const p = objet(v);
-      return { rando: id, date: nombre(p.date), position: position(p.position), precision: nombre(p.precision), ...option('d', p.d, nombre) };
+    const nom = typeof r.nom === 'string' ? r.nom : 'rando sans nom';
+    const intacte = essayer(() => lireFiche(r, id));
+    const rando = intacte ?? reparer(r, id);
+    const points = liste(x.journal, 2_000_000);
+    const journal = points.flatMap((v): db.PointJournal[] => {
+      const lu = essayer((): db.PointJournal => {
+        const p = objet(v);
+        return { rando: id, date: nombre(p.date), position: position(p.position), precision: nombre(p.precision), ...option('d', p.d, nombre) };
+      });
+      return lu ? [lu] : [];
     });
-    return { rando, journal, ...option('avancement', x.avancement, nombre) };
+    if (!rando) {
+      abimes.push(`« ${nom} » : tracé illisible, rando non reprise`);
+      return [];
+    }
+    if (!intacte) abimes.push(`« ${nom} » : reprise en partie, touchez « Actualiser »`);
+    if (journal.length < points.length) abimes.push(`« ${nom} » : trace marchée, points illisibles : ${points.length - journal.length}`);
+    const avancement = essayer(() => option('avancement', x.avancement, nombre));
+    return [{ rando, journal, ...avancement }];
   });
+  const annoncees = new Set(liste(o.randos).map((v) => objet(objet(v).rando).id));
   const connues = new Set(randos.map((r) => r.rando.id));
   const photos = liste(o.photos).map((v): PhotoDecrite => {
     const p = objet(v);
     const taille = nombre(p.taille);
     const rando = identifiant(p.rando);
-    if (!connues.has(rando) || !Number.isInteger(taille) || taille < 0) invalide();
+    if (!annoncees.has(rando) || !Number.isInteger(taille) || taille < 0) invalide();
     return { id: identifiant(p.id), rando, date: nombre(p.date), legende: chaine(p.legende), taille, ...option('position', p.position, position), ...option('d', p.d, nombre) };
   });
   const debuts: number[] = [];
@@ -76,25 +130,44 @@ export async function lireSauvegarde(fichier: Blob): Promise<{ contenu: Contenu;
     ici += p.taille;
   }
   if (ici !== fichier.size) invalide(); // copie interrompue
+  // La taille de chaque photo situe la suivante : celles d'une rando perdue ne sont retirées qu'ici.
+  const gardees = photos.flatMap((p, i) => (connues.has(p.rando) ? [{ p, debut: debuts[i]! }] : []));
+  const dessin = o.dessin === undefined ? undefined : essayer(() => brouillon(o.dessin));
+  if (o.dessin !== undefined && !dessin) abimes.push('tracé à la main commencé');
   return {
-    contenu: { creeLe: nombre(o.creeLe), reglages: lireReglages(o.reglages), randos, photos },
-    image: (rang) => fichier.slice(debuts[rang]!, debuts[rang]! + photos[rang]!.taille, 'image/jpeg'),
+    contenu: {
+      creeLe: nombre(o.creeLe), reglages: lireReglages(o.reglages), randos, photos: gardees.map((x) => x.p),
+      ...(dessin ? { dessin } : {}), ...(o.calques === undefined ? {} : { calques: lireChoix(o.calques) }),
+    },
+    image: (rang) => fichier.slice(gardees[rang]!.debut, gardees[rang]!.debut + gardees[rang]!.p.taille, 'image/jpeg'),
+    abimes,
   };
 }
 
-export async function sauvegarder(): Promise<Blob> {
+/** Le fichier, relu aussitôt : mieux vaut apprendre maintenant qu'une partie ne se restaurerait pas. */
+export async function sauvegarder(): Promise<{ fichier: Blob; randos: number; photos: number; abimes: string[] }> {
   const liste = await db.listerRandonnees();
   const randos = await Promise.all(liste.map(async (r) => {
     const avancement = await db.lireValeur<number>(`avancement:${r.id}`);
     return { rando: sansCartes(r), journal: await db.lireJournal(r.id), ...(typeof avancement === 'number' ? { avancement } : {}) };
   }));
   const photos = (await Promise.all(liste.map((r) => db.listerPhotos(r.id)))).flat();
-  return assembler({ creeLe: Date.now(), reglages: await db.lireReglages(), randos }, photos);
+  const dessin = await db.lireValeur<Brouillon | null>('dessin');
+  const calques = await db.lireValeur<ChoixCalques>('calques');
+  const fichier = assembler({
+    creeLe: Date.now(), reglages: await db.lireReglages(), randos,
+    ...(dessin?.dessin.points.length ? { dessin } : {}), ...(calques ? { calques } : {}),
+  }, photos);
+  const { contenu, abimes } = await lireSauvegarde(fichier);
+  return { fichier, randos: contenu.randos.length, photos: contenu.photos.length, abimes };
 }
 
 export interface Bilan {
   randos: number;
+  /** Randos déjà là, dont la trace marchée a été complétée. */
+  traces: number;
   photos: number;
+  abimes: string[];
 }
 
 /**
@@ -102,8 +175,9 @@ export interface Bilan {
  * Relancée après un échec (téléphone plein), elle reprend où elle s'était arrêtée.
  */
 export async function restaurer(fichier: Blob): Promise<Bilan> {
-  const { contenu, image } = await lireSauvegarde(fichier);
-  const bilan: Bilan = { randos: await db.completer(contenu.randos, contenu.reglages), photos: 0 };
+  const { contenu, image, abimes } = await lireSauvegarde(fichier);
+  const valeurs = { reglages: contenu.reglages, ...(contenu.dessin ? { dessin: contenu.dessin } : {}), ...(contenu.calques ? { calques: contenu.calques } : {}) };
+  const bilan: Bilan = { ...(await db.completer(contenu.randos, valeurs)), photos: 0, abimes };
   for (const [i, { taille: _taille, ...p }] of contenu.photos.entries()) {
     if (await db.photoPresente(p.id)) continue;
     // Copie en mémoire : une image qui pointe encore vers le fichier choisi serait perdue avec lui.
