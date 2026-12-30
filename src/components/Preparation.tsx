@@ -55,6 +55,10 @@ interface Props {
   surRestaure: () => Promise<void>;
   surSupprimer: (id: string) => Promise<void>;
   surPartir: () => void;
+  /** Tracer à la main : depuis rien, ou une variante de ce tracé. */
+  surDessiner: (base: Trace | null) => void;
+  surReprendre: () => Promise<boolean>;
+  brouillon: boolean;
 }
 
 export default function Preparation(p: Props) {
@@ -97,6 +101,7 @@ export default function Preparation(p: Props) {
       const ligne = trace.morceaux[0]!;
       const total = longueur(ligne);
       setOuverte({
+        trace,
         ...(r.source === 'waymarked' ? { id: r.id } : {}),
         ...(fiche ? { de: resituer(ligne, total, fiche, portion.de), a: resituer(ligne, total, fiche, portion.a), depart: portion.depart } : {}),
       });
@@ -141,7 +146,7 @@ export default function Preparation(p: Props) {
       {p.rando ? (
         <MaRando key={p.rando.id} {...p} rando={p.rando} />
       ) : p.trace ? (
-        <Apercu key={`${p.trace.nom}-${p.trace.source}`} {...p} trace={p.trace} ouverte={ouverte} setEtat={setEtat} />
+        <Apercu key={`${p.trace.nom}-${p.trace.source}-${p.trace.morceaux[0]!.length}`} {...p} trace={p.trace} ouverte={ouverte.trace === p.trace ? ouverte : {}} setEtat={setEtat} />
       ) : (
         <>
           <form className="ligne" role="search" onSubmit={chercher}>
@@ -167,6 +172,12 @@ export default function Preparation(p: Props) {
               }} />
             </label>
           </div>
+          {resultats.length === 0 && (
+            <div className="ligne">
+              <button type="button" className="btn" onClick={() => { setEtat(''); p.surDessiner(null); }}>✏️ Tracer mon parcours</button>
+              {p.brouillon && <button type="button" className="btn" onClick={() => void p.surReprendre()}>Reprendre mon tracé</button>}
+            </div>
+          )}
           {enFrance.length > 0 && <ul className="liste">{enFrance.map(ligneResultat)}</ul>}
           {aLetranger.length > 0 && (
             <details className="etranger" key={resultats[0]?.id} open={enFrance.length === 0}>
@@ -213,6 +224,8 @@ export default function Preparation(p: Props) {
 }
 
 interface Ouverte {
+  /** Le tracé dont il s'agit : ce qui suit ne vaut que pour lui. */
+  trace?: Trace;
   id?: string;
   /** En mètres. */
   de?: number;
@@ -223,7 +236,7 @@ interface Ouverte {
 /** Au-delà, on peut vouloir couper. */
 const LONG_M = 40_000;
 
-function Apercu({ trace, ouverte, reglages, surTrace, surRando, surChangement, setEtat }: Props & { trace: Trace; ouverte: Ouverte; setEtat: (s: string) => void }) {
+function Apercu({ trace, ouverte, reglages, surDessiner, surTrace, surRando, surChangement, setEtat }: Props & { trace: Trace; ouverte: Ouverte; setEtat: (s: string) => void }) {
   const ligne = trace.morceaux[0]!;
   const total = useMemo(() => longueur(ligne), [ligne]);
   const ecarte = useMemo(() => trace.morceaux.slice(1).reduce((s, m) => s + longueur(m), 0), [trace]);
@@ -288,6 +301,7 @@ function Apercu({ trace, ouverte, reglages, surTrace, surRando, surChangement, s
         <label>Du km<input type="number" min="0" step="0.1" value={de} onChange={(e) => setDe(e.target.value)} /></label>
         <label>au km<input type="number" min="0" step="0.1" value={a} onChange={(e) => setA(e.target.value)} /></label>
       </div>
+      <button type="button" className="btn" onClick={() => surDessiner(trace)}>✏️ Faire une variante</button>
       {total > LONG_M && (
         <Decoupage
           id={ouverte.id} ligne={ligne} total={total} reglages={reglages}
@@ -304,7 +318,7 @@ function Apercu({ trace, ouverte, reglages, surTrace, surRando, surChangement, s
   );
 }
 
-function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSupprimer, surPartir }: Props & { rando: Randonnee }) {
+function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChangement, surSupprimer, surPartir }: Props & { rando: Randonnee }) {
   const total = useMemo(() => longueur(rando.ligne), [rando.ligne]);
   const fond = useMemo(() => fondPour(FOND_HORS_LIGNE, rando.ligne), [rando.ligne]);
   const monde = fond !== FOND_HORS_LIGNE;
@@ -529,6 +543,7 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
       {rando.manques.length > 0 && <p className="alerte">Non obtenu : {rando.manques.join(', ')}. Touchez « Actualiser » avec du réseau.</p>}
       <button type="button" className="btn main" onClick={surPartir}>Partir : passer en mode En rando</button>
       <Profil profil={rando.profil} />
+      <button type="button" className="btn" disabled={arret !== null} onClick={() => surDessiner({ nom: rando.nom.replace(/ \([\d\s,.]+ k?m\)$/, ''), source: rando.origine?.source ?? 'gpx', morceaux: [rando.ligne], ...(rando.gr ? { ref: `GR ${rando.gr}` } : {}) })}>✏️ Faire une variante</button>
       <LienGr numero={rando.gr ?? numeroGr(rando.nom)} />
 
       <h3>Cartes hors ligne</h3>

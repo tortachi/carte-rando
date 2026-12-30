@@ -3,9 +3,11 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react
 import Calques from './components/Calques';
 import Carte from './components/Map';
 import CarnetRando from './components/CarnetRando';
+import Dessiner from './components/Dessiner';
 import Navigation from './components/Navigation';
 import Preparation from './components/Preparation';
 import { useCarnet } from './hooks/useCarnet';
+import { useDessin, type Brouillon } from './hooks/useDessin';
 import { useMiseAJour } from './hooks/useMiseAJour';
 import { useSuivi } from './hooks/useSuivi';
 import { CALQUES_PAR_DEFAUT, lireChoix, type CalqueId, type ChoixCalques } from './lib/calques';
@@ -45,8 +47,16 @@ export default function App() {
   const suivi = useSuivi(rando, reglages);
   const carnet = useCarnet(rando);
   const miseAJour = useMiseAJour();
+  const dessin = useDessin();
+  const [centre, setCentre] = useState<{ position: Position } | null>(null);
 
   const recharger = useCallback(async () => setRandos(await db.listerRandonnees()), []);
+
+  // Un tracé commencé, fermé avant la fin, se reprend plus tard.
+  const [brouillon, setBrouillon] = useState(false);
+  useEffect(() => {
+    if (!dessin.actif) void db.lireValeur<Brouillon | null>('dessin').then((b) => setBrouillon(Boolean(b?.dessin?.points?.length)), () => {});
+  }, [dessin.actif]);
 
   // Au lancement, on reprend là où l'on en était, même sans réseau.
   useEffect(() => {
@@ -104,7 +114,11 @@ export default function App() {
   }, [rando, transports, carnet.photos]);
 
   // Les références stables évitent que la carte se recadre à chaque rendu.
-  const morceaux = useMemo(() => (rando ? [rando.ligne] : (trace?.morceaux ?? AUCUN_TRACE)), [rando?.id, trace]);
+  const morceaux = useMemo(
+    () => (dessin.actif ? (dessin.base?.morceaux ?? AUCUN_TRACE) : rando ? [rando.ligne] : (trace?.morceaux ?? AUCUN_TRACE)),
+    [rando?.id, trace, dessin.actif, dessin.base],
+  );
+  const preparer = mode === 'preparer';
 
   return (
     <div className="appli">
@@ -112,7 +126,7 @@ export default function App() {
         <h1>Carte rando</h1>
         <nav className="modes">
           <button type="button" aria-pressed={mode === 'preparer'} onClick={() => choisirMode('preparer')}>Préparer</button>
-          <button type="button" aria-pressed={mode === 'marche'} disabled={!rando} onClick={() => choisirMode('marche')}>En rando</button>
+          <button type="button" aria-pressed={mode === 'marche'} disabled={!rando || dessin.actif} onClick={() => choisirMode('marche')}>En rando</button>
         </nav>
       </header>
       {miseAJour && (
@@ -140,10 +154,13 @@ export default function App() {
             releve={suivi.releve}
             suivre={suivre}
             surDeplacement={() => setSuivre(false)}
-            surAppui={mode === 'marche' ? suivi.situerA : undefined}
+            surAppui={dessin.actif ? dessin.toucher : preparer ? undefined : suivi.situerA}
+            dessin={dessin.actif ? dessin.dessin : undefined}
+            surPointDeplace={dessin.bouger}
+            centre={centre}
           />
           <div className="surcarte">
-            {rando && <button type="button" className="btn" onClick={() => setEn3D(true)}>Vue 3D</button>}
+            {rando && !dessin.actif && <button type="button" className="btn" onClick={() => setEn3D(true)}>Vue 3D</button>}
             <Calques choix={calques} surChoix={choisirCalques} presents={presents} />
           </div>
           {avisFond && <p className="avisfond" role="status">Ce fond ne répond pas : retour au Plan IGN. <button type="button" className="btn" onClick={() => setAvisFond(false)}>OK</button></p>}
@@ -164,8 +181,23 @@ export default function App() {
             />
           )}
           {/* Masquée plutôt que démontée : un téléchargement en cours reste suivi et annulable. */}
-          <div hidden={mode === 'marche'}>
+          {dessin.actif && (
+            <Dessiner
+              etat={dessin}
+              reglages={reglages}
+              surCentrer={(position) => setCentre({ position })}
+              surFini={(t) => {
+                choisirRando(null);
+                setTrace(t);
+                dessin.fermer(true);
+              }}
+            />
+          )}
+          <div hidden={!preparer || dessin.actif}>
             <Preparation
+              surDessiner={dessin.commencer}
+              surReprendre={dessin.reprendre}
+              brouillon={brouillon}
               trace={trace}
               rando={rando}
               randos={randos}
@@ -186,7 +218,7 @@ export default function App() {
               surPartir={() => choisirMode('marche')}
             />
           </div>
-          {rando && <CarnetRando key={rando.id} rando={rando} carnet={carnet} suivi={suivi} />}
+          {rando && !dessin.actif && <CarnetRando key={rando.id} rando={rando} carnet={carnet} suivi={suivi} />}
         </div>
       </main>
       {en3D && rando && (

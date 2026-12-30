@@ -38,15 +38,18 @@ export function versGare({ properties: p, geometry }: Entite, ligne: Position[])
 }
 
 /** Chemin à pied le plus court entre deux points, par le calcul d'itinéraire de l'IGN ; rien si l'on ne peut pas y aller à pied. */
-export async function cheminAPied(de: Position, a: Position): Promise<{ distance: number; ligne: Position[] } | undefined> {
+export async function cheminAPied(de: Position, a: Position, maxM = MAX_A_PIED, ecartM = 500): Promise<{ distance: number; ligne: Position[] } | undefined> {
   const q = new URLSearchParams({
     resource: 'bdtopo-osrm', profile: 'pedestrian', optimization: 'shortest', start: de.join(','), end: a.join(','),
     geometryFormat: 'geojson', getSteps: 'false', getBbox: 'false', distanceUnit: 'meter',
   });
-  const r = await lireJson<{ distance: number; geometry: { coordinates: Position[] } }>(`https://data.geopf.fr/navigation/itineraire?${q}`, 'Itinéraire');
+  const r = await lireJson<{ distance: number; geometry: { coordinates: Position[] } }>(`https://data.geopf.fr/navigation/itineraire?${q}`, 'Itinéraire')
+    // « No path found » : une réponse, pas une panne.
+    .catch((e: Error) => { if (/: 404$/.test(e.message)) return undefined; throw e; });
+  if (!r) return undefined;
   const [debut, fin] = [r.geometry.coordinates[0]!, r.geometry.coordinates.at(-1)!];
   // De l'autre côté de l'eau, le service s'arrête au chemin le plus proche : ce n'est pas la gare.
-  if (distance(debut, de) > 500 || distance(fin, a) > 500 || r.distance > MAX_A_PIED) return undefined;
+  if (distance(debut, de) > ecartM || distance(fin, a) > ecartM || r.distance > maxM) return undefined;
   // Il fait aussi prendre le bateau, compté comme de la marche.
   const droites = r.geometry.coordinates.map((p, i, l) => (i ? distance(l[i - 1]!, p) : 0)).filter((m) => m > DROITE);
   if (droites.reduce((s, m) => s + m, 0) > TRAVERSEE) return undefined;

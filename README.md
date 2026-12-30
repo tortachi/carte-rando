@@ -132,6 +132,9 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
   Les sites classés, captages d'eau et arrêtés communaux ne sont pas connus : l'appli le dit et ne promet jamais une autorisation.
 - **Venir en train** : gares de l'IGN près des deux bouts, distance à pied par le calcul d'itinéraire de la Géoplateforme,
   arrêts de car d'OpenStreetMap. Pas d'horaires.
+- **Tracer mon parcours, faire une variante** : on touche la carte, l'appli relie les points par le chemin à pied le plus court de l'IGN
+  (`src/lib/dessin.ts`, `src/hooks/useDessin.ts`). Un point à plus de 300 m d'un chemin est refusé ; « Hors chemin » relie en ligne droite.
+  Une variante remplace la partie du parcours entre l'endroit où on le quitte et celui où on le rejoint. Le brouillon est gardé. France seulement.
 - **Marcher depuis la gare** : crée une copie de la rando avec le chemin à pied le plus court (IGN) entre la gare et le départ,
   et entre l'arrivée et la gare (`src/lib/gareAGare.ts`). Souvent au bord d'une route : à regarder sur la carte.
 - **Durée** : la recherche montre d'abord les randos sur plusieurs jours, d'après leur balisage.
@@ -192,6 +195,7 @@ src/
     etapes.ts         nuits proposées selon les heures de marche
     meteo.ts          points hauts et prévision Open-Meteo
     fiche.ts          résumé d'un itinéraire : relief par kilomètre, accès
+    dessin.ts         tracé à la main et variantes
     ouPartir.ts       classement par mois et par durée, découpage
     catalogue.ts      fiches préparées par scripts/catalogue.ts
     actualiser.ts     refuges et météo relus avant le départ
