@@ -31,7 +31,8 @@ export interface EtatDessin {
   peutAnnuler: boolean;
   setDroit: (v: boolean) => void;
   commencer: (base: Trace | null) => void;
-  reprendre: () => Promise<boolean>;
+  /** Rouvre le brouillon et rend son dernier point ; rien s'il n'y en a pas. */
+  reprendre: () => Promise<Position | null>;
   toucher: (p: Position) => void;
   bouger: (i: number, p: Position) => void;
   enlever: (i: number) => void;
@@ -145,9 +146,9 @@ export function useDessin(): EtatDessin {
     commencer: useCallback((b: Trace | null) => ouvrir(b, DESSIN_VIDE), [ouvrir]),
     reprendre: useCallback(async () => {
       const b = await lireValeur<Brouillon>(CLE).catch(() => undefined);
-      if (!b?.dessin?.points?.length) return false;
+      if (!b?.dessin?.points?.length) return null;
       ouvrir(b.base, b.dessin);
-      return true;
+      return b.dessin.points.at(-1)!;
     }, [ouvrir]),
     toucher: useCallback((p: Position) => faire((d) => {
       if (!d.points.length) {

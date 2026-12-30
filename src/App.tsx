@@ -196,7 +196,7 @@ export default function App() {
           <div hidden={!preparer || dessin.actif}>
             <Preparation
               surDessiner={dessin.commencer}
-              surReprendre={dessin.reprendre}
+              surReprendre={() => void dessin.reprendre().then((position) => position && setCentre({ position }))}
               brouillon={brouillon}
               trace={trace}
               rando={rando}

@@ -57,7 +57,7 @@ interface Props {
   surPartir: () => void;
   /** Tracer à la main : depuis rien, ou une variante de ce tracé. */
   surDessiner: (base: Trace | null) => void;
-  surReprendre: () => Promise<boolean>;
+  surReprendre: () => void;
   brouillon: boolean;
 }
 
@@ -175,7 +175,7 @@ export default function Preparation(p: Props) {
           {resultats.length === 0 && (
             <div className="ligne">
               <button type="button" className="btn" onClick={() => { setEtat(''); p.surDessiner(null); }}>✏️ Tracer mon parcours</button>
-              {p.brouillon && <button type="button" className="btn" onClick={() => void p.surReprendre()}>Reprendre mon tracé</button>}
+              {p.brouillon && <button type="button" className="btn" onClick={p.surReprendre}>Reprendre mon tracé</button>}
             </div>
           )}
           {enFrance.length > 0 && <ul className="liste">{enFrance.map(ligneResultat)}</ul>}
