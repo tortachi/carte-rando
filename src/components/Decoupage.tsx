@@ -1,4 +1,5 @@
 // Découper un long itinéraire en morceaux de quelques jours, de préférence de gare à gare.
+import Icone from './Icone';
 import { noter } from '../lib/erreurs';
 import { useMemo, useState } from 'react';
 import { lireCatalogue } from '../lib/catalogue';
@@ -45,7 +46,7 @@ export default function Decoupage({ id, ligne, total, reglages, surChoisir }: Pr
 
   return (
     <details className="fiche" onToggle={(e) => e.currentTarget.open && void preparer()}>
-      <summary>✂️ Découper en plusieurs randos</summary>
+      <summary><Icone nom="ciseaux" /><span>Découper en plusieurs randos</span></summary>
       {etat === 'lecture' && <p role="status">Recherche des gares et du relief…</p>}
       {etat === 'echec' && <p className="alerte">Le service ne répond pas. <button type="button" className="btn" onClick={() => void preparer()}>Réessayer</button></p>}
       {fiche && (

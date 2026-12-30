@@ -1,4 +1,5 @@
 // « Prêt à partir ? » : ce qui manque d'abord, chaque point avec le bouton qui le règle.
+import Icone from './Icone';
 import { noterDans } from '../lib/erreurs';
 import { useEffect, useMemo, useState } from 'react';
 import { allerA } from './Partie';
@@ -100,7 +101,7 @@ export default function AvantDepart({ rando, reglages, manquantes, tropGrand, me
 
   return (
     <details className="fiche avant">
-      <summary>🧭 Prêt à partir ? {bilan}</summary>
+      <summary><Icone nom="boussole" /><span>Prêt à partir ? {bilan}</span></summary>
       <ul className="liste">
         {(['manque', 'attention', 'attente', 'bon'] as const).flatMap((e) => points.filter((p) => p.etat === e).map(ligne))}
       </ul>

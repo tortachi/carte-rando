@@ -1,4 +1,5 @@
 // Passages raides du parcours, ou dominés par une pente raide.
+import Icone from './Icone';
 import { decrirePente, longueurPentes } from '../lib/pentes';
 import { formaterDistance } from '../lib/temps';
 import type { Pentes } from '../types';
@@ -9,7 +10,7 @@ export default function PentesRaides({ pentes }: { pentes: Pentes }) {
   if (couverture === 0) return <p className="note">⛰️ Pentes non calculées : relief inconnu ici.</p>;
   return (
     <details className="fiche">
-      <summary>⛰️ Pentes raides{passages.length > 0 ? ` (${formaterDistance(longueurPentes(pentes, 'sur') + longueurPentes(pentes, 'dessous'))})` : ' : aucune repérée'}</summary>
+      <summary><Icone nom="massif" /><span>Pentes raides{passages.length > 0 ? ` (${formaterDistance(longueurPentes(pentes, 'sur') + longueurPentes(pentes, 'dessous'))})` : ' : aucune repérée'}</span></summary>
       {passages.length > 0 && (
         <>
           <p>

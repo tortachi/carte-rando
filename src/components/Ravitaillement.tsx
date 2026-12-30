@@ -1,4 +1,5 @@
 // Commerces et repas le long du parcours, village par village.
+import Icone from './Icone';
 import { memo, useState } from 'react';
 import { formaterJour } from '../lib/dates';
 import { direHoraires, haltes, peutRevoir, plusLongSansCourses, SIGNES, type Halte } from '../lib/ravitaillement';
@@ -47,7 +48,7 @@ function Ravitaillement({ commerces, signalements, luLe, total, surSignalements,
     <>
       <AEnvoyer signalements={signalements ?? []} surChange={surSignalements} />
       <details className="fiche">
-        <summary>🛒 Ravitaillement {commerces.length ? `(${commerces.length})` : ': rien de connu à moins de 1 km'}</summary>
+        <summary><Icone nom="panier" /><span>Ravitaillement {commerces.length ? `(${commerces.length})` : ': rien de connu à moins de 1 km'}</span></summary>
         {magasins > 0
           ? <p>Plus long trajet sans magasin connu : <strong>{formaterDistance(vide.a - vide.de)}</strong>, du km {km(vide.de)} au km {km(vide.a)}.</p>
           : <p className="alerte">Aucun magasin connu à moins de 1 km : emportez toute votre nourriture ou réservez vos repas.</p>}

@@ -1,4 +1,5 @@
 // Comparer deux randos enregistrées : un tableau, et les deux tracés sur la carte.
+import Icone from './Icone';
 import { useEffect, useMemo, useState } from 'react';
 import { comparer, partCommune } from '../lib/comparer';
 import type { Randonnee, Reglages } from '../types';
@@ -49,7 +50,7 @@ export default function Comparer({ randos, reglages, surComparer }: Props) {
   const [a, b] = choix.map((id, i) => randos.find((r) => r.id === id) ?? parDefaut[i]!) as [Randonnee, Randonnee];
   return (
     <details className="fiche" onToggle={(e) => setOuvert(e.currentTarget.open)}>
-      <summary>⚖️ Comparer deux randos</summary>
+      <summary><Icone nom="comparer" />Comparer deux randos</summary>
       {ouvert && (
         <>
           {(['Première', 'Seconde'] as const).map((titre, i) => (

@@ -1,4 +1,5 @@
 // Carnet : photos et résumé des journées marchées, gardés sur le téléphone.
+import Icone from './Icone';
 import { useEffect, useState } from 'react';
 import type { Carnet } from '../hooks/useCarnet';
 import type { Suivi } from '../hooks/useSuivi';
@@ -64,7 +65,7 @@ export default function CarnetRando({ rando, carnet, suivi }: { rando: Randonnee
 
   return (
     <details className="fiche carnet" onToggle={(e) => setOuvert(e.currentTarget.open)}>
-      <summary>📷 Mon carnet{photos.length > 0 && ` (${photos.length} photo${photos.length > 1 ? 's' : ''})`}</summary>
+      <summary><Icone nom="photo" /><span>Mon carnet{photos.length > 0 && ` (${photos.length} photo${photos.length > 1 ? 's' : ''})`}</span></summary>
       <div className="ligne">
         {champ('Prendre une photo', true)}
         {champ('Ajouter des photos', false)}

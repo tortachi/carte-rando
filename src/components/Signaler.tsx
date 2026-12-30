@@ -1,4 +1,5 @@
 // Signaler une erreur sur un commerce, même sans réseau.
+import Icone from './Icone';
 import { useState } from 'react';
 import { aujourdHui } from '../lib/dates';
 import { MOTIFS, pageNote, signaler, texteNote } from '../lib/signalements';
@@ -34,7 +35,7 @@ export function AEnvoyer({ signalements, surChange }: { signalements: Signalemen
     navigator.clipboard.writeText(texteNote(s)).then(() => setEtat('Texte copié : collez-le sur la page d’OpenStreetMap.'), () => setEtat('Copie impossible : recopiez le texte ci-dessus.'));
   return (
     <details className="fiche" open>
-      <summary>📣 À partager avec OpenStreetMap ({attente.length})</summary>
+      <summary><Icone nom="partage" /><span>À partager avec OpenStreetMap ({attente.length})</span></summary>
       <ul className="liste">
         {attente.map((s) => (
           <li key={s.commerce}>
