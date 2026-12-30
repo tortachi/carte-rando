@@ -37,25 +37,24 @@ export function versGare({ properties: p, geometry }: Entite, ligne: Position[])
   };
 }
 
-/** Marche entre un bout du parcours et une gare, par le calcul d'itinéraire de l'IGN ; rien si l'on ne peut pas y aller à pied. */
-async function aPied(de: Position, a: Position): Promise<number | undefined> {
+/** Chemin à pied le plus court entre deux points, par le calcul d'itinéraire de l'IGN ; rien si l'on ne peut pas y aller à pied. */
+export async function cheminAPied(de: Position, a: Position): Promise<{ distance: number; ligne: Position[] } | undefined> {
   const q = new URLSearchParams({
     resource: 'bdtopo-osrm', profile: 'pedestrian', optimization: 'shortest', start: de.join(','), end: a.join(','),
     geometryFormat: 'geojson', getSteps: 'false', getBbox: 'false', distanceUnit: 'meter',
   });
-  try {
-    const r = await lireJson<{ distance: number; geometry: { coordinates: Position[] } }>(`https://data.geopf.fr/navigation/itineraire?${q}`, 'Itinéraire');
-    const [debut, fin] = [r.geometry.coordinates[0]!, r.geometry.coordinates.at(-1)!];
-    // De l'autre côté de l'eau, le service s'arrête au chemin le plus proche : ce n'est pas la gare.
-    if (distance(debut, de) > 500 || distance(fin, a) > 500 || r.distance > MAX_A_PIED) return undefined;
-    // Il fait aussi prendre le bateau, compté comme de la marche.
-    const droites = r.geometry.coordinates.map((p, i, l) => (i ? distance(l[i - 1]!, p) : 0)).filter((m) => m > DROITE);
-    if (droites.reduce((s, m) => s + m, 0) > TRAVERSEE) return undefined;
-    return Math.round(r.distance);
-  } catch {
-    return undefined;
-  }
+  const r = await lireJson<{ distance: number; geometry: { coordinates: Position[] } }>(`https://data.geopf.fr/navigation/itineraire?${q}`, 'Itinéraire');
+  const [debut, fin] = [r.geometry.coordinates[0]!, r.geometry.coordinates.at(-1)!];
+  // De l'autre côté de l'eau, le service s'arrête au chemin le plus proche : ce n'est pas la gare.
+  if (distance(debut, de) > 500 || distance(fin, a) > 500 || r.distance > MAX_A_PIED) return undefined;
+  // Il fait aussi prendre le bateau, compté comme de la marche.
+  const droites = r.geometry.coordinates.map((p, i, l) => (i ? distance(l[i - 1]!, p) : 0)).filter((m) => m > DROITE);
+  if (droites.reduce((s, m) => s + m, 0) > TRAVERSEE) return undefined;
+  return { distance: r.distance, ligne: r.geometry.coordinates };
 }
+
+const aPied = (de: Position, a: Position): Promise<number | undefined> =>
+  cheminAPied(de, a).then((c) => c && Math.round(c.distance), () => undefined);
 
 const autour = ([lon, lat]: Position, m = RAYON_BOUT): Emprise => [lon - degresLon(m, lat), lat - degresLat(m), lon + degresLon(m, lat), lat + degresLat(m)];
 

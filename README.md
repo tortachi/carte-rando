@@ -132,6 +132,8 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
   Les sites classés, captages d'eau et arrêtés communaux ne sont pas connus : l'appli le dit et ne promet jamais une autorisation.
 - **Venir en train** : gares de l'IGN près des deux bouts, distance à pied par le calcul d'itinéraire de la Géoplateforme,
   arrêts de car d'OpenStreetMap. Pas d'horaires.
+- **Marcher depuis la gare** : crée une copie de la rando avec le chemin à pied le plus court (IGN) entre la gare et le départ,
+  et entre l'arrivée et la gare (`src/lib/gareAGare.ts`). Souvent au bord d'une route : à regarder sur la carte.
 - **Durée** : la recherche montre d'abord les randos sur plusieurs jours, d'après leur balisage.
 - **Loin de la France** (île de Skye) : l'appli dessine la carte avec les données d'OpenFreeMap (3 000 tuiles au plus par
   téléchargement, conservation hors ligne permise) et le relief Terrain Tiles (AWS). Altitudes à 30 m près environ.

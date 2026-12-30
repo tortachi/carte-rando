@@ -1,5 +1,5 @@
 // Préparation, avec réseau : chercher ou importer un tracé, choisir la portion et les nuits.
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { DureeCherchee, Randonnee, Trace } from '../types';
 import { actualiser, actualiserCommerces, revoirVillage } from '../lib/actualiser';
 import { aujourdHui } from '../lib/dates';
@@ -139,7 +139,7 @@ export default function Preparation(p: Props) {
     <div className="volet">
       {etat && <p role="status">{etat}</p>}
       {p.rando ? (
-        <MaRando {...p} rando={p.rando} />
+        <MaRando key={p.rando.id} {...p} rando={p.rando} />
       ) : p.trace ? (
         <Apercu key={`${p.trace.nom}-${p.trace.source}`} {...p} trace={p.trace} ouverte={ouverte} setEtat={setEtat} />
       ) : (
@@ -391,6 +391,12 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
     void modifierRandonnee(rando.id, () => changement).then(surChangement).catch(() => setActu('Enregistrement impossible : le téléphone manque peut-être de place.'));
   }
 
+  const ouvrirNouvelle = useCallback(async (r: Randonnee) => {
+    await enregistrerRandonnee(r);
+    await surChangement();
+    surRando(r);
+  }, [surChangement, surRando]);
+
   const choisirNuit = (id: string, oui: boolean) => {
     const nuits = oui ? [...rando.nuits, id] : rando.nuits.filter((x) => x !== id);
     modifier(id.startsWith(PREFIXE_BIVOUAC) ? { nuits, pois: garderBivouacs(rando.pois, [], nuits) } : { nuits });
@@ -599,7 +605,7 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
           <button type="button" className="btn" onClick={() => void lireCommerces()}>Réessayer</button>
         </p>
       )}
-      <Acces rando={rando} reglages={reglages} total={total} />
+      <Acces rando={rando} reglages={reglages} total={total} surCreer={ouvrirNouvelle} />
       {rando.zones && <Zones zones={rando.zones} />}
       {rando.pentes && <PentesRaides pentes={rando.pentes} />}
       <Sac rando={rando} reglages={reglages} surModifier={modifier} />

@@ -1,5 +1,6 @@
 // Venir et repartir en train ou en car : gares près des deux bouts, et ce que l'on croise en chemin.
 import { memo } from 'react';
+import GareAGare from './GareAGare';
 import { distance } from '../lib/geo';
 import { SIGNES_TRANSPORT } from '../lib/calques';
 import { formaterDistance, formaterDuree } from '../lib/temps';
@@ -7,7 +8,7 @@ import type { Randonnee, Reglages, Transport } from '../types';
 
 const km = (m: number) => (m / 1000).toFixed(1).replace('.', ',');
 
-function Acces({ rando, reglages, total }: { rando: Randonnee; reglages: Reglages; total: number }) {
+function Acces({ rando, reglages, total, surCreer }: { rando: Randonnee; reglages: Reglages; total: number; surCreer: (r: Randonnee) => Promise<void> }) {
   const { gares, arrets } = rando;
   if (!gares && !arrets) return null;
   const toutes = [...(gares ?? []), ...(arrets ?? [])];
@@ -39,6 +40,7 @@ function Acces({ rando, reglages, total }: { rando: Randonnee; reglages: Reglage
       <h4>{boucle ? 'Départ et arrivée' : 'Départ'}</h4>
       <ul className="liste">{bout('depart', 0)}</ul>
       {!boucle && <><h4>Arrivée</h4><ul className="liste">{bout('arrivee', total)}</ul></>}
+      <GareAGare rando={rando} surCreer={surCreer} />
       {enChemin.length > 0 && (
         <details className="fiche">
           <summary>En chemin, pour couper ou abandonner ({enChemin.length})</summary>

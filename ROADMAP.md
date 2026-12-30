@@ -4,7 +4,6 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 
 ## Idées pour la suite (ordre à décider)
 
-- Partir de la gare : ajouter au parcours le chemin entre la gare et le départ, avec sa carte.
 - Téléphone et horaires des gîtes, d'après OpenStreetMap.
 - Aller-retour : compter un refuge à chacun de ses passages.
 - Photos et commentaires récents des refuges.
@@ -43,3 +42,4 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 - Hors de France : carte dessinée par l'appli, altitudes mondiales (côté espagnol compris), hébergements et lieux d'OpenStreetMap.
 - Nuits sous la tente avec les règles de bivouac, gares et arrêts de car, choix de durée dans la recherche.
 - « Où partir ? » : randos des massifs classées par mois et par durée ; grands itinéraires découpés de gare à gare.
+- Marcher depuis la gare : chemin à pied ajouté au départ et à l'arrivée, dans une copie de la rando.

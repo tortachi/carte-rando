@@ -30,6 +30,8 @@ input[type='number'] { display: block; width: 130px; }
 .liste { list-style: none; padding: 0; margin: 8px 0; }
 .liste > li { border-bottom: 1px solid var(--trait); padding: 6px 0; }
 .liste small { display: block; color: var(--gris); }
+label.bloc { display: block; margin: 8px 0; }
+label.bloc select { display: block; width: 100%; }
 .idees > li { padding: 12px 0; }
 .idees small.trop { color: #c2410c; }
 .choix { display: block; width: 100%; min-height: 48px; background: none; border: 0; color: inherit; font: inherit; text-align: left; padding: 0; }
