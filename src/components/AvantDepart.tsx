@@ -12,7 +12,7 @@ import type { Randonnee, Reglages } from '../types';
 
 const BOUTONS: Record<Action, string> = {
   cartes: 'Télécharger', actualiser: 'Actualiser', sauvegarder: 'Sauvegarder', gps: 'Essayer le GPS',
-  nuits: 'Voir mes nuits', jour: 'Choisir le jour', etapes: 'Voir mes étapes', acces: 'Voir les gares', sac: 'Ouvrir mon sac', lieux: 'Voir les points d’eau',
+  nuits: 'Voir mes nuits', jour: 'Choisir le jour', etapes: 'Voir mes étapes', acces: 'Voir les gares', sac: 'Ouvrir mon sac', lieux: 'Voir les points d’eau', reservations: 'Voir mes réservations', difficulte: 'Voir les passages',
 };
 const SIGNES: Record<Etat, string> = { manque: '❌', attention: '⚠️', bon: '✅', attente: '⏳' };
 const LUS: Record<Etat, string> = { manque: 'À régler', attention: 'À vérifier', bon: 'En ordre', attente: 'En cours' };
@@ -107,7 +107,7 @@ export default function AvantDepart({ rando, reglages, manquantes, tropGrand, me
       </ul>
       {occupe ? <p className="note">Lecture ou téléchargement en cours…</p> : message && <p>{message}</p>}
       {etat && <p role="status">{etat}</p>}
-      <p className="note">L’appli ne voit pas tout : confirmez vos réservations et l’état des sentiers.</p>
+      <p className="note">L’appli ne voit pas tout : confirmez l’état des sentiers.</p>
       <button type="button" className="btn" onClick={() => allerA('prep-prevenir')}>Prévenir un proche</button>
     </details>
   );

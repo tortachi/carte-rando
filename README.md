@@ -23,6 +23,9 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Voir, pour chaque étape, l'heure limite de départ pour arriver de jour, pauses comprises.
 - Voir les zones réglementées traversées (cœur de parc national, réserves, biotopes), avec les règles de bivouac et de chiens des parcs.
 - Repérer les pentes raides (30° environ et plus) sur le parcours ou au-dessus ; carte des pentes de l'IGN avec du réseau.
+- Connaître la difficulté du chemin (T1 à T6) et ses passages délicats : échelles, câbles, gués, sentiers exposés ou peu visibles, avec leur kilomètre.
+- Suivre ses réservations : à appeler, réservé, payé, prix et mot pour chaque nuit ; l'appli prévient si le plan ne tombe plus le jour réservé.
+- Mes GR en plusieurs fois : ce qui est déjà marché d'un long itinéraire (« 212 km sur 900 »), et la suite à préparer en un appui.
 - Cocher son sac : liste adaptée aux nuits, à la saison, à l'altitude, à la météo et à l'eau.
 - « Prêt à partir ? » : cartes, données, jour, nuits, météo, eau, trains, sac, GPS et sauvegarde contrôlés d'un coup, avec le bouton qui règle chaque point.
 - Tout sauvegarder dans un fichier (randos, sac, traces, photos, réglages) et le restaurer sur un autre téléphone.
@@ -44,6 +47,8 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
   en continuant ou en faisant demi-tour.
 - Échappatoires : le chemin le plus rapide vers une route, par les sentiers, en pointillés violets sur la carte.
 - « Quels sont ces sommets ? » : panorama dessiné tout autour de soi, avec le nom des montagnes visibles à 20 km à la ronde. Au centre, la direction du chemin.
+- Boussole : la carte et le panorama tournent avec le téléphone.
+- Passages délicats dans les 3 km, avertissement à moins de 300 m, à l'écran et à la voix.
 - Mes repères : poser un point avec une note (bivouac, eau, source à sec, danger), ici ou sur la carte. Annoncés à la voix, imprimés sur la fiche, exportés et relus en GPX ; jamais dans une rando partagée.
 - Montée en cours ou à venir : dénivelé, pente, durée, sommet. Lieux à voir dans les 3 km.
 - Allure du jour comparée aux temps prévus, hors pauses, pour corriger les réglages en un appui.
@@ -128,6 +133,12 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Zones réglementées** : limites officielles du Patrinat (parcs, réserves naturelles, biologiques et de faune, biotopes) ; règles de sept parcs nationaux résumées à la main dans `src/lib/reglementation.ts`,
   à relire chaque année. Ailleurs, l'appli renvoie à la fiche officielle. Ni arrêtés municipaux, ni Natura 2000, ni parcs régionaux.
 - **Pentes raides** : calculées à 35 m près, un couloir étroit peut manquer. « Au-dessus » : à moins de 600 m, vue à plus de 25°, sans crête entre les deux.
+- **Difficulté et passages délicats** (`src/lib/sources/sentiers.ts`) : d'après OpenStreetMap, incomplet. La part non renseignée est toujours écrite :
+  elle ne veut pas dire « facile ». L'état du jour (neige, câble arraché, crue) n'est pas connu.
+- **Réservations** (`src/lib/reservations.ts`) : l'appli ne réserve rien. Notes gardées sur le téléphone et dans la sauvegarde, jamais dans un partage.
+- **Mes GR en plusieurs fois** (`src/lib/mesGr.ts`) : traces reconnues à 150 m du tracé près ; le reste s'ajoute à la main. Itinéraires de plus de 40 km.
+- **Boussole** (`src/lib/boussole.ts`) : précise à 10 ou 20° près, moins près du métal. L'iPhone demande une autorisation. Carte tournée, on ne la déplace pas au doigt :
+  la toucher remet le nord en haut.
   Ne tient compte ni de la neige, ni de la forêt : ce n'est pas un avis sur le risque d'avalanche.
 - **Sac** : une aide-mémoire, pas un avis de sécurité.
 - **Voix** : celle du téléphone ; sans réseau, il faut une voix française installée. Le volume et le mode silencieux s'appliquent.

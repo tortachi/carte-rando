@@ -1,6 +1,7 @@
 // « Quel est ce sommet ? » : panorama dessiné autour de soi, à faire glisser, avec le nom des montagnes. Sans réseau.
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { lireRelief } from '../lib/db';
+import { autoriserBoussole, boussolePossible, suivreBoussole } from '../lib/boussole';
 import { positionSoleil } from '../lib/ensoleillement';
 import { noter } from '../lib/erreurs';
 import { distance, longueur, positionA } from '../lib/geo';
@@ -8,6 +9,7 @@ import { azimutVers, calculerPanorama, choisirNoms, PAS, RAYONS, type Panorama a
 import { nomVersant } from '../lib/pentes';
 import { formaterDistance } from '../lib/temps';
 import type { Position, Randonnee } from '../types';
+import Icone from './Icone';
 
 /** Pixels par degré, et place des noms au-dessus des crêtes, du dessin, puis des repères en bas. */
 const ECHELLE = 9;
@@ -34,7 +36,7 @@ const versLaSuite = ({ ligne }: Randonnee, d: number): number => {
   return azimutVers(positionA(ligne, de), positionA(ligne, Math.min(total, de + 300)));
 };
 
-function Dessin({ vue, centre, soleil }: { vue: Vue; centre: number; soleil: { azimut: number; hauteur: number } }) {
+function Dessin({ vue, centre, soleil, tourner, surSilence }: { vue: Vue; centre: number; soleil: { azimut: number; hauteur: number }; tourner: boolean; surSilence: () => void }) {
   const boite = useRef<HTMLDivElement>(null);
   const debut = (Math.round((centre + 180) / PAS) * PAS) % 360;
   const x = (azimut: number): number => ((azimut - debut + 360) % 360) * ECHELLE;
@@ -54,6 +56,15 @@ function Dessin({ vue, centre, soleil }: { vue: Vue; centre: number; soleil: { a
     const b = boite.current;
     if (b) b.scrollLeft = LARGEUR / 2 - b.clientWidth / 2;
   }, [debut]);
+
+  // Le dessin défile avec le téléphone : ce que l'on regarde est au milieu.
+  useEffect(() => {
+    if (!tourner) return;
+    return suivreBoussole((cap) => {
+      const b = boite.current;
+      if (b) b.scrollLeft = ((cap - debut + 360) % 360) * ECHELLE - b.clientWidth / 2;
+    }, surSilence);
+  }, [tourner, debut, surSilence]);
 
   return (
     <div ref={boite} className="panorama" role="region" aria-label="Panorama à faire glisser" tabIndex={0}>
@@ -85,6 +96,22 @@ function Contenu({ rando, position, d }: { rando: Randonnee; position: Position 
   const [ici, setIci] = useState(vise);
   const [vue, setVue] = useState<Vue | null>(null);
   const [etat, setEtat] = useState('Dessin des montagnes…');
+  const [tourner, setTourner] = useState(false);
+  const [avis, setAvis] = useState('');
+  const silence = useCallback(() => {
+    setTourner(false);
+    setAvis('La boussole ne répond pas sur ce téléphone : faites glisser le dessin.');
+  }, []);
+  const suivreTelephone = () => {
+    if (tourner) return setTourner(false);
+    void autoriserBoussole().then((permis) => {
+      setTourner(permis);
+      setAvis(permis ? '' : 'Boussole refusée : autorisez « Mouvements et orientation » pour ce site, puis réessayez.');
+    }).catch((e) => {
+      noter('boussole', e);
+      silence();
+    });
+  };
   const loin = distance(ici, vise) > BOUGE_M;
   useEffect(() => {
     if (loin) setIci(vise);
@@ -115,7 +142,10 @@ function Contenu({ rando, position, d }: { rando: Randonnee; position: Position 
       <p className="note">
         {position ? 'Vu de votre position.' : `Vu du km ${(d / 1000).toFixed(1).replace('.', ',')} du parcours.`} Au centre, la direction du chemin ; ☀️ : le soleil en ce moment, s’il n’est pas caché. Faites glisser pour tourner sur vous-même.
       </p>
-      <Dessin vue={vue} centre={versLaSuite(rando, d)} soleil={positionSoleil(ici, new Date())} />
+      {boussolePossible() && <button type="button" className="btn" aria-pressed={tourner} onClick={suivreTelephone}><Icone nom="boussole" />{tourner ? 'Ne plus suivre le téléphone' : 'Tourner avec le téléphone'}</button>}
+      {avis && <p className="note" role="status">{avis}</p>}
+      {tourner && <p className="note">Levez le téléphone devant vous. S’il se trompe, éloignez-le du métal et dessinez un 8 en l’air.</p>}
+      <Dessin vue={vue} centre={versLaSuite(rando, d)} soleil={positionSoleil(ici, new Date())} tourner={tourner} surSilence={silence} />
       {!sommets && <p className="alerte">Noms des sommets pas encore lus : touchez « Actualiser » dans « Préparer », avec du réseau.</p>}
       {sommets && !vue.sommets.length && <p className="note">Aucun sommet nommé visible d’ici.</p>}
       {vue.sommets.length > 0 && (

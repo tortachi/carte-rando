@@ -4,7 +4,7 @@ import type { DureeCherchee, Position, Randonnee, Trace } from '../types';
 import AvantDepart from './AvantDepart';
 import Partie, { allerA } from './Partie';
 import PartagerLien from './PartagerLien';
-import { actualiser, actualiserCommerces, revoirVillage } from '../lib/actualiser';
+import { actualiser, actualiserCommerces, actualiserDifficulte, revoirVillage } from '../lib/actualiser';
 import { aujourdHui } from '../lib/dates';
 import { useFigee } from '../hooks/useFigee';
 import { noter, noterDans } from '../lib/erreurs';
@@ -31,6 +31,9 @@ import type { Relief } from '../lib/relief';
 import { direInstant, rappel } from '../lib/prevenir';
 import { reperesDuGpx, versGpx } from '../lib/reperes';
 import { MASSIFS, massifDe } from '../lib/massifs';
+import { LONG_M } from '../lib/mesGr';
+import { nuitees, resumer } from '../lib/reservations';
+import { commencerGr } from '../lib/suiviGr';
 import { chercherPartout, deDuree, normaliser } from '../lib/recherche';
 import { traceIgn, type Resultat } from '../lib/sources/ign';
 import { hebergementsLeLong, vientDeLIgn } from '../lib/sources/logements';
@@ -40,6 +43,8 @@ import { cleTuile, creerPool, MAX_TUILES, OCTETS_PAR_TUILE, telecharger } from '
 import type { Reglages } from '../types';
 import Acces from './Acces';
 import { AjouterBivouac, InterditsLocaux, AvisBivouac } from './Bivouac';
+import Difficulte from './Difficulte';
+import MesGr, { AvancementGr } from './MesGr';
 import Nourriture from './Nourriture';
 import Comparer from './Comparer';
 import Decoupage from './Decoupage';
@@ -57,6 +62,7 @@ import Ravitaillement from './Ravitaillement';
 import Prevenir from './Prevenir';
 import Bilan from './Bilan';
 import Reperes, { type Poser } from './Reperes';
+import Reservations from './Reservations';
 import Sac from './Sac';
 import Sauvegarde from './Sauvegarde';
 import Sources from './Sources';
@@ -136,7 +142,7 @@ export default function Preparation(p: Props) {
     });
   };
 
-  const ouvrir = (r: Resultat, portion?: Portion) =>
+  const ouvrir = (r: Resultat, portion?: Portion, reprendre = false) =>
     void essayer('Chargement du tracé…', 'Tracé indisponible.', async () => {
       const trace = await (r.source === 'ign' ? traceIgn : traceWaymarked)(r.id);
       const fiche = portion && (await lireCatalogue()).fiches[r.id];
@@ -145,6 +151,7 @@ export default function Preparation(p: Props) {
       setOuverte({
         trace,
         ...(r.source === 'waymarked' ? { id: r.id } : {}),
+        gr: r, reprendre,
         ...(fiche ? { de: resituer(ligne, total, fiche, portion.de), a: resituer(ligne, total, fiche, portion.a), depart: portion.depart } : {}),
       });
       p.surTrace(trace);
@@ -208,6 +215,7 @@ export default function Preparation(p: Props) {
           </li>
         ))}
       </ul>
+      <MesGr surOuvrir={(r) => ouvrir(r, undefined, true)} />
       {montrees.length < p.randos.length && <button type="button" className="btn" onClick={() => setToutes(true)}>Voir toutes mes randos ({p.randos.length})</button>}
       {randosDAbord && <h2>Nouvelle rando</h2>}
     </>
@@ -306,14 +314,14 @@ interface Ouverte {
   /** Le tracé dont il s'agit : ce qui suit ne vaut que pour lui. */
   trace?: Trace;
   id?: string;
+  /** Itinéraire d'où il vient : il peut se marcher en plusieurs fois. */
+  gr?: Resultat;
+  reprendre?: boolean;
   /** En mètres. */
   de?: number;
   a?: number;
   depart?: string | undefined;
 }
-
-/** Au-delà, on peut vouloir couper. */
-const LONG_M = 40_000;
 
 function Apercu({ trace, ouverte, reglages, surDessiner, surTrace, surRando, surChangement, setEtat }: Props & { trace: Trace; ouverte: Ouverte; setEtat: (s: string) => void }) {
   const ligne = trace.morceaux[0]!;
@@ -361,6 +369,8 @@ function Apercu({ trace, ouverte, reglages, surDessiner, surTrace, surRando, sur
     };
     try {
       const gardee = await enregistrerRandonnee(rando);
+      // Un long itinéraire commencé par un bout se poursuit une autre fois.
+      if (ouverte.gr && total > LONG_M && !entiere) await commencerGr(ouverte.gr, ligne, total).catch(noterDans('GR en plusieurs fois'));
       await surChangement();
       surRando(gardee);
       setEtat('');
@@ -379,6 +389,17 @@ function Apercu({ trace, ouverte, reglages, surDessiner, surTrace, surRando, sur
       <LienGr numero={gr} />
       {ecarte > 500 && (
         <p className="alerte">{formaterDistance(ecarte)} ne se raccordent pas au tracé principal (variantes ou trous) et sont laissés de côté. Vérifiez-le sur la carte.</p>
+      )}
+      {ouverte.gr && total > LONG_M && (
+        <AvancementGr
+          gr={ouverte.gr} ligne={ligne} total={total} reprendre={ouverte.reprendre ?? false}
+          surChoisir={(debut, fin, sens) => {
+            setDe((debut / 1000).toFixed(1));
+            setA((Math.floor(fin / 100) / 10).toFixed(1));
+            setInverse(sens);
+            setEtat(`Choisi : du km ${Math.round(debut / 1000)} au km ${Math.round(fin / 1000)}${sens ? ', à rebours' : ''}. Changez les kilomètres si c’est trop long, puis touchez « Créer ma rando ».`);
+          }}
+        />
       )}
       <div className="ligne">
         <label>Du km<input type="number" min="0" step="0.1" value={de} onChange={(e) => setDe(e.target.value)} /></label>
@@ -420,6 +441,8 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
   const refuges = rando.pois.filter((x) => x.type === 'refuge');
   const etapes = useMemo(() => etapesDe(rando, reglages), [rando, reglages]);
   const nuits = etapes.length - 1;
+  const aReserver = useMemo(() => nuitees(rando, reglages), [rando, reglages]);
+  const reserves = resumer(aReserver);
   const longues = etapes.filter((e) => e.temps.heures > reglages.heuresParJour + 0.01).length;
   const [heures, setHeures] = useState(String(reglages.heuresParJour));
   const [proposition, setProposition] = useState('');
@@ -435,8 +458,8 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
   }, []);
 
   // Lieux, échappatoires et relief : lus une fois d'office, dès qu'il y a du réseau.
-  const actuelle = useRef({ rando, surRando, surChangement, rafraichir, lireCommerces });
-  actuelle.current = { rando, surRando, surChangement, rafraichir, lireCommerces };
+  const actuelle = useRef({ rando, surRando, surChangement, rafraichir, lireOsm });
+  actuelle.current = { rando, surRando, surChangement, rafraichir, lireOsm };
   const tente = useRef(false);
   useEffect(() => {
     const { rando: r, rafraichir: lire } = actuelle.current;
@@ -459,11 +482,30 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
       if (affichee.current) setAchats('echec');
     }
   }
+  const [chemin, setChemin] = useState<'' | 'lecture' | 'echec'>('');
+  async function lireDifficulte() {
+    setChemin('lecture');
+    try {
+      const maj = await actualiserDifficulte(rando.id);
+      await surChangement();
+      if (!affichee.current) return;
+      if (maj) surRando(maj);
+      setChemin('');
+    } catch (e) {
+      noter('difficulté', e);
+      if (affichee.current) setChemin('echec');
+    }
+  }
+  /** L'une après l'autre : ce sont les mêmes serveurs, vite débordés. */
+  async function lireOsm() {
+    if (achats !== 'lecture' && (!rando.commerces || !rando.arrets || !rando.releves?.contacts || perimes(rando.releves?.commerces))) await lireCommerces();
+    if (affichee.current && chemin !== 'lecture' && (!rando.difficulte || perimes(rando.releves?.sentiers))) await lireDifficulte();
+  }
   const achatsTentes = useRef(false);
   useEffect(() => {
-    if (achatsTentes.current || !navigator.onLine || actuelle.current.rando.commerces) return;
+    if (achatsTentes.current || !navigator.onLine || (actuelle.current.rando.commerces && actuelle.current.rando.difficulte)) return;
     achatsTentes.current = true;
-    void actuelle.current.lireCommerces();
+    void actuelle.current.lireOsm();
   }, []);
 
   const { ligne } = useFigee(rando);
@@ -689,7 +731,7 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
       {rando.manques.length > 0 && <p className="alerte">Non obtenu : {rando.manques.join(', ')}. Touchez « Actualiser les données » avec du réseau.</p>}
       <div className="ligne">
         <button type="button" className="btn main" onClick={surPartir}>Partir : passer en mode En rando</button>
-        <button type="button" className="btn" onClick={() => { void rafraichir(); if (achats !== 'lecture' && (!rando.commerces || !rando.arrets || !rando.releves?.contacts || perimes(rando.releves?.commerces))) void lireCommerces(); }} disabled={enCours || arret !== null}>Actualiser les données</button>
+        <button type="button" className="btn" onClick={() => { void rafraichir(); void lireOsm(); }} disabled={enCours || arret !== null}>Actualiser les données</button>
       </div>
       {actu && <p role="status">{actu}</p>}
       <AvantDepart rando={rando} reglages={reglages} manquantes={arret ? null : manquantes} tropGrand={tuiles.length > maxTuiles} message={[cartes, actu].filter(Boolean).join(' ')} occupe={enCours || arret !== null} surCartes={() => void telechargerCartes()} surActualiser={() => void rafraichir()} />
@@ -725,6 +767,11 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
           ))}
         </ul>
       </Partie>
+      {aReserver.length > 0 && (
+        <Partie rando={rando.id} id="prep-reservations" icone="fichier" titre="Mes réservations" resume={reserves.total ? `${reserves.faites} sur ${reserves.total}${reserves.decalees.length ? ' · ⚠ jour à revoir' : ''}` : 'rien à réserver'} alerte={reserves.decalees.length > 0}>
+          <Reservations rando={rando} liste={aReserver} surModifier={modifier} />
+        </Partie>
+      )}
       <Partie rando={rando.id} id="prep-etapes" icone="etapes" titre="Mes étapes" resume={!nuits && longues ? 'à découper : choisissez vos nuits' : `${etapes.length} jour${etapes.length > 1 ? 's' : ''}${longues ? ` · ⚠ ${longues} de plus de ${reglages.heuresParJour} h` : ''}`} alerte={longues > 0} ouverte={nuits > 0}>
         <div className="ligne">
           <label>Départ à<input type="time" value={rando.heureDepart ?? '08:00'} onChange={(e) => e.target.value && modifier({ heureDepart: e.target.value })} /></label>
@@ -774,6 +821,10 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
             <button type="button" className="btn" onClick={() => void lireCommerces()}>Réessayer</button>
           </p>
         )}
+        <div id="prep-difficulte">
+          <h4>Difficulté et passages délicats</h4>
+          <Difficulte donnees={rando.difficulte} total={total} etat={chemin} surLire={() => void lireDifficulte()} />
+        </div>
         {(rando.zones || rando.pentes) && <h4>Attention</h4>}
         {rando.zones && <Zones zones={rando.zones} />}
         {rando.pentes && <PentesRaides pentes={rando.pentes} />}

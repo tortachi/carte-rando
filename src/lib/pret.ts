@@ -3,16 +3,18 @@ import type { Randonnee, Reglages, Transport } from '../types';
 import { avisBivouac } from './bivouac';
 import { gareProche } from './correspondance';
 import { ajouterJours, formaterJour } from './dates';
+import { delicatsDevant, direConnu, niveauMax, NIVEAUX, nomDelicat, partConnue, serieux } from './difficulte';
 import { sansTrain } from './desserte';
 import { ecrireLitres, faitChaud, litres, MAX_LITRES, plusLongSansEau } from './eau';
 import { arriveeDeNuit, estBivouac, estGarde, etapesDe, type Etape } from './etapes';
-import { distance } from './geo';
+import { distance, longueur } from './geo';
+import { nuitees, resumer } from './reservations';
 import { altitudeA, formaterDistance, formaterDuree, sansRelief } from './temps';
 import { aSurveiller, meteoNuit, peuSure, risquesNuit, vieille } from './meteo';
 
 export type Etat = 'manque' | 'attention' | 'bon' | 'attente';
 /** Ce que fait le bouton : agir tout de suite, ou mener à la bonne partie de l'écran. */
-export type Action = 'cartes' | 'actualiser' | 'sauvegarder' | 'gps' | 'nuits' | 'jour' | 'etapes' | 'acces' | 'sac' | 'lieux';
+export type Action = 'cartes' | 'actualiser' | 'sauvegarder' | 'gps' | 'nuits' | 'jour' | 'etapes' | 'acces' | 'sac' | 'lieux' | 'reservations' | 'difficulte';
 
 export interface Point {
   id: string;
@@ -84,8 +86,31 @@ function controlerNuits(rando: Randonnee, etapes: Etape[], reglages: Reglages): 
     flous.length ? `Règle du bivouac à vérifier à ${liste(flous.map((b) => b.km))} du départ.` : '',
   ].filter(Boolean);
   if (soucis.length) return { ...p, etat: 'attention', texte: soucis.join(' ') };
-  const reserver = rando.pois.filter((x) => rando.nuits.includes(x.id) && (estGarde(x) || /^camping/.test(x.detail))).map((x) => x.nom);
-  return { ...p, etat: 'bon', texte: `${etapes.length - 1} nuit${etapes.length > 2 ? 's' : ''} prévue${etapes.length > 2 ? 's' : ''}.${reserver.length ? ` À réserver : ${liste(reserver)}.` : ''}` };
+  return { ...p, etat: 'bon', texte: `${etapes.length - 1} nuit${etapes.length > 2 ? 's' : ''} prévue${etapes.length > 2 ? 's' : ''}.` };
+}
+
+/** Rien à dire quand aucune nuit ne se réserve. */
+function controlerReservations(rando: Randonnee, reglages: Reglages): Point[] {
+  const { faites, total, aFaire, decalees } = resumer(nuitees(rando, reglages));
+  if (!total) return [];
+  const p = { id: 'reservations', titre: 'Réservations', action: 'reservations' as const };
+  const soucis = [
+    ...decalees.map((n) => `${n.poi.nom} : ${n.decalage!}`),
+    aFaire.length ? `Pas encore réservé : ${liste(aFaire.map((n) => n.poi.nom))}.` : '',
+  ].filter(Boolean);
+  return [soucis.length ? { ...p, etat: 'attention', texte: soucis.join(' ') } : { ...p, etat: 'bon', texte: `${faites} sur ${total}, au jour prévu.` }];
+}
+
+function controlerDifficulte(rando: Randonnee): Point {
+  const p = { id: 'difficulte', titre: 'Difficulté du chemin', action: 'difficulte' as const };
+  const d = rando.difficulte!;
+  const total = longueur(rando.ligne);
+  const durs = delicatsDevant(d, 0).filter(serieux);
+  const max = niveauMax(d);
+  const suite = ` ${direConnu(d, total)}`;
+  if (durs.length) return { ...p, etat: 'attention', texte: `${durs.slice(0, 3).map((x) => `${nomDelicat(x)} au km ${(x.de / 1000).toFixed(1).replace('.', ',')}`).join(' ; ')}${durs.length > 3 ? ` ; et ${durs.length - 3} autres passages` : ''}.${suite}` };
+  const dit = max ? `Au plus T${max}, ${NIVEAUX[max]!.nom}.` : 'Aucun passage délicat signalé.';
+  return { ...p, etat: partConnue(d, total) < 0.5 ? 'attention' : 'bon', texte: dit + suite };
 }
 
 function controlerMeteo(rando: Randonnee, etapes: Etape[], jour: string, maintenant: number): Point {
@@ -168,7 +193,9 @@ export function controler(rando: Randonnee, reglages: Reglages, tel: Telephone, 
     controlerDonnees(rando),
     controlerDate(rando, etapes, jour),
     controlerNuits(rando, etapes, reglages),
+    ...controlerReservations(rando, reglages),
     controlerMeteo(rando, etapes, jour, maintenant),
+    ...(rando.difficulte ? [controlerDifficulte(rando)] : []),
     ...(rando.lieux ? [controlerEau(rando, etapes, reglages)] : []),
     ...(rando.gares ? [controlerTrajet(rando, etapes)] : []),
     { id: 'sac', titre: 'Sac', etat: sac.faits < sac.nombre ? 'attention' : 'bon', texte: sac.faits < sac.nombre ? `${sac.nombre - sac.faits} affaires pas encore cochées sur ${sac.nombre}.` : 'Tout est coché.', action: 'sac' },

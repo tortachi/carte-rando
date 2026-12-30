@@ -15,6 +15,7 @@ import { useSuivi } from './hooks/useSuivi';
 import { CALQUES_PAR_DEFAUT, lireChoix, type CalqueId, type ChoixCalques } from './lib/calques';
 import * as db from './lib/db';
 import { useFigee } from './hooks/useFigee';
+import { autoriserBoussole } from './lib/boussole';
 import { noter, noterDans } from './lib/erreurs';
 import { contientLien, LIEN_ABIME, lireLien } from './lib/lien';
 import { assainir } from './lib/partage';
@@ -54,6 +55,8 @@ export default function App() {
   const [comparees, setComparees] = useState<[Randonnee, Randonnee] | null>(null);
   const [avisFond, setAvisFond] = useState(false);
   const [suivre, setSuivre] = useState(true);
+  const [orientee, setOrientee] = useState(false);
+  const [avisBoussole, setAvisBoussole] = useState('');
   const [en3D, setEn3D] = useState(false);
   const [panne, setPanne] = useState(false);
   const suivi = useSuivi(rando, reglages);
@@ -168,6 +171,28 @@ export default function App() {
     garder('mode', db.ecrireValeur('mode', m));
   };
 
+  const quitterOrientation = useCallback((avis = '') => {
+    setOrientee(false);
+    setAvisBoussole(avis);
+  }, []);
+  // Sans position, la carte ne saurait pas autour de quoi tourner.
+  const situe = suivi.actif && suivi.releve !== null;
+  useEffect(() => {
+    if (!situe) setOrientee(false);
+  }, [situe]);
+  const orienter = (oui: boolean) => {
+    if (!oui) return quitterOrientation();
+    void autoriserBoussole().then((permis) => {
+      if (!permis) return setAvisBoussole('Boussole refusée : autorisez « Mouvements et orientation » pour ce site, puis réessayez.');
+      setAvisBoussole('');
+      setSuivre(true);
+      setOrientee(true);
+    }).catch((e) => {
+      noter('boussole', e);
+      setAvisBoussole('Boussole indisponible sur ce téléphone.');
+    });
+  };
+
   const choisirRando = (choisie: Randonnee | null) => {
     // Contrôlée à l'ouverture seulement : ensuite, chaque écriture l'est déjà.
     const r = choisie && choisie.id !== rando?.id ? assainir(choisie) : choisie;
@@ -204,6 +229,7 @@ export default function App() {
     if (transports.length) p.add('transports');
     if (rando?.sorties?.length) p.add('sorties');
     if (rando?.pentes?.passages.length) p.add('pentes');
+    if (rando?.difficulte?.passages.length) p.add('delicats');
     if (rando?.zones?.length) p.add('zones');
     if (rando?.reperes?.length) p.add('reperes');
     if (carnet.photos.some((x) => x.position)) p.add('photos');
@@ -251,11 +277,14 @@ export default function App() {
             transports={transports}
             sorties={rando?.sorties ?? AUCUNE_SORTIE}
             pentes={rando?.pentes}
+            delicats={rando?.difficulte?.passages}
             zones={rando?.zones}
             photos={carnet.photos}
             reperes={rando?.reperes ?? AUCUN_REPERE}
             releve={suivi.releve}
-            suivre={suivre}
+            suivre={suivre || orientee}
+            orientee={orientee}
+            surNord={quitterOrientation}
             surDeplacement={() => setSuivre(false)}
             surAppui={dessin.actif ? dessin.toucher : pose ? (p) => { setPose(null); pose(p); } : preparer ? undefined : suivi.situerA}
             dessin={dessin.actif ? dessin.dessin : undefined}
@@ -267,6 +296,7 @@ export default function App() {
             {rando && !dessin.actif && <button type="button" className="btn" onClick={() => setEn3D(true)}>Vue 3D</button>}
             <Calques choix={calques} surChoix={choisirCalques} presents={presents} />
           </div>
+          {avisBoussole && <p className="avisfond" role="status">{avisBoussole} <button type="button" className="btn" onClick={() => setAvisBoussole('')}>OK</button></p>}
           {avisFond && <p className="avisfond" role="status">Ce fond ne répond pas : retour au Plan IGN. <button type="button" className="btn" onClick={() => setAvisFond(false)}>OK</button></p>}
         </div>
         <div className="panneau">
@@ -284,6 +314,8 @@ export default function App() {
               }}
               suivre={suivre}
               surRecentrer={() => setSuivre(true)}
+              orientee={orientee}
+              surOrienter={orienter}
               surPoser={surPoser}
               surCentrer={surCentrer}
             />

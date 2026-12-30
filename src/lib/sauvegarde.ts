@@ -6,6 +6,7 @@ import { aujourdHui } from './dates';
 import * as db from './db';
 import { telechargerFichier } from './gpx';
 import { lireChoix, type ChoixCalques } from './calques';
+import { lireMesGr, reunirGr, type GrSuivi } from './mesGr';
 import type { Brouillon } from './dessin';
 import { brouillon, chaine, essayer, invalide, lireFiche, liste, nombre, objet, option, position, sansCartes } from './partage';
 
@@ -21,6 +22,8 @@ export interface Contenu {
   /** Tracé à la main commencé, et calques choisis. */
   dessin?: Brouillon;
   calques?: ChoixCalques;
+  /** Longs itinéraires marchés en plusieurs fois. */
+  mesGr?: GrSuivi[];
 }
 
 export interface Lue {
@@ -127,10 +130,12 @@ export async function lireSauvegarde(fichier: Blob): Promise<Lue> {
   const gardees = photos.flatMap((p, i) => (connues.has(p.rando) ? [{ p, debut: debuts[i]! }] : []));
   const dessin = o.dessin === undefined ? undefined : essayer(() => brouillon(o.dessin));
   if (o.dessin !== undefined && !dessin) abimes.push('tracé à la main commencé');
+  const mesGr = lireMesGr(o.mesGr);
+  if (Array.isArray(o.mesGr) && mesGr.length < o.mesGr.length) abimes.push('GR en plusieurs fois');
   return {
     contenu: {
       creeLe: nombre(o.creeLe), reglages: lireReglages(o.reglages), randos, photos: gardees.map((x) => x.p),
-      ...(dessin ? { dessin } : {}), ...(o.calques === undefined ? {} : { calques: lireChoix(o.calques) }),
+      ...(dessin ? { dessin } : {}), ...(o.calques === undefined ? {} : { calques: lireChoix(o.calques) }), ...(mesGr.length ? { mesGr } : {}),
     },
     image: (rang) => fichier.slice(gardees[rang]!.debut, gardees[rang]!.debut + gardees[rang]!.p.taille, 'image/jpeg'),
     abimes,
@@ -147,9 +152,10 @@ export async function sauvegarder(): Promise<{ fichier: Blob; randos: number; ph
   const photos = (await Promise.all(liste.map((r) => db.listerPhotos(r.id)))).flat();
   const dessin = await db.lireValeur<Brouillon | null>('dessin');
   const calques = await db.lireValeur<ChoixCalques>('calques');
+  const mesGr = lireMesGr(await db.lireValeur('mesGr'));
   const fichier = assembler({
     creeLe: Date.now(), reglages: await db.lireReglages(), randos,
-    ...(dessin?.dessin.points.length ? { dessin } : {}), ...(calques ? { calques } : {}),
+    ...(dessin?.dessin.points.length ? { dessin } : {}), ...(calques ? { calques } : {}), ...(mesGr.length ? { mesGr } : {}),
   }, photos);
   const { contenu, abimes } = await lireSauvegarde(fichier);
   return { fichier, randos: contenu.randos.length, photos: contenu.photos.length, abimes };
@@ -183,6 +189,7 @@ export async function restaurer(fichier: Blob): Promise<Bilan> {
   const { contenu, image, abimes } = await lireSauvegarde(fichier);
   const valeurs = { reglages: contenu.reglages, ...(contenu.dessin ? { dessin: contenu.dessin } : {}), ...(contenu.calques ? { calques: contenu.calques } : {}) };
   const bilan: Bilan = { ...(await db.completer(contenu.randos, valeurs)), photos: 0, abimes };
+  if (contenu.mesGr) await db.ecrireValeur('mesGr', reunirGr(lireMesGr(await db.lireValeur('mesGr')), contenu.mesGr));
   for (const [i, { taille: _taille, ...p }] of contenu.photos.entries()) {
     if (await db.photoPresente(p.id)) continue;
     // Copie en mémoire : une image qui pointe encore vers le fichier choisi serait perdue avec lui.
