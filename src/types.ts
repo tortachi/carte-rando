@@ -247,6 +247,8 @@ export interface Randonnee {
   gr?: string;
   lieux?: Lieu[];
   sorties?: Sortie[];
+  /** Sommets nommés à 20 km à la ronde ; absent tant qu'ils n'ont pas été lus. */
+  sommets?: Sommet[];
   releves?: Releves;
   /** Calculées sur le téléphone, d'après son relief. */
   pentes?: Pentes;
@@ -262,6 +264,14 @@ export interface Randonnee {
   /** Affaires déjà dans le sac, et celles ajoutées à la main. */
   sac?: string[];
   sacPerso?: string[];
+}
+
+export interface Sommet {
+  nom: string;
+  position: Position;
+  alt: number;
+  /** Importance selon l'IGN : 1, la plus grande. */
+  rang: number;
 }
 
 /** Espace protégé traversé. */

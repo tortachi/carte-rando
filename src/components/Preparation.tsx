@@ -431,7 +431,7 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
   const tente = useRef(false);
   useEffect(() => {
     const { rando: r, rafraichir: lire } = actuelle.current;
-    if (tente.current || !navigator.onLine || (r.lieux && r.releves?.lieux && r.sorties && r.zones && r.gares && r.releves?.logements && r.releves.relief)) return;
+    if (tente.current || !navigator.onLine || (r.lieux && r.releves?.lieux && r.sorties && r.zones && r.gares && r.sommets && r.releves?.logements && r.releves.relief)) return;
     tente.current = true;
     void lire();
   }, []);

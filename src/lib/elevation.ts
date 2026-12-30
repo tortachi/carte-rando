@@ -25,7 +25,7 @@ export function extraireProfil(profil: PointProfil[], de: number, a: number, inv
 }
 
 /** Altitudes de 100 points au plus ; null hors de la couverture de l'IGN. */
-async function altitudesIgn(lot: Position[]): Promise<(number | null)[]> {
+export async function altitudesIgn(lot: Position[]): Promise<(number | null)[]> {
   const q = new URLSearchParams({
     lon: lot.map((p) => p[0].toFixed(6)).join('|'),
     lat: lot.map((p) => p[1].toFixed(6)).join('|'),

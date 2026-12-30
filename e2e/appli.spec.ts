@@ -61,8 +61,9 @@ test('un lien reçu ouvre le parcours, sans quitter la rando en cours', async ({
   // Refermée sans rien créer, l'appli retrouve la rando en cours.
   await page.reload();
   await expect(page.getByText('Fin de la rando')).toBeVisible();
+  // Depuis une page vide, comme un vrai lien : recharger croiserait l'appli qui nettoie son adresse.
+  await page.goto('about:blank');
   await page.goto('/' + lien.slice(lien.indexOf('#'), -3));
-  await page.reload();
   await expect(page.getByText('Ce lien est incomplet')).toBeVisible();
 });
 
@@ -225,4 +226,19 @@ test.describe('vue 3D', () => {
     await expect(survoler).toBeVisible({ timeout: 20_000 });
     await expect.poll(async () => (await voir(page, TRACE)).trous, { timeout: 10_000 }).toBeGreaterThan(0.2);
   });
+});
+
+test('le panorama nomme les sommets, sans réseau une fois le relief lu', async ({ page, context }) => {
+  // Relief de l'IGN remplacé par un plateau à 1000 m ; les autres services ne répondent pas.
+  const plateau = Buffer.from(new Float32Array(256 * 256).fill(1000).buffer);
+  await context.route((u) => u.hostname === 'data.geopf.fr' && u.search.includes('ELEVATIONGRIDCOVERAGE'), (r) => r.fulfill({ headers: { 'access-control-allow-origin': '*' }, body: plateau }));
+  await importer(page, 'a.json', partage({ sommets: [{ nom: 'Mont Essai', position: [6.9, 45.45], alt: 3000, rang: 3 }, { nom: 'Trop loin', position: [7.5, 45.45], alt: 4000, rang: 1 }] }));
+  await expect(page.getByText(/Non mis à jour/).first()).toBeAttached({ timeout: 20_000 });
+  await page.getByRole('button', { name: 'En rando', exact: true }).click();
+  await context.setOffline(true);
+  await page.getByText('Quels sont ces sommets ?').click();
+  await expect(page.locator('.panorama text', { hasText: 'Mont Essai' })).toBeAttached();
+  await expect(page.getByText('Trop loin')).toHaveCount(0);
+  await page.getByText('Tous les sommets visibles (1)').click();
+  await expect(page.getByText(/3000 m environ · nord-est · à/)).toBeVisible();
 });

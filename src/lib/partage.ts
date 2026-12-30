@@ -1,5 +1,5 @@
 // Partage d'une rando préparée, par fichier : tout sauf les cartes, trop lourdes, à retélécharger.
-import type { Commerce, ContactOsm, CategorieLieu, Desserte, Motif, Signalement, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Sortie, Trace, Transport, Zone } from '../types';
+import type { Commerce, ContactOsm, CategorieLieu, Desserte, Motif, Signalement, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Sommet, Sortie, Trace, Transport, Zone } from '../types';
 import type { Brouillon } from './dessin';
 import { noter } from './erreurs';
 import { longueur } from './geo';
@@ -113,6 +113,10 @@ const sortie = (v: unknown): Sortie => {
   if (!trace.length) invalide();
   return { id: chaine(s.id), d: nombre(s.d), route: chaine(s.route), metres: nombre(s.metres), plus: nombre(s.plus), moins: nombre(s.moins), trace };
 };
+const sommet = (v: unknown): Sommet => {
+  const s = objet(v);
+  return { nom: chaine(s.nom), position: position(s.position), alt: nombre(s.alt), rang: nombre(s.rang) };
+};
 const commerce = (v: unknown): Commerce => {
   const c = objet(v);
   return {
@@ -210,6 +214,7 @@ export function lireRando(r: Objet, id: string, creeLe: number): Randonnee {
     ...gr,
     ...option('lieux', r.lieux, (v) => liste(v).map(lieu)),
     ...option('sorties', r.sorties, (v) => liste(v).map(sortie)),
+    ...option('sommets', r.sommets, (v) => liste(v).map(sommet)),
     ...option('zones', r.zones, (v) => liste(v).map(zone)),
     ...option('commerces', r.commerces, (v) => liste(v).map(commerce)),
     ...option('gares', r.gares, (v) => liste(v).map(transport)),
