@@ -33,6 +33,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 
 - Carte, position GPS et recentrage automatique.
 - Alerte hors tracé (30 m par défaut, après deux relevés GPS de suite) : bandeau, son, vibration.
+- Alerte après 5 min sans position exploitable, et reprise du GPS si le téléphone a fermé l’appli en marche (moins de 3 h).
 - Temps restant jusqu'au prochain refuge, à l'étape du soir et à l'arrivée.
 - Secours : coordonnées à dicter, appel au 112, SMS prérempli (114 ou un proche), et l'abri le plus rapide à rejoindre,
   en continuant ou en faisant demi-tour.

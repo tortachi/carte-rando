@@ -4,15 +4,29 @@ import type { Position, Randonnee, Reglages } from '../types';
 import { alerter, preparerSon } from '../lib/alertes';
 import { ajouterAuJournal, ecrireValeur, effacerSuivi, lireValeur } from '../lib/db';
 import { cumul, distance, situer } from '../lib/geo';
-import { preparerVoix } from '../lib/voix';
+import { dire, preparerVoix } from '../lib/voix';
 import { creerDetecteur, distanceAuTrace, suivrePosition, type Releve } from '../lib/gps';
 
 const RAPPEL_MS = 60_000;
 /** Inutile d'écrire l'avancement chaque seconde : cela use la batterie. */
 const PAS_ENREGISTRE_M = 20;
+/** Sans position exploitable pendant ce délai, le tracé n'est plus surveillé : on prévient une fois et on relance le GPS. */
+export const SILENCE_MS = 300_000;
+const RONDE_MS = 30_000;
+/** Appli fermée par le téléphone depuis moins longtemps : on est sans doute encore en marche. */
+export const REPRISE_MS = 3 * 3_600_000;
+
+/** Écrit tant que le suivi tourne, effacé quand on l'arrête soi-même. */
+interface EnMarche {
+  rando: string;
+  date: number;
+}
 
 export interface Suivi {
   actif: boolean;
+  /** Relancé tout seul après une fermeture : son et vibration attendent un appui. */
+  repris?: boolean;
+  activerAlertes?: () => void;
   releve: Releve | null;
   ecart: number | null;
   hors: boolean;
@@ -29,43 +43,61 @@ export interface Suivi {
 
 export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
   const [actif, setActif] = useState(false);
+  const [repris, setRepris] = useState(false);
   const [releve, setReleve] = useState<Releve | null>(null);
   const [ecart, setEcart] = useState<number | null>(null);
   const [hors, setHors] = useState(false);
   const [message, setMessage] = useState('');
   const [d, setD] = useState(0);
 
-  const dernier = useRef({ d: null as number | null, enregistre: -Infinity, journal: null as Position | null, alerte: 0 });
+  const dernier = useRef({ d: null as number | null, enregistre: -Infinity, journal: null as Position | null, alerte: 0, utile: 0, marque: 0, prevenu: false });
   const options = useRef(reglages);
   options.current = reglages;
   const stop = useRef<(() => void) | null>(null);
 
-  const arreter = useCallback(() => {
+  const relancer = useRef<() => void>(() => {});
+  const demarrerRef = useRef<() => void>(() => {});
+
+  const couper = useCallback(() => {
     stop.current?.();
     stop.current = null;
     setActif(false);
+    setRepris(false);
     setReleve(null);
     setEcart(null);
     setHors(false);
     setMessage('');
   }, []);
 
+  const arreter = useCallback(() => {
+    couper();
+    void ecrireValeur('enMarche', null).catch(() => {});
+  }, [couper]);
+
   // Changer de randonnée arrête le suivi et reprend l'avancement enregistré.
   useEffect(() => {
-    arreter();
+    couper();
     setD(0);
-    dernier.current = { d: null, enregistre: -Infinity, journal: null, alerte: 0 };
+    dernier.current = { d: null, enregistre: -Infinity, journal: null, alerte: 0, utile: 0, marque: 0, prevenu: false };
     if (!rando) return;
     let abandonne = false;
-    void lireValeur<number>(`avancement:${rando.id}`).then((x) => {
-      if (abandonne || x === undefined) return;
-      dernier.current.d = x;
-      setD(x);
-    });
+    void (async () => {
+      const x = await lireValeur<number>(`avancement:${rando.id}`);
+      const marche = await lireValeur<EnMarche | null>('enMarche');
+      if (abandonne) return;
+      if (x !== undefined && dernier.current.d === null) {
+        dernier.current.d = x;
+        setD(x);
+      }
+      // Le téléphone a fermé l'appli pendant la marche : le suivi reprend, sinon plus rien ne surveille le tracé.
+      if (marche?.rando !== rando.id || Date.now() - marche.date > REPRISE_MS || stop.current) return;
+      demarrerRef.current();
+      setRepris(true);
+    })().catch(() => {});
     return () => {
       abandonne = true;
     };
-  }, [rando?.id, arreter]);
+  }, [rando?.id, couper]);
 
   useEffect(() => () => stop.current?.(), []);
 
@@ -75,6 +107,10 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
       setD(x);
       if (!rando || Math.abs(x - dernier.current.enregistre) < PAS_ENREGISTRE_M) return;
       dernier.current.enregistre = x;
+      if (stop.current && Date.now() - dernier.current.marque > SILENCE_MS) {
+        dernier.current.marque = Date.now();
+        void ecrireValeur('enMarche', { rando: rando.id, date: Date.now() } satisfies EnMarche).catch(() => {});
+      }
       void ecrireValeur(`avancement:${rando.id}`, x).catch(() => {
         dernier.current.enregistre = -Infinity; // réessayé au prochain relevé
       });
@@ -90,15 +126,22 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
     const distances = cumul(rando.ligne);
     setActif(true);
     setMessage('Recherche du GPS…');
-    stop.current = suivrePosition(
+    void ecrireValeur('enMarche', { rando: rando.id, date: Date.now() } satisfies EnMarche).catch(() => {});
+    dernier.current.utile = dernier.current.marque = Date.now();
+    dernier.current.prevenu = false;
+    const lancer = () => suivrePosition(
       (r) => {
         setMessage('');
         setReleve(r);
+        if (r.precision <= 100) {
+          dernier.current.utile = Date.now();
+          dernier.current.prevenu = false;
+        }
         const e = distanceAuTrace(r.position, rando.ligne);
         setEcart(e);
         const etat = detecter(e, r.precision);
         setHors(etat.hors);
-        if (etat.hors && (etat.alerte || r.date - dernier.current.alerte > RAPPEL_MS)) {
+        if (etat.hors && (etat.alerte || (e > etat.seuil && r.date - dernier.current.alerte > RAPPEL_MS))) {
           dernier.current.alerte = r.date;
           alerter(options.current);
         }
@@ -120,7 +163,45 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
         setMessage(erreur === 'refus' ? 'GPS refusé : autorisez la localisation.' : 'Pas de GPS sur cet appareil.');
       },
     );
+    stop.current = lancer();
+    relancer.current = () => {
+      stop.current?.();
+      stop.current = lancer();
+    };
   }, [rando, arreter, avancer]);
+  demarrerRef.current = demarrer;
+
+  useEffect(() => {
+    if (!actif) return;
+    let ronde = Date.now();
+    let relance = ronde;
+    const minuterie = setInterval(() => {
+      const maintenant = Date.now();
+      const endormie = maintenant - ronde > 4 * RONDE_MS;
+      ronde = maintenant;
+      if (endormie) {
+        // La page dormait, écran éteint : ce silence n'est pas une perte de signal, mais le GPS peut s'être figé.
+        dernier.current.utile = relance = maintenant;
+        return relancer.current();
+      }
+      if (maintenant - dernier.current.utile < SILENCE_MS) return;
+      if (!dernier.current.prevenu) {
+        dernier.current.prevenu = true;
+        alerter(options.current);
+        if (options.current.voix) dire('Plus de signal GPS. Le tracé n’est plus surveillé.', true);
+      }
+      if (maintenant - relance < SILENCE_MS) return;
+      relance = maintenant;
+      relancer.current();
+    }, RONDE_MS);
+    return () => clearInterval(minuterie);
+  }, [actif]);
+
+  const activerAlertes = useCallback(() => {
+    preparerSon();
+    if (options.current.voix) preparerVoix();
+    setRepris(false);
+  }, []);
 
   // Une page web ne reçoit plus le GPS écran éteint : on garde l'écran allumé pendant le suivi.
   useEffect(() => {
@@ -155,9 +236,9 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
     if (!rando) return;
     arreter();
     await effacerSuivi(rando.id);
-    dernier.current = { d: null, enregistre: -Infinity, journal: null, alerte: 0 };
+    dernier.current = { d: null, enregistre: -Infinity, journal: null, alerte: 0, utile: 0, marque: 0, prevenu: false };
     setD(0);
   }, [rando, arreter]);
 
-  return { actif, releve, ecart, hors, message, d, demarrer, arreter, situerA, recommencer };
+  return { actif, repris, activerAlertes, releve, ecart, hors, message, d, demarrer, arreter, situerA, recommencer };
 }

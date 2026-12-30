@@ -133,6 +133,12 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
   return (
     <div className="volet">
       <p className={suivi.hors ? 'bandeau hors' : 'bandeau'} role={suivi.hors ? 'alert' : 'status'}>{bandeau}</p>
+      {suivi.repris && (
+        <p className="alerte" role="status">
+          L’appli s’était fermée : le GPS a repris tout seul. Un appui est nécessaire pour le son et la vibration.{' '}
+          <button type="button" className="btn" onClick={suivi.activerAlertes}>Réactiver les alertes</button>
+        </p>
+      )}
       {!rando.cartes && <p className="alerte">⚠ Cartes hors ligne incomplètes : sans réseau, la carte aura des trous. Téléchargez-les dans « Préparer ».</p>}
       <div className="ligne">
         <button type="button" className="btn main" aria-pressed={suivi.actif} onClick={suivi.actif ? suivi.arreter : suivi.demarrer}>

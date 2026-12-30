@@ -48,3 +48,4 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 - Nourriture à porter, d'une épicerie à la suivante.
 - Aller-retour : refuges, eau et commerces comptés à chaque passage.
 - Règles locales de bivouac en Belledonne et dans le Morvan, avec source et date.
+- Journée de marche simulée sans réseau : le GPS reprend si le téléphone ferme l'appli, alerte après 5 min sans signal.
