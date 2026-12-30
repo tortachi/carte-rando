@@ -3,6 +3,9 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } fro
 import type { DureeCherchee, Randonnee, Trace } from '../types';
 import { actualiser, actualiserCommerces, revoirVillage } from '../lib/actualiser';
 import { aujourdHui } from '../lib/dates';
+import { compterManquantes, tuilesPour } from '../lib/cartes';
+import { garderReserve } from '../lib/reserve';
+import { useEcranAllume } from '../hooks/useEcranAllume';
 import { associerTuiles, enregistrerRandonnee, enregistrerTuile, lireRelief, modifierRandonnee, supprimerCartes, tuilePresente } from '../lib/db';
 import { extraireProfil, profilDepuisAltitudes, profilIgn } from '../lib/elevation';
 import { FOND_HORS_LIGNE, fondPour } from '../lib/fonds';
@@ -24,7 +27,7 @@ import { traceIgn, type Resultat } from '../lib/sources/ign';
 import { hebergementsLeLong, vientDeLIgn } from '../lib/sources/logements';
 import { traceWaymarked } from '../lib/sources/waymarked';
 import { denivele, formaterDistance } from '../lib/temps';
-import { cleTuile, creerPool, MAX_TUILES, OCTETS_PAR_TUILE, telecharger, tuilesCouloir, ZOOMS } from '../lib/tiles';
+import { cleTuile, creerPool, MAX_TUILES, OCTETS_PAR_TUILE, telecharger } from '../lib/tiles';
 import type { Reglages } from '../types';
 import Acces from './Acces';
 import { AjouterBivouac, InterditsLocaux, AvisBivouac } from './Bivouac';
@@ -322,19 +325,21 @@ function Apercu({ trace, ouverte, reglages, surDessiner, surTrace, surRando, sur
   );
 }
 
+const mo = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1).replace('.', ',')} Go` : `${Math.ceil(n / 1e6)} Mo`);
+/** Place laissée à la trace marchée et aux photos. */
+const MARGE_OCTETS = 20e6;
+
 function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChangement, surSupprimer, surPartir }: Props & { rando: Randonnee }) {
   const total = useMemo(() => longueur(rando.ligne), [rando.ligne]);
   const fond = useMemo(() => fondPour(FOND_HORS_LIGNE, rando.ligne), [rando.ligne]);
   const monde = fond !== FOND_HORS_LIGNE;
   const maxTuiles = monde ? MAX_TUILES_MONDE : MAX_TUILES;
-  const gabarit = fond.url;
-  const tuiles = useMemo(
-    () => tuilesCouloir(rando.ligne, ZOOMS.filter((z) => z <= fond.zoomMax)),
-    [rando.ligne, fond],
-  );
+  const { gabarit, tuiles } = useMemo(() => tuilesPour(rando.ligne), [rando.ligne]);
+  const octets = monde ? OCTETS_PAR_TUILE_MONDE : OCTETS_PAR_TUILE;
   const [cartes, setCartes] = useState('');
   const [avance, setAvance] = useState<number | null>(null);
   const [arret, setArret] = useState<AbortController | null>(null);
+  useEcranAllume(arret !== null);
   const { plus, moins } = denivele(rando.profil.map((x) => x.alt));
   const refuges = rando.pois.filter((x) => x.type === 'refuge');
   const [heures, setHeures] = useState(String(reglages.heuresParJour));
@@ -474,24 +479,44 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
     }
   }
 
+  /** Faux si la place manque et que l'on renonce ; sans réponse du téléphone, on essaie. */
+  async function assezDePlace(): Promise<boolean> {
+    try {
+      const { usage = 0, quota } = (await navigator.storage?.estimate?.()) ?? {};
+      const besoin = (await compterManquantes(gabarit, tuiles)) * octets;
+      if (!quota || quota - usage > besoin + MARGE_OCTETS) return true;
+      return confirm(`Il manque sans doute de la place : ${mo(besoin)} à télécharger, ${mo(Math.max(0, quota - usage))} libres. Télécharger quand même ?`);
+    } catch {
+      return true;
+    }
+  }
+
   async function telechargerCartes() {
     const controle = new AbortController();
-    setArret(controle);
+    setArret(controle); // d'abord : un second appui ne doit pas lancer deux téléchargements
+    if (!(await assezDePlace())) return setArret(null);
     setCartes('');
     setAvance(0);
-    void navigator.storage?.persist?.();
+    await navigator.storage?.persist?.().catch(() => {});
+    const reserve = await garderReserve();
     const pool = creerPool();
     controle.signal.addEventListener('abort', pool.fermer);
     try {
+      if (!reserve.tenue) {
+        setCartes('Plus de place sur le téléphone. Libérez-en, puis relancez.');
+        return;
+      }
       await associerTuiles(rando.id, tuiles.map((t) => cleTuile(gabarit, t)));
       const bilan = await telecharger(tuiles, {
         gabarit,
         obtenir: pool.obtenir,
         presente: tuilePresente,
+        surPlein: reserve.rendre,
         enregistrer: (t, cle, blob) => enregistrerTuile(gabarit, t, cle, blob),
         progres: (n) => (n % 10 === 0 || n === tuiles.length) && setAvance(n),
         signal: controle.signal,
       });
+      await reserve.rendre();
       // Relue : les nuits ont pu changer pendant le téléchargement.
       const maj = await modifierRandonnee(rando.id, ({ releves }) => ({ cartes: bilan.faites === tuiles.length, releves: { ...releves, cartes: Date.now() } }));
       if (maj) {
@@ -508,6 +533,7 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
       setCartes('Téléchargement interrompu : le téléphone manque peut-être de place. Relancez pour compléter.');
     } finally {
       pool.fermer();
+      await reserve.rendre();
       setAvance(null);
       setArret(null);
     }
@@ -529,11 +555,24 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
 
   // Place prise par l'appli : relue après chaque téléchargement ou suppression.
   const [place, setPlace] = useState('');
+  const [manquantes, setManquantes] = useState<number | null>(null);
+  const [fragile, setFragile] = useState(false);
+  useEffect(() => {
+    if (arret) return;
+    let abandonne = false;
+    void compterManquantes(gabarit, tuiles).then((n) => !abandonne && setManquantes(n)).catch(() => {});
+    void navigator.storage?.persisted?.().then((garde) => !abandonne && setFragile(!garde)).catch(() => {});
+    return () => {
+      abandonne = true;
+    };
+  }, [arret, cartes, gabarit, tuiles, rando.cartes]);
+  const presentes = manquantes === null ? 0 : tuiles.length - manquantes;
   useEffect(() => {
     void navigator.storage?.estimate?.().then(({ usage, quota }) => {
       if (usage === undefined || !quota) return;
-      const mo = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1).replace('.', ',')} Go` : `${Math.ceil(n / 1e6)} Mo`);
-      setPlace(`L’appli occupe ${mo(usage)} ; encore ${mo(Math.max(0, quota - usage))} au plus.`);
+      // Chrome annonce « occupé + un nombre rond de Gio », jusqu'à 10, même téléphone plein : ce chiffre tromperait.
+      const libre = (quota - usage) % 2 ** 30 === 0 ? '' : ` ; encore ${mo(Math.max(0, quota - usage))} au plus`;
+      setPlace(`L’appli occupe ${mo(usage)}${libre}.`);
     }).catch(() => {});
   }, [arret, cartes, rando.cartes]);
 
@@ -551,13 +590,17 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
       <LienGr numero={rando.gr ?? numeroGr(rando.nom)} />
 
       <h3>Cartes hors ligne</h3>
-      <p>{tuiles.length} images, environ {Math.ceil((tuiles.length * (monde ? OCTETS_PAR_TUILE_MONDE : OCTETS_PAR_TUILE)) / 1e6)} Mo.{rando.cartes && ' ✓ Déjà sur le téléphone.'}{place && <small className="note"> {place}</small>}</p>
+      <p>{tuiles.length} images, environ {Math.ceil((tuiles.length * octets) / 1e6)} Mo.{!arret && manquantes === 0 && ' ✓ Toutes sur le téléphone.'}{place && <small className="note"> {place}</small>}</p>
+      {!arret && !cartes && manquantes !== null && manquantes > 0 && (rando.cartes !== undefined || presentes > tuiles.length / 10) && (
+        <p className="alerte" role="status">⚠ {presentes ? `${presentes} images sur ${tuiles.length}` : 'Les cartes ne'} sont {presentes ? '' : 'pas '}sur le téléphone : la carte aura des trous. Relancez le téléchargement.</p>
+      )}
+      {!arret && manquantes === 0 && fragile && <p className="note">Le téléphone peut les effacer s’il manque de place. Ajoutez l’appli à l’écran d’accueil pour l’éviter, et revérifiez ici avant de partir.</p>}
       {tuiles.length > maxTuiles ? (
         <p className="alerte">Trop grand (maximum {maxTuiles} images). Réduisez la portion.</p>
       ) : (
         <div className="ligne">
           <button type="button" className="btn main" onClick={telechargerCartes} disabled={arret !== null}>Télécharger les cartes</button>
-          {!arret && (rando.cartes !== undefined || cartes !== '') && <button type="button" className="btn" onClick={() => void retirerCartes()}>Supprimer les cartes</button>}
+          {!arret && (rando.cartes !== undefined || cartes !== '' || presentes > tuiles.length / 10) && <button type="button" className="btn" onClick={() => void retirerCartes()}>Supprimer les cartes</button>}
           {arret && <button type="button" className="btn" onClick={() => arret.abort()}>Arrêter</button>}
         </div>
       )}

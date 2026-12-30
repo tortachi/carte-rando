@@ -1,7 +1,7 @@
 // Tout ce que l'appli garde vit dans IndexedDB : randonnées, réglages, trace réelle, tuiles.
 // Les tuiles sont rangées par leaflet.offline dans sa propre base.
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
-import { hasTile, removeTile, saveTile } from 'leaflet.offline';
+import { getStorageLength, hasTile, removeTile, saveTile } from 'leaflet.offline';
 import { Relief, tuilesRelief } from './relief';
 import { REGLAGES_PAR_DEFAUT, type Position, type Randonnee, type Reglages, type Tuile } from '../types';
 
@@ -113,6 +113,17 @@ export async function supprimerRandonnee(id: string): Promise<void> {
 }
 
 export const tuilePresente = (cle: string): Promise<boolean> => hasTile(cle);
+
+/** Les clés de toutes les images gardées, lues en une fois : bien plus rapide que de les demander une à une. */
+export async function clesTuiles(): Promise<Set<IDBValidKey>> {
+  await getStorageLength(); // crée la base de leaflet.offline si besoin : elle n'expose pas ses clés seules
+  const db = await openDB('leaflet.offline');
+  try {
+    return new Set((await Promise.all([...db.objectStoreNames].map((m) => db.getAllKeys(m)))).flat());
+  } finally {
+    db.close();
+  }
+}
 
 export const enregistrerTuile = (gabarit: string, t: Tuile, cle: string, blob: Blob) =>
   saveTile({ key: cle, url: cle, urlTemplate: gabarit, ...t, createdAt: Date.now() }, blob);

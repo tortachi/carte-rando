@@ -5,6 +5,7 @@ import { alerter, preparerSon } from '../lib/alertes';
 import { ajouterAuJournal, ecrireValeur, effacerSuivi, lireValeur } from '../lib/db';
 import { cumul, distance, situer } from '../lib/geo';
 import { dire, preparerVoix } from '../lib/voix';
+import { useEcranAllume } from './useEcranAllume';
 import { creerDetecteur, distanceAuTrace, suivrePosition, type Releve } from '../lib/gps';
 
 const RAPPEL_MS = 60_000;
@@ -27,6 +28,8 @@ export interface Suivi {
   /** Relancé tout seul après une fermeture : son et vibration attendent un appui. */
   repris?: boolean;
   activerAlertes?: () => void;
+  /** Téléphone plein : la trace marchée ne s'écrit plus. */
+  tracePerdue?: boolean;
   releve: Releve | null;
   ecart: number | null;
   hors: boolean;
@@ -44,6 +47,7 @@ export interface Suivi {
 export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
   const [actif, setActif] = useState(false);
   const [repris, setRepris] = useState(false);
+  const [tracePerdue, setTracePerdue] = useState(false);
   const [releve, setReleve] = useState<Releve | null>(null);
   const [ecart, setEcart] = useState<number | null>(null);
   const [hors, setHors] = useState(false);
@@ -154,7 +158,7 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
           void ajouterAuJournal({
             rando: rando.id, date: r.date, position: r.position, precision: r.precision,
             ...(situe ? { d: dernier.current.d! } : {}),
-          }).catch(() => {});
+          }).then(() => setTracePerdue(false), () => setTracePerdue(true));
         }
       },
       (erreur) => {
@@ -203,27 +207,7 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
     setRepris(false);
   }, []);
 
-  // Une page web ne reçoit plus le GPS écran éteint : on garde l'écran allumé pendant le suivi.
-  useEffect(() => {
-    if (!actif) return;
-    let verrou: WakeLockSentinel | undefined;
-    let fini = false;
-    const prendre = () => {
-      if (document.hidden) return;
-      void navigator.wakeLock?.request('screen').then((v) => {
-        // Accordé après l'arrêt du suivi : le rendre, sinon l'écran resterait allumé.
-        if (fini) return v.release();
-        verrou = v;
-      }).catch(() => {});
-    };
-    prendre();
-    document.addEventListener('visibilitychange', prendre);
-    return () => {
-      fini = true;
-      document.removeEventListener('visibilitychange', prendre);
-      void verrou?.release();
-    };
-  }, [actif]);
+  useEcranAllume(actif);
 
   const situerA = useCallback(
     (p: Position) => {
@@ -240,5 +224,5 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
     setD(0);
   }, [rando, arreter]);
 
-  return { actif, repris, activerAlertes, releve, ecart, hors, message, d, demarrer, arreter, situerA, recommencer };
+  return { actif, repris, activerAlertes, tracePerdue, releve, ecart, hors, message, d, demarrer, arreter, situerA, recommencer };
 }

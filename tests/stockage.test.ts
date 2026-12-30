@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 import * as db from '../src/lib/db';
 import { cleTuile, telecharger, tuileDe, tuilesCouloir } from '../src/lib/tiles';
 import type { Position, Randonnee } from '../src/types';
@@ -55,12 +55,15 @@ it('supprime les cartes d’une rando sans toucher à la rando ni aux cartes par
   expect((await db.lireRandonnee('a'))?.nom).toBe('a');
 });
 
-it('s’arrête proprement quand le téléphone est plein', async () => {
+// Chrome répond « DataError » quand le disque est réellement plein (constaté sur un petit disque).
+it.each(['QuotaExceededError', 'DataError'])('s’arrête proprement quand le téléphone est plein (%s)', async (erreur) => {
+  const enregistrer = vi.fn(async () => { throw new DOMException('plein', erreur); });
   const bilan = await telecharger([1, 2, 3].map((x) => ({ x, y: 1, z: 9 })), {
-    gabarit, parallele: 1,
+    gabarit, parallele: 3,
     presente: async () => false,
     obtenir: async () => ({ statut: 'ok', blob: new Blob(['x']) }),
-    enregistrer: async () => { throw new DOMException('plein', 'QuotaExceededError'); },
+    enregistrer,
   });
   expect(bilan).toMatchObject({ plein: true, faites: 0 });
+  expect(enregistrer).toHaveBeenCalledTimes(1);
 });

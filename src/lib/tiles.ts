@@ -51,6 +51,8 @@ interface Options {
   obtenir: (url: string) => Promise<Reponse>;
   presente: (cle: string) => Promise<boolean>;
   enregistrer: (t: Tuile, cle: string, blob: Blob) => Promise<unknown>;
+  /** Rend la place réservée, dès la première image refusée. */
+  surPlein?: () => Promise<void>;
   progres?: (faites: number, total: number) => void;
   signal?: AbortSignal;
   parallele?: number;
@@ -63,6 +65,24 @@ const tuileVide = (): Blob => new Blob([Uint8Array.from(atob(PIXEL), (c) => c.ch
 export async function telecharger(tuiles: Tuile[], o: Options): Promise<Bilan> {
   const bilan: Bilan = { faites: 0, echecs: 0, absentes: 0, plein: false };
   const file = tuiles[Symbol.iterator]();
+  /**
+   * Une image à la fois, et plus aucune après un échec : sur un téléphone plein, des écritures simultanées prennent les
+   * derniers octets, et la base entière se ferme. Chrome répond alors « DataError », pas « QuotaExceededError ».
+   */
+  let tour: Promise<boolean> = Promise.resolve(true);
+  const garder = (t: Tuile, cle: string, blob: Blob): Promise<boolean> =>
+    (tour = tour.then(async (suite) => {
+      if (!suite) return false;
+      try {
+        await o.enregistrer(t, cle, blob);
+        return true;
+      } catch {
+        bilan.plein = true;
+        // Tout de suite : le téléphone lui-même grignote les derniers octets.
+        await o.surPlein?.().catch(() => {});
+        return false;
+      }
+    }));
   const ouvrier = async () => {
     for (const t of file) {
       if (o.signal?.aborted || bilan.plein) return;
@@ -75,13 +95,12 @@ export async function telecharger(tuiles: Tuile[], o: Options): Promise<Bilan> {
             continue;
           }
           if (r.statut === 'absente') bilan.absentes++;
-          await o.enregistrer(t, cle, r.statut === 'ok' ? r.blob : tuileVide());
+          if (!(await garder(t, cle, r.statut === 'ok' ? r.blob : tuileVide()))) return;
         }
         bilan.faites++; // à part : « ?.() » n'évalue pas ses arguments si la fonction manque
         o.progres?.(bilan.faites, tuiles.length);
-      } catch (e) {
-        if (e instanceof DOMException && e.name === 'QuotaExceededError') bilan.plein = true;
-        else bilan.echecs++;
+      } catch {
+        bilan.echecs++;
       }
     }
   };

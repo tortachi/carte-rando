@@ -139,6 +139,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
           <button type="button" className="btn" onClick={suivi.activerAlertes}>Réactiver les alertes</button>
         </p>
       )}
+      {suivi.tracePerdue && <p className="alerte" role="status">⚠ Le téléphone est plein : votre trace marchée ne s’enregistre plus. Le guidage continue. Libérez de la place.</p>}
       {!rando.cartes && <p className="alerte">⚠ Cartes hors ligne incomplètes : sans réseau, la carte aura des trous. Téléchargez-les dans « Préparer ».</p>}
       <div className="ligne">
         <button type="button" className="btn main" aria-pressed={suivi.actif} onClick={suivi.actif ? suivi.arreter : suivi.demarrer}>

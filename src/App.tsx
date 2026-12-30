@@ -12,6 +12,8 @@ import { useMiseAJour } from './hooks/useMiseAJour';
 import { useSuivi } from './hooks/useSuivi';
 import { CALQUES_PAR_DEFAUT, lireChoix, type CalqueId, type ChoixCalques } from './lib/calques';
 import * as db from './lib/db';
+import { viderReserve } from './lib/reserve';
+import { verifierCartes } from './lib/cartes';
 import { FOND_EN_LIGNE, FOND_MARCHE, fondPour } from './lib/fonds';
 import { REGLAGES_PAR_DEFAUT, type Lieu, type PoiSurTrace, type Position, type Randonnee, type Reglages, type Sortie, type Trace } from './types';
 
@@ -59,10 +61,17 @@ export default function App() {
     if (!dessin.actif) void db.lireValeur<Brouillon | null>('dessin').then((b) => setBrouillon(Boolean(b?.dessin?.points?.length)), () => {});
   }, [dessin.actif]);
 
+  // Téléphone plein à ras bord : la base ne répond ni oui ni non. Mieux vaut le dire qu'une liste vide.
+  const [muette, setMuette] = useState(false);
+
   // Au lancement, on reprend là où l'on en était, même sans réseau.
   useEffect(() => {
+    const attente = setTimeout(() => setMuette(true), 6000);
     void (async () => {
       await recharger();
+      clearTimeout(attente);
+      setMuette(false);
+      void viderReserve(); // laissée par un téléchargement coupé net
       setReglages(await db.lireReglages());
       setCalques(lireChoix(await db.lireValeur('calques')));
       const id = await db.lireValeur<string>('active');
@@ -70,8 +79,25 @@ export default function App() {
       if (!active) return;
       setRando(active);
       if ((await db.lireValeur<Mode>('mode')) === 'marche') setMode('marche');
-    })().catch(() => setPanne(true));
+    })().catch(() => {
+      clearTimeout(attente);
+      setPanne(true);
+    });
+    return () => clearTimeout(attente);
   }, [recharger]);
+
+  // Un peu après l'ouverture, pour ne pas ralentir l'affichage.
+  useEffect(() => {
+    if (!rando?.cartes) return;
+    const attente = setTimeout(() => {
+      void verifierCartes(rando).then((r) => {
+        if (!r) return;
+        setRando((actuelle) => (actuelle?.id === r.id ? { ...actuelle, cartes: false } : actuelle));
+        void recharger();
+      }).catch(() => {});
+    }, 1000);
+    return () => clearTimeout(attente);
+  }, [rando?.id, rando?.cartes, mode]);
 
   const choisirMode = (m: Mode) => {
     if (m === 'preparer') suivi.arreter();
@@ -136,7 +162,8 @@ export default function App() {
           <button type="button" className="btn" onClick={() => location.reload()}>Recharger</button>
         </p>
       )}
-      {panne && <p className="maj" role="alert">Stockage du téléphone inaccessible (navigation privée ?) : rien ne sera enregistré.</p>}
+      {muette && <p className="maj" role="alert">Vos randos ne s’ouvrent pas : le téléphone est sans doute plein. Libérez de la place, puis rouvrez l’appli.</p>}
+      {panne && <p className="maj" role="alert">Stockage du téléphone inaccessible (plein, ou navigation privée ?) : rien ne sera enregistré.</p>}
       <main>
         <div className="zone">
           <Carte
