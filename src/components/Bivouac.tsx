@@ -16,7 +16,9 @@ export function AvisBivouac({ rando, d, reglages, bref = false }: { rando: Rando
 
 /** Où un arrêté local interdit la tente : à savoir avant de choisir ses nuits. */
 export function InterditsLocaux({ rando }: { rando: Randonnee }) {
-  const liste = useMemo(() => interditsLocaux(rando, joursPossibles(rando)), [rando.ligne, rando.depart, rando.nuits]);
+  const jours = joursPossibles(rando);
+  // Le nombre de jours compte, pas les nuits choisies : cocher une case ne refait pas le calcul.
+  const liste = useMemo(() => interditsLocaux(rando, jours), [rando.ligne, jours?.join()]);
   const km = (m: number) => (m / 1000).toFixed(1).replace('.', ',');
   if (!liste.length) return null;
   return (

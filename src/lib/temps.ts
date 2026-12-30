@@ -20,10 +20,21 @@ export function denivele(altitudes: (number | null)[], seuil = 8): { plus: numbe
   return { plus: Math.round(plus), moins: Math.round(moins) };
 }
 
+/** Rang du premier point du profil à `d` ou au-delà, par dichotomie ; la longueur du profil s'il n'y en a pas. */
+function rangA(profil: PointProfil[], d: number): number {
+  let [bas, haut] = [0, profil.length];
+  while (bas < haut) {
+    const m = (bas + haut) >> 1;
+    if (profil[m]!.d < d) bas = m + 1;
+    else haut = m;
+  }
+  return bas;
+}
+
 /** Altitude à la distance `d`, par interpolation ; null si inconnue. */
 export function altitudeA(profil: PointProfil[], d: number): number | null {
-  const i = profil.findIndex((p) => p.d >= d);
-  if (i < 0) return profil.at(-1)?.alt ?? null;
+  const i = rangA(profil, d);
+  if (i === profil.length) return profil.at(-1)?.alt ?? null;
   const b = profil[i]!;
   const a = profil[i - 1] ?? b;
   if (a.alt === null || b.alt === null) return null;
@@ -49,7 +60,7 @@ export function tempsRestant(
   const metres = Math.max(0, a - de);
   const reliefConnu = profil.some((p) => p.alt !== null);
   const altitudes = reliefConnu && metres > 0
-    ? [altitudeA(profil, de), ...profil.filter((p) => p.d > de && p.d < a).map((p) => p.alt), altitudeA(profil, a)]
+    ? [altitudeA(profil, de), ...profil.slice(rangA(profil, de), rangA(profil, a)).filter((p) => p.d > de).map((p) => p.alt), altitudeA(profil, a)]
     : [];
   const { plus, moins } = denivele(altitudes);
   return { metres, plus, moins, reliefConnu, heures: metres / 1000 / vitesseKmh + plus / monteeMh };

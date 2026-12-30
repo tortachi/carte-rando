@@ -1,10 +1,17 @@
 // Géométrie des tracés : longueurs, assemblage, position le long du parcours.
-import { along, distance as distanceTurf, lineSliceAlong, lineString, nearestPointOnLine, point } from '@turf/turf';
+import { lineSliceAlong, lineString, nearestPointOnLine, point } from '@turf/turf';
 import type { Position } from '../types';
 
 const M = { units: 'meters' } as const;
 
-export const distance = (a: Position, b: Position): number => distanceTurf(a, b, M);
+const RAD = Math.PI / 180;
+/** Rayon moyen de la Terre, le même que Turf : les deux calculs se mélangent. */
+const TERRE_M = 6_371_008.8;
+/** À vol d'oiseau, en mètres (haversine) ; écrite ici car Turf vérifie ses entrées à chaque appel, et on l'appelle des millions de fois. */
+export function distance(a: Position, b: Position): number {
+  const h = Math.sin(((b[1] - a[1]) * RAD) / 2) ** 2 + Math.sin(((b[0] - a[0]) * RAD) / 2) ** 2 * Math.cos(a[1] * RAD) * Math.cos(b[1] * RAD);
+  return 2 * TERRE_M * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
 
 /** Distances cumulées le long d'une ligne, en mètres. */
 export function cumul(ligne: Position[]): number[] {
@@ -13,11 +20,35 @@ export function cumul(ligne: Position[]): number[] {
   return d;
 }
 
-export const longueur = (ligne: Position[]): number => cumul(ligne).at(-1) ?? 0;
+const cumulsConnus = new WeakMap<Position[], number[]>();
+/** Les mêmes, gardées d'un appel à l'autre ; refaites si la ligne a été prolongée. */
+function cumulGarde(ligne: Position[]): number[] {
+  const connu = cumulsConnus.get(ligne);
+  if (connu?.length === Math.max(1, ligne.length)) return connu;
+  const d = cumul(ligne);
+  cumulsConnus.set(ligne, d);
+  return d;
+}
+
+export const longueur = (ligne: Position[]): number => cumulGarde(ligne).at(-1)!;
 
 /** Point situé à `d` mètres du départ. */
-export const positionA = (ligne: Position[], d: number): Position =>
-  along(lineString(ligne), d, M).geometry.coordinates as Position;
+export function positionA(ligne: Position[], d: number): Position {
+  if (ligne.length < 2) return ligne[0]!;
+  const dist = cumulGarde(ligne);
+  // Premier sommet au-delà de `d`, par dichotomie : on la demande des milliers de fois en proposant des bivouacs.
+  let [bas, haut] = [0, dist.length - 1];
+  if (d <= 0) return ligne[0]!;
+  if (d >= dist[haut]!) return ligne[haut]!;
+  while (bas < haut) {
+    const m = (bas + haut) >> 1;
+    if (dist[m]! < d) bas = m + 1;
+    else haut = m;
+  }
+  const [a, b] = [ligne[bas - 1]!, ligne[bas]!];
+  const f = (d - dist[bas - 1]!) / (dist[bas]! - dist[bas - 1]!);
+  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
+}
 
 /** Partie de la ligne entre deux distances. */
 export function extraire(ligne: Position[], de: number, a: number): Position[] {
