@@ -1,10 +1,12 @@
 // Dormir sous la tente : ce que l'on sait des règles à un endroit du parcours, et où poser un bivouac.
 import type { PoiSurTrace, Position, Randonnee, Reglages } from '../types';
+import { ajouterJours } from './dates';
 import { candidats, estBivouac, estCamping, proposerNuits, PREFIXE_BIVOUAC } from './etapes';
 import { longueur, positionA } from './geo';
 import { echappatoires, pointsEau } from './lieux';
 import { inclinaison } from './pentes';
 import { reglesDe, titreZone } from './reglementation';
+import { reglesLocales } from './reglesLocales';
 import type { Relief } from './relief';
 import { tempsRetour } from './secours';
 import { formaterDuree, tempsRestant } from './temps';
@@ -48,12 +50,34 @@ function heuresDAcces(rando: Randonnee, d: number, passage: { de: number; a: num
   );
 }
 
+/** Jours où l'on peut dormir en route, large : les nuits ne sont pas encore choisies quand on cherche où les passer. */
+export function joursPossibles(rando: Randonnee): string[] | null {
+  if (!rando.depart) return null;
+  const jours = Math.max(rando.nuits.length, Math.ceil(longueur(rando.ligne) / 10_000)) + 1;
+  return Array.from({ length: jours }, (_, i) => ajouterJours(rando.depart!, i));
+}
+
+function avisLocaux(rando: Randonnee, d: number, ici: Position, reglages: Reglages): Avis[] {
+  return reglesLocales(ici, joursPossibles(rando)).map(({ nom, tente, texte, lien }): Avis => {
+    const dire = `${nom} : ${texte}`;
+    if (tente !== 'une-heure') return { etat: tente, texte: dire, lien };
+    if (!rando.sorties) return { etat: 'verifier', texte: `${dire} Routes proches pas encore lues.`, lien };
+    const h = echappatoires(rando.sorties.filter((s) => Math.abs(s.d - d) < LOIN_M), rando.profil, d, reglages)[0]?.heures ?? Infinity;
+    return h < 1
+      ? { etat: 'interdit', texte: `${dire} Ici, une route est à ${formaterDuree(h)} de marche.`, lien }
+      : { etat: 'permis', texte: `${dire} Ici, la route connue la plus proche est à ${h === Infinity ? 'plus d’une heure' : formaterDuree(h)} de marche.`, lien };
+  });
+}
+
 /** Le plus sévère de ce qui s'applique au kilomètre demandé. */
 export function avisBivouac(rando: Randonnee, d: number, reglages: Reglages): Avis {
   const ici = positionA(rando.ligne, d);
   if (dansCadre(ici, BELLE_ILE)) return { etat: 'interdit', texte: 'Interdit sur toute l’île : dormez au camping, et réservez.', lien: 'https://www.ffrandonnee.fr/s-informer/actualites/dans-le-morbihan-belle-ile-en-mer-souffre-de-la-surfrequentation-des-randonneurs' };
   if (dansCadre(ici, ECOSSE)) return { etat: 'permis', texte: 'Permis en Écosse avec une petite tente, à peu de personnes, deux ou trois nuits au plus, loin des maisons, des routes, des cultures et du bétail.', lien: 'https://www.outdooraccess-scotland.scot/practical-guide-all/camping' };
   if (loinDeFrance([ici])) return { etat: 'verifier', texte: 'Règles de ce pays inconnues de l’appli.' };
+  const locaux = avisLocaux(rando, d, ici, reglages);
+  const interdit = locaux.find((a) => a.etat === 'interdit');
+  if (interdit) return interdit;
   if (!rando.zones) return { etat: 'verifier', texte: 'Zones réglementées pas encore lues : touchez « Actualiser les données ».' };
 
   const avis = rando.zones.flatMap((z): Avis[] => {
@@ -70,6 +94,7 @@ export function avisBivouac(rando: Randonnee, d: number, reglages: Reglages): Av
     if (!rando.sorties) return [{ etat: 'verifier', texte: `${texte} Routes proches pas encore lues.`, lien }];
     return [{ etat: 'permis', texte: `${texte} Ici, l’accès connu le plus proche est à ${h === Infinity ? 'plus d’une heure' : formaterDuree(h)} de marche.`, lien }];
   });
+  avis.push(...locaux);
   avis.sort((a, b) => GRAVITE.indexOf(b.etat) - GRAVITE.indexOf(a.etat));
   return avis[0] ?? { etat: 'libre', texte: REGLE_FRANCE };
 }

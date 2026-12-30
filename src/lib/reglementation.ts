@@ -27,6 +27,7 @@ const CONNUES: Record<string, Regles> = {
   FR3300011: { lien: 'https://forets-parcnational.fr/votre-visite/la-reglementation/la-reglementation-du-coeur' },
   // Réserves naturelles : arrêté inter-préfectoral pris pour le décret 85-280, articles 14, 15 et 19 ; arrêté du préfet de l'Ain du 16 octobre 2017.
   FR3600074: { tente: 'permis', bivouac: 'permis une nuit, de 17 h à 9 h, avec une installation légère ; feux interdits', lien: 'https://www.parc-du-vercors.fr/sites/default/files/actualites/Accueil%20Biodiversit%C3%A9/ArreteApplicationDecretRNHPVComplet.pdf' },
+  FR3600001: { tente: 'interdit', bivouac: 'interdit', lien: 'https://www.chamrousse.com/medias/images/info_pages/manuel-du-bivouac-en-belledonne-3291.pdf' },
   FR3600112: { tente: 'interdit', bivouac: 'tente, bâche et tout autre abri interdits ; à la belle étoile, permis une nuit de 19 h à 9 h, à moins de 20 m d’un sentier balisé, hors alpages occupés et zones de quiétude', chiens: CHIENS_INTERDITS, lien: 'https://binnette.github.io/GAC/Bivouac/assets/2017_Jura_AP-bivouac-signe.pdf' },
 };
 

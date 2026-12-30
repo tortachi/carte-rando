@@ -135,6 +135,7 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Tracer mon parcours, faire une variante** : on touche la carte, l'appli relie les points par le chemin à pied le plus court de l'IGN
   (`src/lib/dessin.ts`, `src/hooks/useDessin.ts`). Un point à plus de 300 m d'un chemin est refusé ; « Hors chemin » relie en ligne droite.
   Une variante remplace la partie du parcours entre l'endroit où on le quitte et celui où on le rejoint. Le brouillon est gardé. France seulement.
+- **Bivouac en Belledonne et dans le Morvan** : arrêtés locaux et leurs contours (`src/lib/reglesLocales.ts`), à relire une fois par an.
 - **Nourriture à porter** : repas à acheter à chaque épicerie et poids du sac chaque matin (`src/lib/nourriture.ts`).
 - **Aller-retour** : refuges, eau et commerces comptés à chaque passage (`src/lib/passages.ts`).
 - **Comparer deux randos** : distance, montée, nuits, eau, épiceries, terrain raide, gares, règles pour la tente (`src/lib/comparer.ts`).

@@ -1,15 +1,37 @@
 // Ce que l'on sait des règles pour une nuit sous la tente, et l'ajout d'un bivouac à la main.
 import { useMemo, useState } from 'react';
-import { avisBivouac, creerBivouac, TITRES_AVIS } from '../lib/bivouac';
+import { avisBivouac, creerBivouac, joursPossibles, TITRES_AVIS } from '../lib/bivouac';
+import { interditsLocaux, REGLES_LOCALES_RELEVEES_LE } from '../lib/reglesLocales';
 import type { PoiSurTrace, Randonnee, Reglages } from '../types';
 
 /** `bref` : la règle générale, la même partout, est écrite une seule fois ailleurs. */
 export function AvisBivouac({ rando, d, reglages, bref = false }: { rando: Randonnee; d: number; reglages: Reglages; bref?: boolean }) {
-  const avis = useMemo(() => avisBivouac(rando, d, reglages), [rando.ligne, rando.profil, rando.zones, rando.sorties, d, reglages]);
+  const avis = useMemo(() => avisBivouac(rando, d, reglages), [rando.ligne, rando.profil, rando.zones, rando.sorties, rando.depart, rando.nuits, d, reglages]);
   return (
     <span className={avis.etat === 'interdit' ? 'trop' : 'note'}>
       <strong>{TITRES_AVIS[avis.etat]}.</strong> {bref && avis.etat === 'libre' ? 'Règle générale plus bas.' : avis.texte}{avis.lien && <> <a href={avis.lien} target="_blank" rel="noopener noreferrer">Source</a></>}
     </span>
+  );
+}
+
+/** Où un arrêté local interdit la tente : à savoir avant de choisir ses nuits. */
+export function InterditsLocaux({ rando }: { rando: Randonnee }) {
+  const liste = useMemo(() => interditsLocaux(rando, joursPossibles(rando)), [rando.ligne, rando.depart, rando.nuits]);
+  const km = (m: number) => (m / 1000).toFixed(1).replace('.', ',');
+  if (!liste.length) return null;
+  return (
+    <details className="fiche">
+      <summary>⛔ Bivouac interdit localement ({liste.length})</summary>
+      <ul className="liste">
+        {liste.map(({ regle, de, a }) => (
+          <li key={`${regle.nom}/${de}`}>
+            <strong>{a > de ? `Du km ${km(de)} au km ${km(a)}` : `Vers le km ${km(de)}`} · {regle.nom}</strong>
+            <small>{regle.texte[0]!.toUpperCase() + regle.texte.slice(1)} <a href={regle.lien} target="_blank" rel="noopener noreferrer">Source</a></small>
+          </li>
+        ))}
+      </ul>
+      <p className="note">Règles relevées le {REGLES_LOCALES_RELEVEES_LE.split('-').reverse().join('/')}, limites approximatives. D’autres communes ont pu prendre un arrêté : lisez les panneaux.</p>
+    </details>
   );
 }
 

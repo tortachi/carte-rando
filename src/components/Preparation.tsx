@@ -27,7 +27,7 @@ import { denivele, formaterDistance } from '../lib/temps';
 import { cleTuile, creerPool, MAX_TUILES, OCTETS_PAR_TUILE, telecharger, tuilesCouloir, ZOOMS } from '../lib/tiles';
 import type { Reglages } from '../types';
 import Acces from './Acces';
-import { AjouterBivouac, AvisBivouac } from './Bivouac';
+import { AjouterBivouac, InterditsLocaux, AvisBivouac } from './Bivouac';
 import Nourriture from './Nourriture';
 import Comparer from './Comparer';
 import Decoupage from './Decoupage';
@@ -574,6 +574,7 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
       </div>
       <label className="coche"><input type="checkbox" checked={reglages.tente} onChange={(e) => { surReglages({ ...reglages, tente: e.target.checked }); setProposition(''); }} /><span>⛺ Je dors sous la tente<small className="note"> campings et bivouacs d’abord, refuge en dernier recours</small></span></label>
       {proposition && <p role="status">{proposition}</p>}
+      {reglages.tente && <InterditsLocaux rando={rando} />}
       {reglages.tente && <AjouterBivouac rando={rando} reglages={reglages} total={total} surAjouter={(b) => modifier({ nuits: [...rando.nuits.filter((n) => n !== b.id), b.id], pois: garderBivouacs(rando.pois, [b], [...rando.nuits, b.id]) })} />}
       {refuges.some((r) => !r.fiche && !estBivouac(r)) && <p className="note">Fiches pas encore enregistrées : touchez « Actualiser » plus bas.</p>}
       <ul className="liste">
