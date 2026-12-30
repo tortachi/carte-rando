@@ -7,6 +7,7 @@ import { estBivouac } from '../lib/etapes';
 import { longueur, positionA } from '../lib/geo';
 import { ARRIVEE, changerPlan, nuitsPossibles, type Plan, type Reservation } from '../lib/plan';
 import { coucherSoleil, departLimite, formaterDistance, formaterDuree, formaterHeure } from '../lib/temps';
+import { telephonesDe } from '../lib/sources/overpass';
 import type { Relief } from '../lib/relief';
 import type { Randonnee, Reglages } from '../types';
 import { AvisBivouac } from './Bivouac';
@@ -28,7 +29,7 @@ function Appel({ r }: { r: Reservation }) {
     deplacer: `Déplacer la nuit du ${jours(r.avant)} vers celle du ${jours(r.apres)}`,
     reserver: `Réserver la nuit du ${jours(r.apres)}`,
   }[r.action];
-  const tel = r.refuge.fiche?.telephones[0];
+  const tel = telephonesDe(r.refuge)[0];
   return (
     <li>
       <strong>{r.refuge.nom}</strong> : {quoi}{' '}

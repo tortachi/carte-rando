@@ -8,6 +8,7 @@ import { nomRoute, pointsEau } from '../lib/lieux';
 import { aSurveiller, decrireTemps } from '../lib/meteo';
 import { coordonnees } from '../lib/secours';
 import { encoreLa } from '../lib/signalements';
+import { telephonesDe } from '../lib/sources/overpass';
 import { fuseauDe, ignPossible } from '../lib/territoires';
 import { departLimite, formaterDistance, formaterDuree, formaterHeure } from '../lib/temps';
 import type { Randonnee, Reglages } from '../types';
@@ -63,7 +64,7 @@ function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages
             {refuges.map((r) => (
               <li key={r.id}>
                 {rando.nuits.includes(r.id) && '🌙 '}<strong>km {km(r.d)} {r.nom}</strong> {r.detail}{estBivouac(r) && ` · ${TITRES_AVIS[avisBivouac(rando, r.d, reglages).etat]}`}
-                {r.fiche?.telephones.length ? <strong> ☎ {r.fiche.telephones.join(', ')}</strong> : ''}
+                {telephonesDe(r).length ? <strong> ☎ {telephonesDe(r).join(', ')}</strong> : ''}
               </li>
             ))}
           </ul>

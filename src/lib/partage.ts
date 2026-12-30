@@ -1,5 +1,5 @@
 // Partage d'une rando préparée, par fichier : tout sauf les cartes, trop lourdes, à retélécharger.
-import type { Commerce, CategorieLieu, Motif, Signalement, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Sortie, Trace, Transport, Zone } from '../types';
+import type { Commerce, ContactOsm, CategorieLieu, Motif, Signalement, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Sortie, Trace, Transport, Zone } from '../types';
 import { longueur } from './geo';
 
 const FORMAT = 'carte-rando';
@@ -34,6 +34,11 @@ export const position = (v: unknown): Position => {
 export const option = <K extends string, T>(cle: K, v: unknown, lire: (v: unknown) => T): { [k in K]?: T } =>
   (v === undefined ? {} : { [cle]: lire(v) }) as { [k in K]?: T };
 
+const contactOsm = (v: unknown): ContactOsm => {
+  const c = objet(v);
+  const site = typeof c.site === 'string' && /^https?:\/\//i.test(c.site) ? { site: c.site } : {};
+  return { nom: chaine(c.nom), ...option('tel', c.tel, chaine), ...site, ...option('horaires', c.horaires, chaine), ...option('majLe', c.majLe, date) };
+};
 const fiche = (v: unknown): Fiche => {
   const f = objet(v);
   return {
@@ -43,6 +48,7 @@ const fiche = (v: unknown): Fiche => {
     equipements: liste(f.equipements).map(chaine),
     telephones: liste(f.telephones).map(chaine),
     ...option('majLe', f.majLe, date),
+    ...option('osm', f.osm, contactOsm),
   };
 };
 const poi = (v: unknown): PoiSurTrace => {
@@ -130,7 +136,7 @@ const zone = (v: unknown): Zone => {
 };
 const releves = (v: unknown): Releves => {
   const r = objet(v);
-  return { ...option('refuges', r.refuges, nombre), ...option('logements', r.logements, nombre), ...option('commerces', r.commerces, nombre), ...option('lieux', r.lieux, nombre), ...option('sorties', r.sorties, nombre), ...option('zones', r.zones, nombre), ...option('gares', r.gares, nombre) };
+  return { ...option('refuges', r.refuges, nombre), ...option('logements', r.logements, nombre), ...option('commerces', r.commerces, nombre), ...option('lieux', r.lieux, nombre), ...option('sorties', r.sorties, nombre), ...option('zones', r.zones, nombre), ...option('gares', r.gares, nombre), ...option('contacts', r.contacts, nombre) };
 };
 const origine = (v: unknown): NonNullable<Randonnee['origine']> => {
   const o = objet(v);

@@ -1,5 +1,5 @@
 // Demandes aux serveurs publics d'OpenStreetMap (API Overpass, ODbL), et lecture de ce que leurs fiches ont en commun.
-import type { Position } from '../../types';
+import type { Poi, Position } from '../../types';
 import { extraire } from '../geo';
 import { patienter } from '../http';
 import { emprises, jourDe } from './bdtopo';
@@ -32,6 +32,10 @@ export function telephoneDe(t: Record<string, string>): string | undefined {
   const tel = (t.phone ?? t['contact:phone'])?.split(';')[0]?.trim();
   return tel && /^\+?[\d ().-]{6,20}$/.test(tel) ? tel : undefined;
 }
+
+/** Numéros d'un hébergement : ceux de sa fiche, sinon celui d'OpenStreetMap. */
+export const telephonesDe = (p: Pick<Poi, 'fiche'>): string[] =>
+  p.fiche?.telephones.length ? p.fiche.telephones : p.fiche?.osm?.tel ? [p.fiche.osm.tel] : [];
 
 /** Un contrôle sur place compte plus que la dernière retouche de la fiche. */
 export const ficheLe = (e: Element): string | undefined =>

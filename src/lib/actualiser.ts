@@ -9,6 +9,7 @@ import { telechargerRelief } from './relief';
 import { distance, longueur } from './geo';
 import { direChangements, fusionner, portionDe, type Halte } from './ravitaillement';
 import { achatsEtArrets, commercesLeLong, toutLeLong } from './sources/commerces';
+import { reprendreContacts } from './sources/contacts';
 import { vientDOsm } from './sources/overpass';
 import { hebergementsLeLong } from './sources/logements';
 
@@ -56,7 +57,7 @@ export async function actualiser(id: string): Promise<Actualisation | null> {
     if (meteo.status === 'fulfilled') change.meteo = meteo.value;
     if (pois.status === 'fulfilled') {
       // Ceux d'OpenStreetMap sont lus à part, avec les commerces ; les bivouacs viennent de l'utilisateur.
-      const tous = [...pois.value.pois, ...actuelle.pois.filter((p) => vientDOsm(p) || estBivouac(p))].sort((a, b) => a.d - b.d);
+      const tous = [...reprendreContacts(pois.value.pois, actuelle.pois), ...actuelle.pois.filter((p) => vientDOsm(p) || estBivouac(p))].sort((a, b) => a.d - b.d);
       const restants = new Set(tous.map((p) => p.id));
       retirees = actuelle.pois.filter((p) => actuelle.nuits.includes(p.id) && !restants.has(p.id)).map((p) => p.nom);
       change.pois = tous;
@@ -94,10 +95,10 @@ export async function actualiser(id: string): Promise<Actualisation | null> {
 export async function actualiserCommerces(id: string): Promise<Randonnee | null> {
   const avant = await lireRandonnee(id);
   if (!avant) return null;
-  // Dans le doute, la demande la plus légère : commerces et arrêts de car.
+  // Dans le doute, la demande la plus légère : commerces, arrêts de car et contacts.
   if (!(await horsDeFrance(avant.ligne).catch(() => false))) {
-    const { commerces, arrets } = await achatsEtArrets(avant.ligne);
-    return (await modifierRandonnee(id, ({ releves }) => ({ commerces, arrets, releves: { ...releves, commerces: Date.now() } }))) ?? null;
+    const { commerces, arrets, avecContacts } = await achatsEtArrets(avant.ligne);
+    return (await modifierRandonnee(id, ({ releves, pois }) => ({ commerces, arrets, pois: avecContacts(pois), releves: { ...releves, commerces: Date.now(), contacts: Date.now() } }))) ?? null;
   }
   const lu = await toutLeLong(avant.ligne);
   return (await modifierRandonnee(id, (r) => {
@@ -108,7 +109,7 @@ export async function actualiserCommerces(id: string): Promise<Randonnee | null>
     return {
       commerces: lu.commerces, arrets: lu.arrets, pois, nuits: r.nuits.filter((n) => restants.has(n)),
       lieux: [...(r.lieux ?? []).filter((l) => !vientDOsm(l)), ...lu.lieux].sort((a, b) => a.d - b.d),
-      releves: { ...r.releves, commerces: Date.now() },
+      releves: { ...r.releves, commerces: Date.now(), contacts: Date.now() },
     };
   })) ?? null;
 }

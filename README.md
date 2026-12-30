@@ -144,7 +144,8 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
   La neige au sol est estimée (chute, puis fonte de 4 mm d'eau par degré et par jour) : un ordre de grandeur, pas un bulletin.
 - **Découper un grand itinéraire** : en morceaux de quelques jours, de gare à gare d'abord, d'un arrêt de car sinon.
 - **Idées par massif** : `src/lib/massifs.ts`, identifiants OpenStreetMap contrôlés un par un.
-- **Gîtes et campings** : IGN, à moins de 1 km, sans téléphone ni ouverture ; à appeler avant d'y compter. Les refuges non gardés connus du seul IGN
+- **Gîtes et campings** : IGN, à moins de 1 km, sans téléphone ni ouverture. OpenStreetMap complète
+  quand le nom ou l'endroit correspond (`src/lib/sources/contacts.ts`), en montrant le nom trouvé ; à appeler avant d'y compter. Les refuges non gardés connus du seul IGN
   sont laissés de côté. Un camping n'est jamais proposé d'office ni donné comme abri de secours.
 - **Cartes** : France (IGN), Espagne et Andorre (IGN espagnol). Seul ce plan marche hors ligne ; les autres fonds demandent du réseau.
   Niveaux 9 à 17, 12 000 images au plus.

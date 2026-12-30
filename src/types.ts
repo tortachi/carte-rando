@@ -20,12 +20,23 @@ export interface Poi {
   fiche?: Fiche;
 }
 
+/** Ce qu'OpenStreetMap sait d'un hébergement venu d'une autre source. */
+export interface ContactOsm {
+  /** Nom dans OpenStreetMap : montré, pour repérer un mauvais rapprochement. */
+  nom: string;
+  tel?: string;
+  site?: string;
+  horaires?: string;
+  majLe?: string;
+}
+
 export interface Fiche {
   acces?: string;
   remarque?: string;
   contact?: string;
   equipements: string[];
   telephones: string[];
+  osm?: ContactOsm;
   /** Dernière modification de la fiche (AAAA-MM-JJ). */
   majLe?: string;
 }
@@ -158,6 +169,8 @@ export interface Releves {
   cartes?: number | undefined;
   zones?: number;
   gares?: number;
+  /** Téléphones et horaires des hébergements dans OpenStreetMap. */
+  contacts?: number;
 }
 
 export interface Trace {

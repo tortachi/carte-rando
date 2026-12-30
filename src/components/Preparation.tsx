@@ -582,7 +582,7 @@ function MaRando({ rando, reglages, surReglages, surRando, surChangement, surSup
       <div className="ligne">
         <label>Départ à<input type="time" value={rando.heureDepart ?? '08:00'} onChange={(e) => e.target.value && modifier({ heureDepart: e.target.value })} /></label>
         <label>Départ le<input type="date" value={rando.depart ?? aujourdHui()} onChange={(e) => e.target.value && modifier({ depart: e.target.value })} /></label>
-        <button type="button" className="btn" onClick={() => { void rafraichir(); if (achats !== 'lecture' && (!rando.commerces || !rando.arrets || perimes(rando.releves?.commerces))) void lireCommerces(); }} disabled={enCours || arret !== null}>Actualiser les données</button>
+        <button type="button" className="btn" onClick={() => { void rafraichir(); if (achats !== 'lecture' && (!rando.commerces || !rando.arrets || !rando.releves?.contacts || perimes(rando.releves?.commerces))) void lireCommerces(); }} disabled={enCours || arret !== null}>Actualiser les données</button>
       </div>
       {actu && <p role="status">{actu}</p>}
       <Etapes rando={rando} reglages={reglages} relief={relief} />

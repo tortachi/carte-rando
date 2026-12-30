@@ -1,6 +1,7 @@
 // Épiceries, boulangeries, restaurants et cafés d'OpenStreetMap (ODbL), lus par l'API Overpass : l'IGN ne les recense pas.
 import type { Commerce, Lieu, PoiSurTrace, Position, Transport } from '../../types';
 import { creerProche } from './bdtopo';
+import { ajouterContacts, criteresContacts } from './contacts';
 import { criteresEtranger, trierEtranger } from './etranger';
 import { ficheLe, idOsm, interrogerOverpass, lieuDe, telephoneDe, type Element } from './overpass';
 import { criteresArrets, trierArrets } from './transports';
@@ -46,10 +47,10 @@ export async function commercesLeLong(ligne: Position[], portion?: { de: number;
   return trierCommerces(await interrogerOverpass(ligne, MARGE, criteres, portion), ligne);
 }
 
-/** Commerces et arrêts de car de tout le parcours, en une seule demande. */
-export async function achatsEtArrets(ligne: Position[]): Promise<{ commerces: Commerce[]; arrets: Transport[] }> {
-  const elements = await interrogerOverpass(ligne, MARGE, (cadre) => [...criteres(cadre), ...criteresArrets(cadre)]);
-  return { commerces: trierCommerces(elements, ligne), arrets: trierArrets(elements, ligne) };
+/** Commerces, arrêts de car et contacts des hébergements de tout le parcours, en une seule demande. */
+export async function achatsEtArrets(ligne: Position[]): Promise<{ commerces: Commerce[]; arrets: Transport[]; avecContacts: (pois: PoiSurTrace[]) => PoiSurTrace[] }> {
+  const elements = await interrogerOverpass(ligne, MARGE, (cadre) => [...criteres(cadre), ...criteresArrets(cadre), ...criteresContacts(cadre)]);
+  return { commerces: trierCommerces(elements, ligne), arrets: trierArrets(elements, ligne), avecContacts: (pois) => ajouterContacts(pois, elements) };
 }
 
 export function trierCommerces(elements: Element[], ligne: Position[]): Commerce[] {
