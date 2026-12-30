@@ -67,7 +67,8 @@ export function parKilometre(profil: PointProfil[], total: number, seuil = 8): F
 export function accesDe(ligne: Position[], total: number, transports: Transport[]): Acces[] {
   const boucle = distance(ligne[0]!, ligne.at(-1)!) < KM;
   const rang = { train: 0, bateau: 1, car: 2, bout: 3 };
-  const utiles = transports.filter((t) => !/touristique/i.test(t.nom) && !t.saisonnier);
+  // En chemin, un embarcadère est surtout celui d'une excursion ou d'une île voisine : il ne ramène pas chez soi.
+  const utiles = transports.filter((t) => !/touristique/i.test(t.nom) && !t.saisonnier && (t.type !== 'bateau' || t.depart || t.arrivee));
   const bout = (cle: 'depart' | 'arrivee', d: number, nom: string): Acces => {
     const pres = utiles
       .map((t) => ({ t, m: t[cle]?.pied ?? (Math.abs(t.d - d) < 1500 && t.ecart < 1000 ? t.ecart + Math.abs(t.d - d) : Infinity) }))
