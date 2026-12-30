@@ -22,7 +22,7 @@ describe('fiche d’un itinéraire', () => {
   const ligne = Array.from({ length: 41 }, (_, i): Position => [6.3, 44.9 - i * 0.009]);
   const t = (nom: string, type: Transport['type'], d: number, ecart: number, x: Partial<Transport> = {}): Transport => ({ id: nom, nom, type, position: [6.3, 44.7], d, ecart, ...x });
   it('garde un accès par endroit, le train d’abord, et décrit les bouts', () => {
-    const l = accesDe(ligne, longueur(ligne), [t('Gare A', 'train', 0, 400, { depart: { vol: 400, pied: 500 } }), t('Car', 'car', 20_000, 50), t('Gare B', 'train', 21_000, 900), t('Loin', 'train', 30_000, 9000), t('Gare Touristique', 'train', 30_000, 100)]);
+    const l = accesDe(ligne, longueur(ligne), [t('Gare A', 'train', 0, 400, { depart: { vol: 400, pied: 500 } }), t('Car', 'car', 20_000, 50), t('Gare B', 'train', 21_000, 900), t('Loin', 'train', 30_000, 9000), t('Gare Touristique', 'train', 30_000, 100), t('Excursions', 'bateau', 10_000, 50)]);
     expect(l.map((a) => [a.nom, a.type])).toEqual([['Gare A', 'train'], ['Gare B', 'train'], ['Arrivée', 'bout']]);
   });
   it('retrouve un accès sur le tracé d’aujourd’hui, sans se laisser prendre par une boucle', () => {
