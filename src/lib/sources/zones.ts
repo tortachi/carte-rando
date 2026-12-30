@@ -20,7 +20,7 @@ const RACCORD_M = 200;
 type Anneau = Position[];
 
 /** Polygones avec leurs trous, quel que soit le type de géométrie. */
-function polygones(g: Entite['geometry']): Anneau[][] {
+export function polygones(g: Entite['geometry']): Anneau[][] {
   if (g?.type === 'Polygon') return [g.coordinates as Anneau[]];
   return g?.type === 'MultiPolygon' ? (g.coordinates as Anneau[][]) : [];
 }

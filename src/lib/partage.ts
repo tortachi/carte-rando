@@ -1,5 +1,5 @@
 // Partage d'une rando préparée, par fichier : tout sauf les cartes, trop lourdes, à retélécharger.
-import type { Commerce, ContactOsm, CategorieLieu, Delicat, Desserte, Difficulte, Motif, Signalement, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Repere, Reservation, Sommet, Sortie, Trace, Transport, Zone } from '../types';
+import type { Commerce, ContactOsm, CategorieLieu, Delicat, Desserte, Difficulte, Motif, Parking, Signalement, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Repere, Reservation, Sommet, Sortie, Trace, Transport, Zone } from '../types';
 import type { Brouillon } from './dessin';
 import { noter } from './erreurs';
 import { longueur } from './geo';
@@ -163,6 +163,10 @@ const difficulte = (v: unknown): Difficulte => {
   const metres = liste(d.metres, 6).map(nombre);
   return metres.length === 6 ? { passages: liste(d.passages).map(delicat), metres } : invalide();
 };
+const parking = (v: unknown): Parking => {
+  const p = objet(v);
+  return { id: chaine(p.id), nom: chaine(p.nom), position: position(p.position), vol: nombre(p.vol), ...option('places', p.places, nombre), ...(typeof p.payant === 'boolean' ? { payant: p.payant } : {}), ...option('limite', p.limite, chaine) };
+};
 const reservation = (v: unknown): Reservation => {
   const r = objet(v);
   return {
@@ -181,7 +185,7 @@ const zone = (v: unknown): Zone => {
 };
 const releves = (v: unknown): Releves => {
   const r = objet(v);
-  return { ...option('refuges', r.refuges, nombre), ...option('logements', r.logements, nombre), ...option('commerces', r.commerces, nombre), ...option('lieux', r.lieux, nombre), ...option('sorties', r.sorties, nombre), ...option('zones', r.zones, nombre), ...option('gares', r.gares, nombre), ...option('contacts', r.contacts, nombre), ...option('sentiers', r.sentiers, nombre) };
+  return { ...option('refuges', r.refuges, nombre), ...option('logements', r.logements, nombre), ...option('commerces', r.commerces, nombre), ...option('lieux', r.lieux, nombre), ...option('sorties', r.sorties, nombre), ...option('zones', r.zones, nombre), ...option('gares', r.gares, nombre), ...option('contacts', r.contacts, nombre), ...option('sentiers', r.sentiers, nombre), ...option('parkings', r.parkings, nombre), ...option('estives', r.estives, nombre) };
 };
 const source = parmi<Trace['source']>('ign', 'waymarked', 'gpx', 'dessin');
 export const brouillon = (v: unknown): Brouillon => {
@@ -242,6 +246,8 @@ export function lireRando(r: Objet, id: string, creeLe: number): Randonnee {
     ...option('sommets', r.sommets, (v) => liste(v).map(sommet)),
     ...option('zones', r.zones, (v) => liste(v).map(zone)),
     ...option('difficulte', r.difficulte, difficulte),
+    ...option('parkings', r.parkings, (v) => ({ depart: liste(objet(v).depart).map(parking), arrivee: liste(objet(v).arrivee).map(parking) })),
+    ...option('estives', r.estives, (v) => liste(v).map((x) => ({ de: nombre(objet(x).de), a: nombre(objet(x).a) }))),
     ...option('commerces', r.commerces, (v) => liste(v).map(commerce)),
     ...option('gares', r.gares, (v) => liste(v).map(transport)),
     ...option('arrets', r.arrets, (v) => liste(v).map(transport)),

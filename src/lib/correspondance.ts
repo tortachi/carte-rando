@@ -34,3 +34,6 @@ const lieu = ([lon, lat]: Position): string => `${lat.toFixed(5)},${lon.toFixed(
 /** Trajets en transports, horaires compris, sur le site de Google : seule la position de la gare y est envoyée, au toucher. */
 export const lienTrajets = (t: Pick<Transport, 'position'>, sens: 'aller' | 'retour'): string =>
   `https://www.google.com/maps/dir/?api=1&${sens === 'aller' ? 'destination' : 'origin'}=${encodeURIComponent(lieu(t.position))}&travelmode=transit`;
+/** Mêmes précautions : rien n'est envoyé avant le toucher. */
+export const lienRoute = (p: Position): string => `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(lieu(p))}&travelmode=driving`;
+export const lienRetour = (de: Position, a: Position): string => `https://www.google.com/maps/dir/?api=1&origin=${encodeURIComponent(lieu(de))}&destination=${encodeURIComponent(lieu(a))}&travelmode=transit`;

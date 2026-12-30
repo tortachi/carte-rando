@@ -11,6 +11,8 @@
     "lint": "eslint . --max-warnings 0",
     "typecheck": "tsc",
     "gares": "node scripts/gares.ts",
+    "contours": "node scripts/contours.ts",
+    "bulletins": "node scripts/bulletins.ts",
     "catalogue": "vite build --config scripts/vite.config.ts && node node_modules/.catalogue/catalogue.js"
   },
   "dependencies": {

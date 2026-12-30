@@ -2,6 +2,7 @@
 import type { Randonnee, Reglages, Transport } from '../types';
 import { avisBivouac } from './bivouac';
 import { gareProche } from './correspondance';
+import { avisAlertes, type Connues } from './avisDuJour';
 import { ajouterJours, formaterJour } from './dates';
 import { delicatsDevant, direConnu, niveauMax, NIVEAUX, nomDelicat, partConnue, serieux } from './difficulte';
 import { sansTrain } from './desserte';
@@ -14,7 +15,7 @@ import { aSurveiller, meteoNuit, peuSure, risquesNuit, vieille } from './meteo';
 
 export type Etat = 'manque' | 'attention' | 'bon' | 'attente';
 /** Ce que fait le bouton : agir tout de suite, ou mener à la bonne partie de l'écran. */
-export type Action = 'cartes' | 'actualiser' | 'sauvegarder' | 'gps' | 'nuits' | 'jour' | 'etapes' | 'acces' | 'sac' | 'lieux' | 'reservations' | 'difficulte';
+export type Action = 'cartes' | 'actualiser' | 'sauvegarder' | 'gps' | 'nuits' | 'jour' | 'etapes' | 'acces' | 'sac' | 'lieux' | 'reservations' | 'difficulte' | 'alertes';
 
 export interface Point {
   id: string;
@@ -178,7 +179,7 @@ function controlerTrajet(rando: Randonnee, etapes: Etape[]): Point {
 }
 
 /** `sac` : affaires cochées, et total. */
-export function controler(rando: Randonnee, reglages: Reglages, tel: Telephone, sac: { faits: number; nombre: number }, jour: string, maintenant = Date.now()): Point[] {
+export function controler(rando: Randonnee, reglages: Reglages, tel: Telephone, sac: { faits: number; nombre: number }, jour: string, maintenant = Date.now(), alertes?: Connues): Point[] {
   const etapes = etapesDe(rando, reglages);
   const { manquantes, sauvegarde, horsLigne, position } = tel;
   const points: Point[] = [
@@ -195,6 +196,7 @@ export function controler(rando: Randonnee, reglages: Reglages, tel: Telephone, 
     controlerNuits(rando, etapes, reglages),
     ...controlerReservations(rando, reglages),
     controlerMeteo(rando, etapes, jour, maintenant),
+    ...(alertes ? avisAlertes(rando, etapes.at(-1)!.date, alertes, maintenant).map((p): Point => ({ ...p, action: 'alertes' })) : []),
     ...(rando.difficulte ? [controlerDifficulte(rando)] : []),
     ...(rando.lieux ? [controlerEau(rando, etapes, reglages)] : []),
     ...(rando.gares ? [controlerTrajet(rando, etapes)] : []),

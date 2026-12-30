@@ -1,0 +1,48 @@
+# Bulletins du jour : vigilance et risque d'avalanche de Météo-France, rassemblés par scripts/bulletins.ts et publiés
+# sur la branche « bulletins ». Carte rando et la carte de Tignes – Val d'Isère lisent ce fichier, sans contacter Météo-France.
+#
+# La branche ne garde qu'un commit, remplacé à chaque fois : le site n'est pas republié, aucune mise à jour n'est déclenchée.
+# GitHub peut retarder ces tâches de quelques minutes, et les suspend après 60 jours sans activité sur le dépôt : l'appli
+# dit alors que la carte est ancienne, sans la montrer comme valable.
+name: Bulletins du jour
+
+on:
+  schedule:
+    - cron: '11 * * * *'
+  push:
+    branches: [main]
+    paths: [scripts/bulletins.ts, .github/workflows/bulletins.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: bulletins
+  cancel-in-progress: false
+
+jobs:
+  publier:
+    if: github.repository == 'tortachi/carte-rando'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Lire les bulletins
+        env:
+          METEOFRANCE_API_KEY: ${{ secrets.METEOFRANCE_API_KEY }}
+        run: |
+          git fetch -q --depth 1 origin bulletins && git show FETCH_HEAD:bulletins.json > "$RUNNER_TEMP/avant.json" || rm -f "$RUNNER_TEMP/avant.json"
+          node --experimental-strip-types scripts/bulletins.ts "$RUNNER_TEMP/bulletins.json" "$RUNNER_TEMP/avant.json"
+      - name: Publier sur la branche bulletins
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -q --orphan publication
+          cp "$RUNNER_TEMP/bulletins.json" bulletins.json
+          git add bulletins.json
+          git commit -q -m "Bulletins du jour"
+          git push -q -f origin HEAD:refs/heads/bulletins

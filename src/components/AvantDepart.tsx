@@ -5,6 +5,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { allerA } from './Partie';
 import { aujourdHui } from '../lib/dates';
 import { lireValeur } from '../lib/db';
+import type { EtatBulletins } from '../hooks/useBulletins';
 import { controler, type Action, type Etat, type Point, type Telephone } from '../lib/pret';
 import { compterSac } from '../lib/sac';
 import { exporterSauvegarde } from '../lib/sauvegarde';
@@ -12,7 +13,7 @@ import type { Randonnee, Reglages } from '../types';
 
 const BOUTONS: Record<Action, string> = {
   cartes: 'Télécharger', actualiser: 'Actualiser', sauvegarder: 'Sauvegarder', gps: 'Essayer le GPS',
-  nuits: 'Voir mes nuits', jour: 'Choisir le jour', etapes: 'Voir mes étapes', acces: 'Voir les gares', sac: 'Ouvrir mon sac', lieux: 'Voir les points d’eau', reservations: 'Voir mes réservations', difficulte: 'Voir les passages',
+  nuits: 'Voir mes nuits', jour: 'Choisir le jour', etapes: 'Voir mes étapes', acces: 'Voir les gares', sac: 'Ouvrir mon sac', lieux: 'Voir les points d’eau', reservations: 'Voir mes réservations', difficulte: 'Voir les passages', alertes: 'Voir les alertes',
 };
 const SIGNES: Record<Etat, string> = { manque: '❌', attention: '⚠️', bon: '✅', attente: '⏳' };
 const LUS: Record<Etat, string> = { manque: 'À régler', attention: 'À vérifier', bon: 'En ordre', attente: 'En cours' };
@@ -23,6 +24,7 @@ const versPartie = (a: Action) => allerA(a === 'jour' ? 'prep-etapes' : a === 'l
 interface Props {
   rando: Randonnee;
   reglages: Reglages;
+  alertes: EtatBulletins;
   manquantes: number | null;
   tropGrand: boolean;
   /** Résultat du dernier téléchargement ou de la dernière lecture. */
@@ -33,7 +35,7 @@ interface Props {
   surActualiser: () => void;
 }
 
-export default function AvantDepart({ rando, reglages, manquantes, tropGrand, message, occupe, surCartes, surActualiser }: Props) {
+export default function AvantDepart({ rando, reglages, alertes: { bulletins, territoires }, manquantes, tropGrand, message, occupe, surCartes, surActualiser }: Props) {
   const [tel, setTel] = useState<Omit<Telephone, 'manquantes' | 'tropGrand'>>({});
   const [etat, setEtat] = useState('');
   const [sauve, setSauve] = useState(false);
@@ -57,7 +59,7 @@ export default function AvantDepart({ rando, reglages, manquantes, tropGrand, me
   }, []);
 
   const jour = aujourdHui();
-  const points = useMemo(() => controler(rando, reglages, { ...tel, manquantes, tropGrand }, compterSac(rando, reglages), jour), [rando, reglages, tel, manquantes, tropGrand, jour]);
+  const points = useMemo(() => controler(rando, reglages, { ...tel, manquantes, tropGrand }, compterSac(rando, reglages), jour, Date.now(), { bulletins, territoires }), [rando, reglages, tel, manquantes, tropGrand, jour, bulletins, territoires]);
 
   function essayerGps() {
     setEtat('Recherche du GPS…');

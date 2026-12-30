@@ -220,6 +220,8 @@ export interface Releves {
   contacts?: number;
   /** Difficulté des sentiers. */
   sentiers?: number;
+  parkings?: number;
+  estives?: number;
 }
 
 export interface Trace {
@@ -279,6 +281,9 @@ export interface Randonnee {
   /** Lue dans OpenStreetMap ; absente tant qu'elle ne l'a pas été. */
   difficulte?: Difficulte;
   reservations?: Reservation[];
+  parkings?: { depart: Parking[]; arrivee: Parking[] };
+  /** Alpages et landes pâturées traversés, en mètres depuis le départ. */
+  estives?: { de: number; a: number }[];
   /** Un proche appellera les secours à partir de cet instant (ms), sans nouvelles. */
   prevenu?: number | undefined;
   /** Gares et embarcadères de l'IGN ; arrêts d'OpenStreetMap, lus avec les commerces. */
@@ -319,6 +324,20 @@ export interface Reservation {
   /** En euros. */
   prix?: number;
   note?: string;
+}
+
+/** Parking près d'un bout du parcours. */
+export interface Parking {
+  id: string;
+  nom: string;
+  position: Position;
+  /** Distance au bout du parcours, à vol d'oiseau. */
+  vol: number;
+  places?: number;
+  /** Absent : OpenStreetMap ne le dit pas. */
+  payant?: boolean;
+  /** Durée maximale, telle qu'écrite dans OpenStreetMap. */
+  limite?: string;
 }
 
 export interface Sommet {

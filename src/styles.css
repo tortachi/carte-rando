@@ -22,7 +22,7 @@ h3 { font-size: 16px; margin: 18px 0 6px; }
 main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .zone { container-type: size; position: relative; flex: 1 1 50%; min-height: 0; }
 .carte { position: absolute; inset: 0; }
-.panneau { flex: 1 1 50%; overflow: auto; background: var(--panneau); padding: 8px 14px max(14px, env(safe-area-inset-bottom)); }
+.panneau { position: relative; flex: 1 1 50%; overflow: auto; background: var(--panneau); padding: 8px 14px max(14px, env(safe-area-inset-bottom)); }
 @media (min-width: 760px) { main { flex-direction: row-reverse; } .panneau { flex: 0 0 400px; } .zone { flex: 1; } }
 .btn { gap: 8px; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--foret); border-radius: 8px; background: var(--panneau); color: var(--foret); font: 600 15px var(--police); cursor: pointer; }
 .btn.main { background: var(--foret); color: var(--sur-foret); }

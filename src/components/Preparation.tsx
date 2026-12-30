@@ -1,16 +1,19 @@
 // Préparation, avec réseau : chercher ou importer un tracé, choisir la portion et les nuits.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { DureeCherchee, Position, Randonnee, Trace } from '../types';
+import Alertes, { resumerAlertes } from './Alertes';
 import AvantDepart from './AvantDepart';
 import Partie, { allerA } from './Partie';
 import PartagerLien from './PartagerLien';
-import { actualiser, actualiserCommerces, actualiserDifficulte, revoirVillage } from '../lib/actualiser';
+import { actualiser, actualiserCommerces, actualiserDifficulte, actualiserParkings, revoirVillage } from '../lib/actualiser';
+import { direAvalanches } from '../lib/avisDuJour';
 import { aujourdHui } from '../lib/dates';
 import { useFigee } from '../hooks/useFigee';
 import { noter, noterDans } from '../lib/erreurs';
 import { auPlus } from '../lib/http';
 import { compterManquantes, tuilesPour } from '../lib/cartes';
 import { garderReserve, type Reserve } from '../lib/reserve';
+import { useBulletins } from '../hooks/useBulletins';
 import { useEcranAllume } from '../hooks/useEcranAllume';
 import { associerTuiles, enregistrerRandonnee, enregistrerTuile, lireRelief, modifierRandonnee, supprimerCartes, tuilePresente } from '../lib/db';
 import { extraireProfil, profilDepuisAltitudes, profilIgn } from '../lib/elevation';
@@ -64,6 +67,8 @@ import Bilan from './Bilan';
 import Reperes, { type Poser } from './Reperes';
 import Reservations from './Reservations';
 import Sac from './Sac';
+import Troupeaux from './Troupeaux';
+import Voiture from './Voiture';
 import Sauvegarde from './Sauvegarde';
 import Sources from './Sources';
 import Zones from './Zones';
@@ -463,7 +468,7 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
   const tente = useRef(false);
   useEffect(() => {
     const { rando: r, rafraichir: lire } = actuelle.current;
-    if (tente.current || !navigator.onLine || (r.lieux && r.releves?.lieux && r.sorties && r.zones && r.gares && r.sommets && r.releves?.logements && r.releves.relief)) return;
+    if (tente.current || !navigator.onLine || (r.lieux && r.releves?.lieux && r.sorties && r.zones && r.gares && r.sommets && r.estives && r.releves?.logements && r.releves.relief)) return;
     tente.current = true;
     void lire();
   }, []);
@@ -496,19 +501,38 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
       if (affichee.current) setChemin('echec');
     }
   }
+  const [garer, setGarer] = useState<'' | 'lecture' | 'echec'>('');
+  async function lireParkings() {
+    setGarer('lecture');
+    try {
+      const maj = await actualiserParkings(rando.id);
+      await surChangement();
+      if (!affichee.current) return;
+      if (maj) surRando(maj);
+      setGarer('');
+    } catch (e) {
+      noter('parkings', e);
+      if (affichee.current) setGarer('echec');
+    }
+  }
   /** L'une après l'autre : ce sont les mêmes serveurs, vite débordés. */
   async function lireOsm() {
     if (achats !== 'lecture' && (!rando.commerces || !rando.arrets || !rando.releves?.contacts || perimes(rando.releves?.commerces))) await lireCommerces();
     if (affichee.current && chemin !== 'lecture' && (!rando.difficulte || perimes(rando.releves?.sentiers))) await lireDifficulte();
+    if (affichee.current && garer !== 'lecture' && (!rando.parkings || perimes(rando.releves?.parkings))) await lireParkings();
   }
   const achatsTentes = useRef(false);
   useEffect(() => {
-    if (achatsTentes.current || !navigator.onLine || (actuelle.current.rando.commerces && actuelle.current.rando.difficulte)) return;
+    if (achatsTentes.current || !navigator.onLine || (actuelle.current.rando.commerces && actuelle.current.rando.difficulte && actuelle.current.rando.parkings)) return;
     achatsTentes.current = true;
     void actuelle.current.lireOsm();
   }, []);
 
   const { ligne } = useFigee(rando);
+  const alertes = useBulletins(ligne);
+  // À la minute : assez pour les alertes, sans redessiner à chaque geste.
+  const suivi = { rando, alertes, dernier: etapes.at(-1)!.date, maintenant: Math.floor(Date.now() / 60_000) * 60_000 };
+  const avalanches = useMemo(() => direAvalanches(alertes, suivi.maintenant), [alertes, suivi.maintenant]);
   const [relief, setRelief] = useState<Relief | null>(null);
   useEffect(() => {
     let abandonne = false;
@@ -734,7 +758,8 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
         <button type="button" className="btn" onClick={() => { void rafraichir(); void lireOsm(); }} disabled={enCours || arret !== null}>Actualiser les données</button>
       </div>
       {actu && <p role="status">{actu}</p>}
-      <AvantDepart rando={rando} reglages={reglages} manquantes={arret ? null : manquantes} tropGrand={tuiles.length > maxTuiles} message={[cartes, actu].filter(Boolean).join(' ')} occupe={enCours || arret !== null} surCartes={() => void telechargerCartes()} surActualiser={() => void rafraichir()} />
+      <AvantDepart rando={rando} reglages={reglages} alertes={alertes} manquantes={arret ? null : manquantes} tropGrand={tuiles.length > maxTuiles} message={[cartes, actu].filter(Boolean).join(' ')} occupe={enCours || arret !== null} surCartes={() => void telechargerCartes()} surActualiser={() => void rafraichir()} />
+      <Partie rando={rando.id} id="prep-alertes" icone="alerte" titre="Alertes du jour" resume={resumerAlertes(suivi)}><Alertes {...suivi} /></Partie>
 
       <Partie rando={rando.id} id="prep-nuits" icone="nuit" titre="Mes nuits" resume={nuits ? `${nuits} nuit${nuits > 1 ? 's' : ''} prévue${nuits > 1 ? 's' : ''}` : refuges.length ? `aucune choisie, ${refuges.length} endroits connus` : 'aucun endroit connu'} ouverte={!nuits}>
         <div className="ligne">
@@ -825,9 +850,10 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
           <h4>Difficulté et passages délicats</h4>
           <Difficulte donnees={rando.difficulte} total={total} etat={chemin} surLire={() => void lireDifficulte()} />
         </div>
-        {(rando.zones || rando.pentes) && <h4>Attention</h4>}
+        {(rando.zones || rando.pentes || rando.estives) && <h4>Attention</h4>}
         {rando.zones && <Zones zones={rando.zones} />}
-        {rando.pentes && <PentesRaides pentes={rando.pentes} />}
+        {rando.estives && (rando.estives.length > 0 || alertes.territoires?.departements.length !== 0) && <Troupeaux estives={rando.estives} />}
+        {rando.pentes && <PentesRaides pentes={rando.pentes} avalanches={avalanches} />}
       </Partie>
       <Partie rando={rando.id} id="prep-prevenir" icone="partage" titre="Prévenir un proche" resume={rappel(rando.prevenu) ? `sans nouvelles : secours le ${direInstant(new Date(rando.prevenu!))}` : 'itinéraire, retour prévu, quand s’inquiéter'}>
         <Prevenir key={rando.id} rando={rando} reglages={reglages} surModifier={modifier} />
@@ -835,7 +861,7 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
       <Partie rando={rando.id} id="prep-reperes" icone="repere" titre="Mes repères" resume={rando.reperes?.length ? `${rando.reperes.length} posé${rando.reperes.length > 1 ? 's' : ''}` : 'bivouac, source, danger : à noter soi-même'}>
         <Reperes key={rando.id} rando={rando} surModifier={modifier} surPoser={surPoser} surCentrer={surCentrer} />
       </Partie>
-      <div id="prep-acces"><Acces rando={rando} reglages={reglages} total={total} surCreer={ouvrirNouvelle} /></div>
+      <div id="prep-acces"><Acces rando={rando} reglages={reglages} total={total} surCreer={ouvrirNouvelle} /><Voiture rando={rando} etat={garer} surLire={() => void lireParkings()} /></div>
       <div id="prep-sac"><Sac rando={rando} reglages={reglages} surModifier={modifier} /></div>
       <Partie rando={rando.id} id="prep-fichiers" icone="fichier" titre="Fichiers et sources" resume="variante, GPX, imprimer, partager, retirer">
         <button type="button" className="btn" disabled={arret !== null} onClick={() => surDessiner({ nom: rando.nom.replace(/ \([\d\s,.]+ k?m\)$/, ''), source: rando.origine?.source ?? 'gpx', morceaux: [rando.ligne], ...(rando.gr ? { ref: `GR ${rando.gr}` } : {}) })}><Icone nom="tracer" />Faire une variante</button>
