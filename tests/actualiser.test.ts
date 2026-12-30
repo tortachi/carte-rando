@@ -37,3 +37,17 @@ it('garde l’ancienne liste de commerces si le service ne répond pas', async (
   vi.stubGlobal('fetch', async () => new Response(JSON.stringify({ elements: [] })));
   expect((await actualiserCommerces('a'))?.commerces).toEqual([]);
 });
+it('enregistre chaque donnée dès qu’elle arrive, sans attendre la plus lente', async () => {
+  await enregistrerRandonnee({ ...rando, id: 'lent' });
+  let debloquer = () => {};
+  const bloque = new Promise<never>((_, ko) => { debloquer = () => ko(new TypeError('coupé')); });
+  vi.stubGlobal('fetch', vi.fn().mockImplementation((url: string) =>
+    url.includes('open-meteo') ? bloque
+      : Promise.resolve(url.includes('refuges.info') || url.includes('patrinat') ? { ok: true, status: 200, json: async () => ({ features: [] }) } : { ok: false, status: 500 })));
+  let zones: unknown;
+  const fini = actualiser('lent', (r) => { zones = r.zones; });
+  await vi.waitFor(() => expect(zones).toEqual([]));
+  expect((await lireRandonnee('lent'))?.zones).toEqual([]);
+  debloquer();
+  expect((await fini)?.echecs).toContain('météo');
+});

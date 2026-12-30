@@ -4,12 +4,12 @@ import { avisBivouac, creerBivouac, joursPossibles, TITRES_AVIS } from '../lib/b
 import { interditsLocaux, REGLES_LOCALES_RELEVEES_LE } from '../lib/reglesLocales';
 import type { PoiSurTrace, Randonnee, Reglages } from '../types';
 
-/** `bref` : la règle générale, la même partout, est écrite une seule fois ailleurs. */
+/** `bref` : la règle générale (sans source propre), la même partout, est écrite une seule fois ailleurs. */
 export function AvisBivouac({ rando, d, reglages, bref = false }: { rando: Randonnee; d: number; reglages: Reglages; bref?: boolean }) {
   const avis = useMemo(() => avisBivouac(rando, d, reglages), [rando.ligne, rando.profil, rando.zones, rando.sorties, rando.depart, rando.nuits, d, reglages]);
   return (
     <span className={avis.etat === 'interdit' ? 'trop' : 'note'}>
-      <strong>{TITRES_AVIS[avis.etat]}.</strong> {bref && avis.etat === 'libre' ? 'Règle générale plus bas.' : avis.texte}{avis.lien && <> <a href={avis.lien} target="_blank" rel="noopener noreferrer">Source</a></>}
+      <strong>{TITRES_AVIS[avis.etat]}.</strong> {bref && avis.etat === 'libre' && !avis.lien ? 'Règle générale plus bas.' : avis.texte}{avis.lien && <> <a href={avis.lien} target="_blank" rel="noopener noreferrer">Source</a></>}
     </span>
   );
 }

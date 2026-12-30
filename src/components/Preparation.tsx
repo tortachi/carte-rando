@@ -456,7 +456,7 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
     setEnCours(true);
     setActu('Lecture des refuges, lieux, échappatoires, zones réglementées, gares, relief et météo…');
     try {
-      const bilan = await actualiser(rando.id);
+      const bilan = await actualiser(rando.id, (r) => affichee.current && surRando(r));
       if (!bilan) return;
       await surChangement();
       if (!affichee.current) return;

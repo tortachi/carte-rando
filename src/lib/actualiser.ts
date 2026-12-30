@@ -21,26 +21,48 @@ export interface Actualisation {
   retirees: string[];
 }
 
-export async function actualiser(id: string): Promise<Actualisation | null> {
+/** Chaque donnée est enregistrée dès qu'elle arrive, et `surPartiel` prévenu : une seule réponse lente ne retient pas les autres. */
+export async function actualiser(id: string, surPartiel?: (r: Randonnee) => void): Promise<Actualisation | null> {
   const avant = await lireRandonnee(id);
   if (!avant) return null;
   const reliefManquant = !avant.profil.some((p) => p.alt !== null);
   const relief = reliefManquant ? await profilIgn(avant.ligne).catch(() => null) : null;
+  let retirees: string[] = [];
+
+  /** Relue dans la même opération : la rando a pu changer pendant la requête. */
+  const garder = async (faire: (actuelle: Randonnee, lu: number) => Partial<Randonnee>) => {
+    const r = await modifierRandonnee(id, (actuelle) => faire(actuelle, Date.now()));
+    if (r) surPartiel?.(r);
+  };
+  if (relief) await garder(() => ({ profil: relief }));
+
   const [pois, meteo, lieux, sorties, terrain, zones, gares] = await Promise.allSettled([
-    hebergementsLeLong(avant.ligne, avant.pois),
-    releverMeteo(pointsHauts(avant.ligne, relief ?? avant.profil)),
-    calculerLieux(avant.ligne),
-    calculerSorties(avant.ligne),
-    telechargerRelief(avant.ligne, reliefPresent, enregistrerRelief),
-    calculerZones(avant.ligne),
-    calculerGares(avant.ligne),
+    hebergementsLeLong(avant.ligne, avant.pois).then(async (lus) => {
+      await garder((actuelle, lu) => {
+        // Ceux d'OpenStreetMap sont lus à part, avec les commerces ; les bivouacs viennent de l'utilisateur.
+        const tous = [...reprendreContacts(lus.pois, actuelle.pois), ...actuelle.pois.filter((p) => vientDOsm(p) || estBivouac(p))].sort((a, b) => a.d - b.d);
+        const restants = new Set(tous.map((p) => p.id));
+        retirees = actuelle.pois.filter((p) => actuelle.nuits.includes(p.id) && !restants.has(p.id)).map((p) => p.nom);
+        return {
+          pois: tous, nuits: actuelle.nuits.filter((n) => restants.has(n)),
+          releves: { ...actuelle.releves, refuges: lu, ...(lus.ignLu ? { logements: lu } : {}) },
+        };
+      });
+      return lus.ignLu;
+    }),
+    releverMeteo(pointsHauts(avant.ligne, relief ?? avant.profil)).then((v) => garder(() => ({ meteo: v }))),
+    calculerLieux(avant.ligne).then((v) => garder(({ lieux: anciens = [], releves }, lu) => ({ lieux: [...v, ...anciens.filter(vientDOsm)].sort((a, b) => a.d - b.d), releves: { ...releves, lieux: lu } }))),
+    calculerSorties(avant.ligne).then((v) => garder(({ releves }, lu) => ({ sorties: v, releves: { ...releves, sorties: lu } }))),
+    // Le terrain ne change pas : on garde la date du premier téléchargement.
+    telechargerRelief(avant.ligne, reliefPresent, enregistrerRelief).then(() => garder(({ releves }, lu) => ({ releves: { ...releves, relief: releves?.relief ?? lu } }))),
+    calculerZones(avant.ligne).then((v) => garder(({ releves }, lu) => ({ zones: v, releves: { ...releves, zones: lu } }))),
+    calculerGares(avant.ligne).then((v) => garder(({ releves }, lu) => ({ gares: v, releves: { ...releves, gares: lu } }))),
   ]);
 
   const echecs: string[] = [];
-  let retirees: string[] = [];
   if (!relief && reliefManquant) echecs.push('relief');
   if (pois.status === 'rejected') echecs.push('refuges');
-  else if (!pois.value.ignLu) echecs.push('gîtes et campings');
+  else if (!pois.value) echecs.push('gîtes et campings');
   if (meteo.status === 'rejected') echecs.push('météo');
   if (lieux.status === 'rejected') echecs.push('lieux à voir');
   if (sorties.status === 'rejected') echecs.push('échappatoires');
@@ -48,48 +70,11 @@ export async function actualiser(id: string): Promise<Actualisation | null> {
   if (zones.status === 'rejected') echecs.push('zones réglementées');
   if (gares.status === 'rejected') echecs.push('gares');
 
-  // Relue dans la même opération : les nuits ont pu changer pendant les requêtes.
-  const rando = await modifierRandonnee(id, (actuelle) => {
-    const lu = Date.now();
-    const releves = { ...actuelle.releves };
-    const change: Partial<Randonnee> = { manques: actuelle.manques.filter((m) => echecs.includes(m)) };
-    if (relief) change.profil = relief;
-    if (meteo.status === 'fulfilled') change.meteo = meteo.value;
-    if (pois.status === 'fulfilled') {
-      // Ceux d'OpenStreetMap sont lus à part, avec les commerces ; les bivouacs viennent de l'utilisateur.
-      const tous = [...reprendreContacts(pois.value.pois, actuelle.pois), ...actuelle.pois.filter((p) => vientDOsm(p) || estBivouac(p))].sort((a, b) => a.d - b.d);
-      const restants = new Set(tous.map((p) => p.id));
-      retirees = actuelle.pois.filter((p) => actuelle.nuits.includes(p.id) && !restants.has(p.id)).map((p) => p.nom);
-      change.pois = tous;
-      change.nuits = actuelle.nuits.filter((n) => restants.has(n));
-    }
-    if (pois.status === 'fulfilled') {
-      releves.refuges = lu;
-      if (pois.value.ignLu) releves.logements = lu;
-    }
-    if (lieux.status === 'fulfilled') {
-      change.lieux = [...lieux.value, ...(actuelle.lieux ?? []).filter(vientDOsm)].sort((a, b) => a.d - b.d);
-      releves.lieux = lu;
-    }
-    if (sorties.status === 'fulfilled') {
-      change.sorties = sorties.value;
-      releves.sorties = lu;
-    }
-    if (zones.status === 'fulfilled') {
-      change.zones = zones.value;
-      releves.zones = lu;
-    }
+  const rando = await modifierRandonnee(id, (actuelle) => ({
+    manques: actuelle.manques.filter((m) => echecs.includes(m)),
     // Randos préparées avant que les deux passages d'un aller-retour ne soient comptés.
-    if (actuelle.commerces) change.commerces = passagesCommerces(actuelle.ligne, actuelle.commerces);
-    if (gares.status === 'fulfilled') {
-      change.gares = gares.value;
-      releves.gares = lu;
-    }
-    // Le terrain ne change pas : on garde la date du premier téléchargement.
-    if (terrain.status === 'fulfilled') releves.relief ??= lu;
-    change.releves = releves;
-    return change;
-  });
+    ...(actuelle.commerces ? { commerces: passagesCommerces(actuelle.ligne, actuelle.commerces) } : {}),
+  }));
   return rando ? { rando, echecs, retirees } : null;
 }
 
