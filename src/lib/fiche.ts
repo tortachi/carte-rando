@@ -1,6 +1,7 @@
 // Résumé d'un long itinéraire, kilomètre par kilomètre : de quoi le découper et le comparer aux autres sans tout relire.
 import type { PointProfil, Position, Reglages, Transport } from '../types';
 import { distance, longueur, positionA, projeter } from './geo';
+import { freinage } from './temps';
 
 export type EtatTente = 'permis' | 'libre' | 'verifier' | 'interdit';
 
@@ -98,7 +99,10 @@ export function creerFiche(ligne: Position[], profil: PointProfil[], transports:
 /** Heures de marche cumulées à chaque kilomètre. */
 export function heuresCumulees(f: FicheItineraire, r: Pick<Reglages, 'vitesseKmh' | 'monteeMh'>): number[] {
   const h = [0];
-  f.km.forEach(([, plus], i) => h.push(h[i]! + (Math.min(KM, f.total - i * KM) / KM) / r.vitesseKmh + plus / r.monteeMh));
+  f.km.forEach(([, plus, moins], i) => {
+    const metres = Math.min(KM, f.total - i * KM);
+    h.push(h[i]! + metres / 1000 / r.vitesseKmh + plus / r.monteeMh + freinage(metres, moins, r));
+  });
   return h;
 }
 

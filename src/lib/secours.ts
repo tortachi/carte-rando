@@ -5,14 +5,14 @@ import { formaterInstant } from './dates';
 import type { PointJournal } from './db';
 import { positionA, projeter } from './geo';
 import type { Releve } from './gps';
-import { altitudeA, tempsRestant, type Restant } from './temps';
+import { altitudeA, freinageSur, tempsRestant, type Restant } from './temps';
 
 type Allure = Pick<Reglages, 'vitesseKmh' | 'monteeMh'>;
 
 /** Temps pour revenir sur ses pas de `de` à `a` : ce qu'on avait descendu se remonte. */
 export function tempsRetour(profil: PointProfil[], de: number, a: number, allure: Allure): Restant {
   const t = tempsRestant(profil, a, de, allure);
-  return { ...t, plus: t.moins, moins: t.plus, heures: t.metres / 1000 / allure.vitesseKmh + t.moins / allure.monteeMh };
+  return { ...t, plus: t.moins, moins: t.plus, heures: t.metres / 1000 / allure.vitesseKmh + t.moins / allure.monteeMh + (t.reliefConnu ? freinageSur(profil, a, de, allure, true) : 0) };
 }
 
 export interface Repli extends Restant {

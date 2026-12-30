@@ -64,7 +64,7 @@ export function versLieu(e: Element, proche: ReturnType<typeof creerProche>): Li
   const ici = proche(position);
   if (!ici || ici.ecart > MARGE_LIEU) return null;
   const majLe = ficheLe(e);
-  return { id: idOsm(e), nom: nom ?? majuscule(NOMS_LIEUX[nature]!), categorie, nature: NOMS_LIEUX[nature]!, position, ...ici, ...(majLe ? { majLe } : {}) };
+  return { id: idOsm(e), nom: nom ?? majuscule(NOMS_LIEUX[nature]!), categorie, nature: NOMS_LIEUX[nature]!, position, ...ici, ...(nature === 'drinking_water' || (categorie === 'eau' && t.drinking_water === 'yes') ? { potable: true } : {}), ...(majLe ? { majLe } : {}) };
 }
 
 export function trierEtranger(elements: Element[], ligne: Position[]): { pois: PoiSurTrace[]; lieux: Lieu[] } {

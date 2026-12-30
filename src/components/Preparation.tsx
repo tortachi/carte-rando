@@ -358,7 +358,7 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
   // Lieux, échappatoires et relief : lus une fois d'office, dès qu'il y a du réseau.
   const tente = useRef(false);
   useEffect(() => {
-    if (tente.current || !navigator.onLine || (rando.lieux && rando.sorties && rando.zones && rando.gares && rando.releves?.logements && rando.releves.relief)) return;
+    if (tente.current || !navigator.onLine || (rando.lieux && rando.releves?.lieux && rando.sorties && rando.zones && rando.gares && rando.releves?.logements && rando.releves.relief)) return;
     tente.current = true;
     void rafraichir();
   }, []);

@@ -5,7 +5,7 @@ import { estFerme, horsChemin, versTrace } from '../lib/dessin';
 import { enchainer } from '../lib/gareAGare';
 import { longueur } from '../lib/geo';
 import { chercherLieu, type Toponyme } from '../lib/sources/toponymes';
-import { denivele, formaterDistance, formaterDuree } from '../lib/temps';
+import { denivele, formaterDistance, formaterDuree, tempsRestant } from '../lib/temps';
 import type { Position, Reglages, Trace } from '../types';
 
 interface Props {
@@ -52,8 +52,10 @@ export default function Dessiner({ etat, reglages, surCentrer, surFini }: Props)
   const metres = useMemo(() => longueur(ligne), [ligne]);
   const releves = dessin.troncons.every((t) => t.profil);
   const sansRelief = dessin.troncons.some((t) => t.profil && !t.profil.some((p) => p.alt !== null));
-  const { plus, moins } = useMemo(() => denivele(enchainer(dessin.troncons.map((t) => ({ ligne: t.ligne, profil: t.profil ?? [] }))).profil.map((p) => p.alt)), [dessin]);
-  const heures = metres / 1000 / reglages.vitesseKmh + plus / reglages.monteeMh;
+  const { plus, moins, heures } = useMemo(() => {
+    const { profil } = enchainer(dessin.troncons.map((t) => ({ ligne: t.ligne, profil: t.profil ?? [] })));
+    return { ...denivele(profil.map((p) => p.alt)), heures: tempsRestant(profil, 0, metres, reglages).heures };
+  }, [dessin, metres, reglages]);
   const droit = horsChemin(dessin);
   const fini = variante?.ligne ?? (base ? null : ligne);
   const n = dessin.points.length;

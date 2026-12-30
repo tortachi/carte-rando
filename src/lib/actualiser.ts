@@ -82,10 +82,14 @@ export async function actualiser(id: string, surPartiel?: (r: Randonnee) => void
 export async function actualiserCommerces(id: string): Promise<Randonnee | null> {
   const avant = await lireRandonnee(id);
   if (!avant) return null;
-  // Dans le doute, la demande la plus légère : commerces, arrêts de car et contacts.
+  // Dans le doute, la demande la plus légère : commerces, arrêts de car, eau et contacts.
   if (!(await horsDeFrance(avant.ligne).catch(() => false))) {
-    const { commerces, arrets, avecContacts } = await achatsEtArrets(avant.ligne);
-    return (await modifierRandonnee(id, ({ releves, pois }) => ({ commerces, arrets, pois: avecContacts(pois), releves: { ...releves, commerces: Date.now(), contacts: Date.now() } }))) ?? null;
+    const { commerces, arrets, eaux, avecContacts } = await achatsEtArrets(avant.ligne);
+    return (await modifierRandonnee(id, ({ releves, pois, lieux }) => ({
+      commerces, arrets,
+      // Même avant la liste de l'IGN : `releves.lieux` dit si celle-ci a été lue.
+      ...(lieux || eaux.length ? { lieux: [...(lieux ?? []).filter((l) => !vientDOsm(l)), ...eaux].sort((a, b) => a.d - b.d) } : {}),
+      pois: avecContacts(pois), releves: { ...releves, commerces: Date.now(), contacts: Date.now() } }))) ?? null;
   }
   const lu = await toutLeLong(avant.ligne);
   return (await modifierRandonnee(id, (r) => {

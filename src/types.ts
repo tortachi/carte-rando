@@ -89,6 +89,8 @@ export interface Lieu {
   ecart: number;
   /** Importance 1 à 3 sur 6 selon l'IGN. */
   remarquable?: boolean;
+  /** Eau : dite bonne ou mauvaise à boire dans OpenStreetMap ; absent si personne ne le dit. */
+  potable?: boolean;
   /** Dernière modification par l'IGN (AAAA-MM-JJ). */
   majLe?: string;
   /** Précision de la position, en mètres. */

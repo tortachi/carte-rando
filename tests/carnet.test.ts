@@ -5,7 +5,8 @@ import * as db from '../src/lib/db';
 import { proposerNuits } from '../src/lib/etapes';
 import { lireExif } from '../src/lib/exif';
 import { ecrirePartage } from '../src/lib/partage';
-import { plusLongSansEau, preparerSac } from '../src/lib/sac';
+import { plusLongSansEau } from '../src/lib/eau';
+import { preparerSac } from '../src/lib/sac';
 import { REGLAGES_PAR_DEFAUT, type MeteoJour, type PoiSurTrace, type Randonnee } from '../src/types';
 
 const refuge = (id: string, km: number, detail: string): PoiSurTrace => ({ id, nom: id, type: 'refuge', detail, position: [6.95, 45.45], d: km * 1000, ecart: 0 });
@@ -41,7 +42,7 @@ describe('sac', () => {
     expect([preparerSac(base, REGLAGES_PAR_DEFAUT).meteoConnue, preparerSac(avecMeteo({}), REGLAGES_PAR_DEFAUT).meteoConnue]).toEqual([false, true]);
   });
   it('mesure le plus long trajet sans eau, et ne part pas avec le partage', () => {
-    expect(plusLongSansEau({ ...base, pois: [{ ...refuge('e', 4, ''), type: 'eau' }, refuge('g', 13, 'refuge gardé')] }, 15_000)).toBe(9000);
+    expect(plusLongSansEau({ ...base, pois: [{ ...refuge('e', 4, ''), type: 'eau' }, refuge('g', 13, 'refuge gardé')] }, 15_000, REGLAGES_PAR_DEFAUT)).toMatchObject({ de: 4000, a: 13_000 });
     expect(ecrirePartage({ ...base, sac: ['eau'], sacPerso: ['secret'] })).not.toMatch(/sac|secret/);
   });
 });

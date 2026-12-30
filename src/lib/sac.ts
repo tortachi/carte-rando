@@ -1,12 +1,12 @@
 // Liste du sac, déduite de la rando : nuits, saison, altitude, météo et eau.
 import type { Randonnee, Reglages } from '../types';
 import { estCamping, estGarde, etapesDe } from './etapes';
-import { pointsEau } from './lieux';
+import { ecrireLitres, faitChaud, litres, MAX_LITRES, plusLongSansEau } from './eau';
 import { plusLongSansCourses } from './ravitaillement';
 import { encoreLa } from './signalements';
 import { aSurveiller } from './meteo';
 import { longueurPentes } from './pentes';
-import { formaterDistance } from './temps';
+import { formaterDistance, formaterDuree } from './temps';
 
 export interface Affaire {
   id: string;
@@ -17,12 +17,6 @@ export interface Affaire {
 export interface Rayon {
   titre: string;
   affaires: Affaire[];
-}
-
-/** Plus long trajet sans eau connue ni refuge, entre deux ravitaillements ou les extrémités. */
-export function plusLongSansEau(rando: Randonnee, total: number): number {
-  const points = [0, ...pointsEau(rando.pois, rando.lieux).map((e) => e.d), ...rando.pois.filter((p) => estGarde(p) && p.ecart <= 300).map((p) => p.d), total].sort((a, b) => a - b);
-  return points.slice(1).reduce((m, d, i) => Math.max(m, d - points[i]!), 0);
 }
 
 export function preparerSac(rando: Randonnee, reglages: Reglages): { rayons: Rayon[]; meteoConnue: boolean } {
@@ -45,7 +39,9 @@ export function preparerSac(rando: Randonnee, reglages: Reglages): { rayons: Ray
   const pluie = jours.some((j) => (j.pluie ?? 0) >= 2 || (j.proba ?? 0) >= 50);
   const chaud = jours.some((j) => (j.tmax ?? 0) >= 22) || (!meteoConnue && mois >= 6 && mois <= 9);
   const raide = rando.pentes ? longueurPentes(rando.pentes, 'sur') + longueurPentes(rando.pentes, 'dessous') : 0;
-  const sec = plusLongSansEau(rando, total);
+  const sec = plusLongSansEau(rando, total, reglages);
+  const chaleur = faitChaud(rando.meteo, etapes.map((e) => e.date));
+  const besoin = litres(sec.heures, chaleur);
 
   const liste = (...x: (Affaire | false)[]) => x.filter((a): a is Affaire => a !== false);
   const a = (id: string, nom: string, raison?: string): Affaire => ({ id, nom, ...(raison ? { raison } : {}) });
@@ -65,7 +61,8 @@ export function preparerSac(rando: Randonnee, reglages: Reglages): { rayons: Ray
     {
       titre: 'Eau et repas',
       affaires: liste(
-        a('eau', chaud || sec > 12_000 ? 'Eau : 2 à 3 litres' : 'Eau : 1,5 à 2 litres', `jusqu’à ${formaterDistance(sec)} sans eau connue`),
+        a('eau', besoin > MAX_LITRES ? `Eau : ${MAX_LITRES} litres, et un endroit où en reprendre` : `Eau : ${ecrireLitres(Math.max(1.5, besoin))}`,
+          `jusqu’à ${formaterDuree(sec.heures)} de marche sans eau connue (${formaterDistance(sec.a - sec.de)})${sec.village ? ', mais des commerces où en demander' : ''}${chaleur ? ' ; chaleur annoncée' : ' ; le double s’il fait chaud'}`),
         a('traitement', 'Pastilles ou filtre pour l’eau', 'potabilité des sources non garantie'),
         a('repas', 'Pique-niques et encas', sansCourses ? `jusqu’à ${formaterDistance(sansCourses.a - sansCourses.de)} sans magasin connu` : undefined),
         sansGardien.length > 0 && a('rechaud', 'Réchaud, popote et repas du soir', `sans gardien : ${sansGardien.map((p) => p.nom).join(', ')}`),

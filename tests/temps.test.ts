@@ -14,7 +14,8 @@ describe('temps restant', () => {
     expect([t.plus, t.moins, t.heures]).toEqual([400, 300, 3]);
   });
   it('suit les réglages de vitesse', () => {
-    expect(tempsRestant(profil, 6000, 9000, { vitesseKmh: 6, monteeMh: 400 }).heures).toBe(0.5);
+    expect(tempsRestant(profil, 6000, 9000, { vitesseKmh: 6, monteeMh: 400 }).heures).toBeCloseTo(0.6); // 300 m de descente à 500 m par heure
+    expect(tempsRestant(profil, 6000, 9000, { vitesseKmh: 6, monteeMh: 800 }).heures).toBe(0.5);
   });
   it('signale l’absence de relief', () => {
     expect(tempsRestant([], 0, 3000, reglages)).toMatchObject({ reliefConnu: false, heures: 1 });

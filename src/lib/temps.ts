@@ -50,20 +50,46 @@ export interface Restant {
   heures: number;
 }
 
-/** Temps sans les pauses : distance à la vitesse choisie, plus le temps de montée. */
+type Allure = Pick<Reglages, 'vitesseKmh' | 'monteeMh'>;
+
+/** On perd plus vite de l'altitude qu'on n'en gagne : 500 m par heure pour 400 m en montée. */
+const DESCENTE_PAR_MONTEE = 1.25;
+/** Assez long pour ignorer le bruit du relief, assez court pour voir une pente raide. */
+const MORCEAU_M = 250;
+
+/** Heures à ajouter au temps à plat quand la descente est trop raide pour garder l'allure ; 0 en pente douce. */
+export const freinage = (metres: number, moins: number, { vitesseKmh, monteeMh }: Allure): number =>
+  Math.max(0, moins / (monteeMh * DESCENTE_PAR_MONTEE) - metres / 1000 / vitesseKmh);
+
+/** Le même, morceau par morceau ; `retour` : le tracé est suivi à l'envers, ses montées se descendent. */
+export function freinageSur(profil: PointProfil[], de: number, a: number, allure: Allure, retour = false): number {
+  let heures = 0;
+  let avant = { d: de, alt: altitudeA(profil, de) };
+  // Des coupes toujours aux mêmes endroits : le temps d'une étape ne dépend pas d'où on la regarde.
+  while (avant.d < a) {
+    const d = Math.min(a, (Math.floor(avant.d / MORCEAU_M) + 1) * MORCEAU_M);
+    const alt = altitudeA(profil, d);
+    if (alt !== null && avant.alt !== null) heures += freinage(d - avant.d, (avant.alt - alt) * (retour ? -1 : 1), allure);
+    avant = { d, alt };
+  }
+  return heures;
+}
+
+/** Temps sans les pauses : distance à la vitesse choisie, plus le temps de montée, plus celui des descentes raides. */
 export function tempsRestant(
   profil: PointProfil[],
   de: number,
   a: number,
-  { vitesseKmh, monteeMh }: Pick<Reglages, 'vitesseKmh' | 'monteeMh'>,
+  allure: Allure,
 ): Restant {
+  const { vitesseKmh, monteeMh } = allure;
   const metres = Math.max(0, a - de);
   const reliefConnu = profil.some((p) => p.alt !== null);
   const altitudes = reliefConnu && metres > 0
     ? [altitudeA(profil, de), ...profil.slice(rangA(profil, de), rangA(profil, a)).filter((p) => p.d > de).map((p) => p.alt), altitudeA(profil, a)]
     : [];
   const { plus, moins } = denivele(altitudes);
-  return { metres, plus, moins, reliefConnu, heures: metres / 1000 / vitesseKmh + plus / monteeMh };
+  return { metres, plus, moins, reliefConnu, heures: metres / 1000 / vitesseKmh + plus / monteeMh + (reliefConnu ? freinageSur(profil, de, a, allure) : 0) };
 }
 
 export const formaterDistance = (m: number): string =>

@@ -9,7 +9,7 @@ import { aSurveiller, decrireTemps } from '../lib/meteo';
 import { coordonnees } from '../lib/secours';
 import { encoreLa } from '../lib/signalements';
 import { telephonesDe } from '../lib/sources/overpass';
-import { fuseauDe, ignPossible } from '../lib/territoires';
+import { fuseauDe, sms114Possible } from '../lib/territoires';
 import { departLimite, formaterDistance, formaterDuree, formaterHeure } from '../lib/temps';
 import type { Randonnee, Reglages } from '../types';
 import { positionA } from '../lib/geo';
@@ -35,7 +35,7 @@ function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages
       <h1>{rando.nom}</h1>
       <p>
         Départ {coordonnees(rando.ligne[0]!)} · arrivée {coordonnees(rando.ligne.at(-1)!)} (latitude, longitude)
-        <br /><strong>Urgence : 112</strong>{ignPossible(rando.ligne[0]!) && ' · SMS 114'}
+        <br /><strong>Urgence : 112</strong>{sms114Possible(rando.ligne[0]!) && ' · SMS 114'}
       </p>
       <Profil profil={rando.profil} reperes={etapes.slice(0, -1).filter((e) => !e.repos).map((e) => e.a)} />
       <table>
@@ -70,7 +70,7 @@ function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages
           </ul>
         </>
       )}
-      {eaux.length > 0 && <><h2>Eau (potabilité et débit non garantis)</h2><p>{eaux.slice(0, 30).map((e) => `km ${km(e.d)} ${e.nom}`).join(' · ')}</p></>}
+      {eaux.length > 0 && <><h2>Eau (débit non garanti ; ✓ : dite potable dans OpenStreetMap)</h2><p>{eaux.slice(0, 30).map((e) => `km ${km(e.d)} ${e.nom}${e.potable ? ' ✓' : ''}${e.ecart > 50 ? ` (à ${Math.round(e.ecart)} m)` : ''}`).join(' · ')}</p></>}
       {gares.length > 0 && <><h2>Gares et cars (horaires à vérifier)</h2><p>{gares.map((g) => `km ${km(g.d)} ${g.nom}${g.depart ? ' (départ)' : g.arrivee ? ' (arrivée)' : ` à ${formaterDistance(g.ecart)}`}`).join(' · ')}</p></>}
       {magasins.length > 0 && <><h2>Magasins (horaires à vérifier)</h2><p>{magasins.slice(0, 20).map((c) => `km ${km(c.d)} ${c.nom}${c.nom.toLowerCase() === c.nature ? '' : ` (${c.nature})`}${c.tel ? ` ☎ ${c.tel}` : ''}`).join(' · ')}</p></>}
       {sorties.length > 0 && (
@@ -80,7 +80,7 @@ function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages
         </>
       )}
       <p className="pied">
-        Temps sans les pauses, à {String(reglages.vitesseKmh).replace('.', ',')} km/h et {reglages.monteeMh} m de montée par heure ; « partir avant » compte 15 min de pause par heure.
+        Temps sans les pauses, à {String(reglages.vitesseKmh).replace('.', ',')} km/h et {reglages.monteeMh} m de montée par heure, descentes raides comptées ; « partir avant » compte 15 min de pause par heure.
         {rando.meteo && ` Météo du ${formaterInstant(rando.meteo.releveLe)} (Open-Meteo).`} Sources : IGN, refuges.info, OpenStreetMap. Ne remplace pas une carte papier.
       </p>
     </article>,

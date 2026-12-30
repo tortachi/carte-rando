@@ -6,6 +6,7 @@ import { adapterReglages, allureReelle, type Allure } from '../lib/allure';
 import { ajouterJours, aujourdHui, formaterInstant } from '../lib/dates';
 import { lireJournal } from '../lib/db';
 import { texteSuivi } from '../lib/etat';
+import { ecrireLitres, faitChaud, litres, MAX_LITRES, tronconSec } from '../lib/eau';
 import { estCamping, etapesDe } from '../lib/etapes';
 import { longueur } from '../lib/geo';
 import { couperTrace, ecrireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
@@ -60,6 +61,11 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
   const courses = commerces.find((c) => c.type !== 'repas' && c.d > suivi.d + 50);
   const repas = commerces.find((c) => c.type === 'repas' && c.d > suivi.d + 50);
   const eau = eaux.find((p) => p.d > suivi.d + 50);
+  const suivante = eau && eaux.find((p) => p.d > eau.d + 50);
+  // Sur place ou presque : c'est ce qui suit qui dit combien remplir.
+  const sec = tronconSec(rando.profil, rando.commerces, eau?.d ?? suivi.d, suivante?.d ?? total, reglages);
+  const chaleur = faitChaud(rando.meteo, [jour]);
+  const aPorter = litres(sec.heures, chaleur);
   const aVoir = (rando.lieux ?? []).filter((l) => l.categorie !== 'eau' && l.d > suivi.d - 100 && l.d < suivi.d + 3000).slice(0, 4);
   const cotes = useMemo(() => montees(rando.profil), [rando.profil]);
   const montee = monteeSuivante(cotes, rando.profil, suivi.d, reglages);
@@ -220,9 +226,15 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
       )}
       {eau && (
         <>
-          <p>💧 {eau.nom} dans {formaterDistance(eau.d - suivi.d)} (potabilité et débit non garantis).<small className="note"> {eau.source}</small></p>
+          <p>💧 {eau.nom} dans {formaterDistance(eau.d - suivi.d)}{eau.ecart > 50 && `, à ${Math.round(eau.ecart)} m du chemin`}{' '}({eau.potable ? 'dite potable, débit non garanti' : 'potabilité et débit non garantis'}).<small className="note"> {eau.source}</small></p>
           {eau.poi && <FicheRefuge poi={eau.poi} />}
         </>
+      )}
+      {rando.lieux && sec.a - sec.de > 1000 && (
+        <p className={sec.heures >= 3 ? 'alerte' : 'note'}>
+          {eau ? 'Ensuite, pas' : '💧 Pas'} d’eau connue {suivante ? 'pendant' : 'd’ici l’arrivée :'} {formaterDistance(sec.a - sec.de)}, {formaterDuree(sec.heures)} de marche.{' '}
+          {aPorter > MAX_LITRES ? 'Trop pour tout porter : prévoyez où en reprendre' : `Comptez ${ecrireLitres(aPorter)}${chaleur ? ', il fait chaud' : ', le double s’il fait chaud'}`}.{sec.village && ' Commerces en route : demandez-y de l’eau.'}
+        </p>
       )}
       <Profil profil={rando.profil} position={suivi.d} />
       {rando.meteo ? (

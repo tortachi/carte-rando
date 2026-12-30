@@ -93,6 +93,7 @@ const lieu = (v: unknown): Lieu => {
     categorie: parmi<CategorieLieu>('vue', 'nature', 'patrimoine', 'passage', 'eau')(l.categorie),
     position: position(l.position), d: nombre(l.d), ecart: nombre(l.ecart),
     ...(l.remarquable === true ? { remarquable: true } : {}),
+    ...(typeof l.potable === 'boolean' ? { potable: l.potable } : {}),
     ...option('majLe', l.majLe, date),
     ...option('precision', l.precision, nombre),
   };

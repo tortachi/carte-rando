@@ -7,7 +7,7 @@ import { pointsEau } from './lieux';
 import { estRetour } from './passages';
 import { longueurPentes } from './pentes';
 import { plusLongSansCourses } from './ravitaillement';
-import { denivele, formaterDistance, formaterDuree } from './temps';
+import { denivele, formaterDistance, formaterDuree, tempsRestant } from './temps';
 
 export interface Ligne {
   titre: string;
@@ -46,7 +46,7 @@ export function mesurer(r: Randonnee, reglages: Reglages): [titre: string, m: Me
   const total = longueur(r.ligne);
   const alt = r.profil.map((p) => p.alt).filter((a) => a !== null);
   const { plus, moins } = denivele(r.profil.map((p) => p.alt));
-  const heures = total / 1000 / reglages.vitesseKmh + plus / reglages.monteeMh;
+  const { heures } = tempsRestant(r.profil, 0, total, reglages);
   const nuits = r.pois.filter((p) => p.type === 'refuge' && !estBivouac(p) && !estRetour(p));
   const campings = nuits.filter(estCamping).length;
   const relief = (texte: string): Mesure => ({ texte: alt.length ? texte : INCONNU });

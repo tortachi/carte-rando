@@ -52,3 +52,4 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 - Cartes hors ligne recontrôlées à chaque ouverture, écran allumé pendant le téléchargement, arrêt propre si le téléphone est plein.
 - Sauvegarde relue dès sa création, une partie abîmée ne fait plus perdre le reste ; tracé commencé, calques et suite des traces marchées compris.
 - Secours : origine et âge de la position toujours dits, quoi dire, signaux de détresse, consignes pour la Grande-Bretagne.
+- Eau et temps : eau potable d'OpenStreetMap en France, litres à porter selon les heures, descentes raides comptées dans les temps.

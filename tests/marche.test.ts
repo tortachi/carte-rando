@@ -17,7 +17,8 @@ describe('repli', () => {
   const montee = [{ d: 0, alt: 1000 }, { d: 6000, alt: 2200 }];
   it('préfère redescendre quand continuer monte trop', () => {
     const [premier, second] = replis([refuge('Bas', 0), refuge('Haut', 6000)], montee, 3000, 6000, REGLAGES_PAR_DEFAUT);
-    expect([premier!.nom, premier!.sens, premier!.heures, premier!.plus, premier!.moins]).toEqual(['Bas', 'arriere', 1, 0, 600]);
+    expect([premier!.nom, premier!.sens, premier!.plus, premier!.moins]).toEqual(['Bas', 'arriere', 0, 600]);
+    expect(premier!.heures).toBeCloseTo(1.2); // 600 m à descendre, à 500 m par heure
     expect([second!.nom, second!.heures]).toEqual(['Haut', 2.5]);
   });
   it('à défaut d’abri, propose le départ et l’arrivée, jamais un point d’eau', () => {

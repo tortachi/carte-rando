@@ -3,6 +3,7 @@ import type { Commerce, Lieu, PoiSurTrace, Position, Transport } from '../../typ
 import { avecPassages, idLieu } from '../passages';
 import { creerProche } from './bdtopo';
 import { ajouterContacts, criteresContacts } from './contacts';
+import { criteresEau, trierEau } from './eau';
 import { criteresEtranger, trierEtranger } from './etranger';
 import { ficheLe, idOsm, interrogerOverpass, lieuDe, telephoneDe, type Element } from './overpass';
 import { criteresArrets, trierArrets } from './transports';
@@ -48,10 +49,10 @@ export async function commercesLeLong(ligne: Position[], portion?: { de: number;
   return trierCommerces(await interrogerOverpass(ligne, MARGE, criteres, portion), ligne);
 }
 
-/** Commerces, arrêts de car et contacts des hébergements de tout le parcours, en une seule demande. */
-export async function achatsEtArrets(ligne: Position[]): Promise<{ commerces: Commerce[]; arrets: Transport[]; avecContacts: (pois: PoiSurTrace[]) => PoiSurTrace[] }> {
-  const elements = await interrogerOverpass(ligne, MARGE, (cadre) => [...criteres(cadre), ...criteresArrets(cadre), ...criteresContacts(cadre)]);
-  return { commerces: trierCommerces(elements, ligne), arrets: trierArrets(elements, ligne), avecContacts: (pois) => ajouterContacts(pois, elements) };
+/** Commerces, arrêts de car, eau potable et contacts des hébergements de tout le parcours, en une seule demande. */
+export async function achatsEtArrets(ligne: Position[]): Promise<{ commerces: Commerce[]; arrets: Transport[]; eaux: Lieu[]; avecContacts: (pois: PoiSurTrace[]) => PoiSurTrace[] }> {
+  const elements = await interrogerOverpass(ligne, MARGE, (cadre) => [...criteres(cadre), ...criteresArrets(cadre), ...criteresEau(cadre), ...criteresContacts(cadre)]);
+  return { commerces: trierCommerces(elements, ligne), arrets: trierArrets(elements, ligne), eaux: trierEau(elements, ligne), avecContacts: (pois) => ajouterContacts(pois, elements) };
 }
 
 /** Le numéro d'OpenStreetMap ne change pas d'un passage à l'autre : il sert aux signalements. */
