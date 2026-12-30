@@ -28,9 +28,13 @@ interface Texte {
 /** Détruit ou fermé : à ne jamais proposer pour la nuit ni pour l'eau. */
 export const horsService = (f: Fiche): boolean => /^(détruit|fermé)/i.test(f.properties.etat?.valeur ?? '');
 
+/** Les auteurs mettent en forme avec des codes de forum : « [u]Dates[/u] », « [url=https://…]site[/url] ». */
+export const sansCodes = (t: string): string =>
+  t.replace(/\[url=([^\]\s]+)\]([\s\S]*?)\[\/(?:url)?\]/gi, '$2 ($1)').replace(/\[\/?(?:[bius]|url|img|quote|list|color|size|\*)?(?:=[^\]]*)?\]/gi, '');
+
 /** Texte d'une rubrique ; les fiches non remplies contiennent parfois « ? ». */
 const texte = (t?: Texte): string | undefined => {
-  const v = t?.valeur?.replace(/\r/g, '').trim();
+  const v = sansCodes(t?.valeur?.replace(/\r/g, '') ?? '').trim();
   return v && v !== '?' ? v : undefined;
 };
 

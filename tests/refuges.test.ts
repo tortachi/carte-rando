@@ -3,7 +3,7 @@ import type { PoiSurTrace, Reglages } from '../src/types';
 import { estCamping, estGarde, proposerNuits } from '../src/lib/etapes';
 import { replis } from '../src/lib/secours';
 import { hebergementsLeLong } from '../src/lib/sources/logements';
-import { fichesLeLong } from '../src/lib/sources/refuges';
+import { fichesLeLong, sansCodes } from '../src/lib/sources/refuges';
 
 it('écarte les refuges détruits ou fermés', async () => {
   const features = ['', 'Détruit', 'Détruite', 'Fermée', 'Clés à récupérer avant'].map((etat, id) => ({
@@ -53,4 +53,8 @@ describe('hébergements de l’IGN', () => {
     expect(proposerNuits([], [camping], 40_000, allure as Reglages).nuits).toEqual([]);
     expect(replis([camping], [], 10_000, 40_000, allure).some((r) => r.poi)).toBe(false);
   });
+});
+
+it('retire les codes de mise en forme des remarques, pas les crochets utiles', () => {
+  expect(sansCodes('[u]Dates 2025 :[/]\n[b]6 juin[/b], voir [url=https://a.test/x]le site[/url] [2 places]')).toBe('Dates 2025 :\n6 juin, voir le site (https://a.test/x) [2 places]');
 });
