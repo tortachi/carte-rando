@@ -119,7 +119,7 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Fiche à imprimer** : sur une très longue rando, les listes sont raccourcies ou passent sur une deuxième page.
 - **Soleil** : ombre du relief seulement, à 35 m près ; ni nuages, ni forêt, ni bâtiments.
 - **Lieux IGN** : France seulement ; beaucoup de fiches datent de 2018-2019. La photo aérienne en 3D demande du réseau.
-- **Secours** : appels et SMS demandent du réseau mobile. Sans GPS actif, la position est estimée d'après l'avancement.
+- **Secours** : appels et SMS demandent du réseau mobile. L'appli dit toujours d'où vient la position : GPS, dernière position connue et son âge, indiquée sur la carte, ou inconnue. Elle ne donne jamais le départ pour la position.
 - **Aller-retour et boucles** : la position est cherchée à 1 km en avant et en arrière de la précédente. Faire demi-tour à moins de 30 m
   du bout du parcours est pris pour l'arrivée au bout. Un refuge longé deux fois n'est compté qu'à un seul passage.
 - **Refuges et eau** : refuges.info pour les refuges, plus l'IGN pour l'eau ; ouverture, débit et potabilité non garantis.

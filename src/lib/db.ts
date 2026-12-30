@@ -210,6 +210,12 @@ export async function effacerSuivi(id: string): Promise<void> {
   await db.delete('valeurs', `avancement:${id}`);
 }
 
+/** Dernière position GPS enregistrée sur cette rando. */
+export async function dernierPoint(id: string): Promise<PointJournal | undefined> {
+  const curseur = await (await ouvrir()).transaction('journal').store.openCursor(IDBKeyRange.bound([id, 0], [id, Infinity]), 'prev');
+  return curseur?.value;
+}
+
 export async function lireJournal(id: string): Promise<PointJournal[]> {
   return (await ouvrir()).getAll('journal', IDBKeyRange.bound([id, 0], [id, Infinity]));
 }

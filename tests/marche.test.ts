@@ -6,7 +6,8 @@ import { extraireProfil } from '../src/lib/elevation';
 import { texteSuivi } from '../src/lib/etat';
 import { couperTrace, ecrireGpx, nomFichier } from '../src/lib/gpx';
 import { ecrirePartage, lirePartage } from '../src/lib/partage';
-import { lienSms, messageSecours, replis } from '../src/lib/secours';
+import { enGrandeBretagne, sms114Possible } from '../src/lib/territoires';
+import { lienSms, localiser, messageSecours, replis } from '../src/lib/secours';
 import { departLimite, soleil } from '../src/lib/temps';
 import { REGLAGES_PAR_DEFAUT, type PoiSurTrace, type Randonnee } from '../src/types';
 
@@ -24,13 +25,46 @@ describe('repli', () => {
   });
 });
 
-it('dit aux secours si la position vient du GPS ou d’une estimation', () => {
-  const gps = messageSecours({ position: [6.9, 45.45], precision: 8.4, date: 0, altitude: 2103.6 }, 'Tour');
-  expect(gps).toContain('GPS à 8 m près');
-  expect(gps).toContain('45.45000, 6.90000');
-  expect(gps).toContain('2104 m');
-  expect(messageSecours({ position: [6.9, 45.45], altitude: null }, 'Tour')).toContain('sans GPS');
-  expect(lienSms('114', 'a b&c')).toBe('sms:114?&body=a%20b%26c');
+describe('position donnée aux secours', () => {
+  const r = { ligne: [[6, 45], [6.1, 45]] as [number, number][], profil: [{ d: 0, alt: 1000 }, { d: 7850, alt: 2000 }] };
+  const maintenant = 1_000 * 3_600_000;
+  const releve = (position: [number, number], minutes: number) => ({ position, precision: 8.4, date: 0, recu: maintenant - minutes * 60_000 });
+  const point = (heures: number): PointJournal => ({ rando: 'r', date: maintenant - heures * 3_600_000, position: [6.05, 45], precision: 6, d: 3925 });
+  const dire = (suivi: Parameters<typeof localiser>[1], dernier?: PointJournal) => {
+    const l = localiser(r, suivi, dernier, maintenant);
+    return { ...l, message: messageSecours(l, 'Tour') };
+  };
+
+  it('ne donne jamais le départ pour la position', () => {
+    const l = dire({ releve: null, d: 0 });
+    expect(l).toMatchObject({ origine: 'inconnue', altitude: null });
+    expect(l.d).toBeUndefined();
+    expect(l.message).toContain('Je ne connais pas ma position. Départ de mon parcours : 45.00000, 6.00000');
+    // Une trace d'une autre marche ne dit rien d'aujourd'hui.
+    expect(dire({ releve: null, d: 0 }, point(72)).origine).toBe('inconnue');
+  });
+  it('dit l’âge et l’origine de la position', () => {
+    expect(dire({ releve: releve([6.05, 45], 1), d: 3900 })).toMatchObject({ origine: 'gps', message: expect.stringMatching(/Position GPS à 8 m près.*45\.00000, 6\.05000\nAltitude : environ 1497 m/) });
+    expect(dire({ releve: releve([6.05, 45], 40), d: 3900 }).message).toContain('Dernière position GPS connue');
+    expect(dire({ releve: null, d: 3900 }, point(2))).toMatchObject({ origine: 'ancienne', d: 3925 });
+    expect(dire({ releve: null, d: 3900, touche: true }, point(2)).message).toContain('indiquée sur la carte, sans GPS');
+    expect(dire({ releve: null, d: 3900 }).message).toContain('incertaine');
+  });
+  it('loin du tracé, part du point le plus proche et tait l’altitude', () => {
+    const l = dire({ releve: releve([6.08, 45.03], 0), d: 100 });
+    expect(l.altitude).toBeNull();
+    expect(l.d).toBeCloseTo(6290, -2);
+    expect(l.ecart).toBeGreaterThan(3000);
+  });
+  it('ne met le lien de carte que pour un proche', () => {
+    const l = localiser(r, { releve: releve([6.05, 45], 1), d: 3900 }, undefined, maintenant);
+    expect([messageSecours(l, 'T').includes('http'), messageSecours(l, 'T', true).includes('?q=45.00000,6.05000')]).toEqual([false, true]);
+    expect(lienSms('114', 'a b&c')).toBe('sms:114?&body=a%20b%26c');
+  });
+  it('ne propose le SMS au 114 que là où il existe', () => {
+    expect([[5.7, 45.2], [55.5, -21.1], [166.4, -22.2], [-6.2, 57.3]].map((p) => sms114Possible(p as [number, number]))).toEqual([true, true, false, false]);
+    expect([[-6.2, 57.3], [-9, 53], [5.7, 45.2]].map((p) => enGrandeBretagne(p as [number, number]))).toEqual([true, false, false]);
+  });
 });
 
 describe('allure réelle', () => {

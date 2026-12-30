@@ -25,6 +25,14 @@ export const ignPossible = (p: Position): boolean => IGN.some((t) => dedans(p, t
 /** Aucun point du parcours près de la France : carte et altitudes viennent d'ailleurs. */
 export const loinDeFrance = (ligne: Position[]): boolean => !ligne.some(ignPossible);
 
+/** Le 114 par SMS : métropole et départements d'outre-mer, pas les collectivités du Pacifique ni Saint-Pierre-et-Miquelon. */
+export const sms114Possible = (p: Position): boolean =>
+  IGN.some((t) => dedans(p, t.cadre) && !/Miquelon|Noumea|Tahiti/.test(t.fuseau));
+
+/** Écosse, Angleterre, pays de Galles ; l'Irlande a ses propres services. */
+export const enGrandeBretagne = (p: Position): boolean =>
+  !ignPossible(p) && dedans(p, ILES_BRITANNIQUES) && !(p[0] < -5.4 && p[1] < 55.4);
+
 /** Fuseau horaire de l'endroit ; indéfini si on ne le connaît pas : l'heure du téléphone sert alors. */
 export const fuseauDe = (p: Position): string | undefined =>
   IGN.find((t) => dedans(p, t.cadre))?.fuseau ?? (dedans(p, ILES_BRITANNIQUES) ? 'Europe/London' : undefined);

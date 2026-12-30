@@ -11,10 +11,9 @@ import { longueur } from '../lib/geo';
 import { couperTrace, ecrireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
 import { SIGNES } from '../lib/ravitaillement';
 import { encoreLa } from '../lib/signalements';
-import { CATEGORIES, echappatoires, pointsEau } from '../lib/lieux';
+import { CATEGORIES, pointsEau } from '../lib/lieux';
 import { meteoEtape } from '../lib/meteo';
 import { montees, monteeSuivante } from '../lib/montee';
-import { replis } from '../lib/secours';
 import { coucherSoleil, formaterDistance, formaterDuree, formaterHeure, tempsRestant } from '../lib/temps';
 import type { PoiSurTrace, Randonnee, Reglages } from '../types';
 import { dire, taire, voixDisponible } from '../lib/voix';
@@ -158,7 +157,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
       </div>
       {poche && <ModePoche suivi={suivi} but={{ nom: prochain?.nom ?? 'Arrivée', ...enPoche }} surSortir={() => setPoche(false)} />}
 
-      <Secours rando={rando} suivi={suivi} total={total} replis={replis(rando.pois, rando.profil, suivi.d, total, reglages)} sorties={echappatoires(rando.sorties ?? [], rando.profil, suivi.d, reglages)} />
+      <Secours rando={rando} suivi={suivi} total={total} reglages={reglages} />
       {allure && Math.abs(ecartAllure) >= 15 && (
         <div className="alerte" role="status">
           Aujourd’hui, hors pauses, vous marchez {Math.abs(ecartAllure)} % plus {ecartAllure > 0 ? 'lentement' : 'vite'} que prévu.{' '}

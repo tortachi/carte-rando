@@ -30,6 +30,8 @@ export interface Suivi {
   activerAlertes?: () => void;
   /** Téléphone plein : la trace marchée ne s'écrit plus. */
   tracePerdue?: boolean;
+  /** On s'est situé soi-même en touchant la carte, depuis l'ouverture. */
+  touche?: boolean;
   releve: Releve | null;
   ecart: number | null;
   hors: boolean;
@@ -47,6 +49,7 @@ export interface Suivi {
 export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
   const [actif, setActif] = useState(false);
   const [repris, setRepris] = useState(false);
+  const [touche, setTouche] = useState(false);
   const [tracePerdue, setTracePerdue] = useState(false);
   const [releve, setReleve] = useState<Releve | null>(null);
   const [ecart, setEcart] = useState<number | null>(null);
@@ -82,6 +85,7 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
   useEffect(() => {
     couper();
     setD(0);
+    setTouche(false);
     dernier.current = { d: null, enregistre: -Infinity, journal: null, alerte: 0, utile: 0, marque: 0, prevenu: false };
     if (!rando) return;
     let abandonne = false;
@@ -129,6 +133,7 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
     const detecter = creerDetecteur(options.current.seuilM);
     const distances = cumul(rando.ligne);
     setActif(true);
+    setTouche(false);
     setMessage('Recherche du GPS…');
     void ecrireValeur('enMarche', { rando: rando.id, date: Date.now() } satisfies EnMarche).catch(() => {});
     dernier.current.utile = dernier.current.marque = Date.now();
@@ -211,7 +216,9 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
 
   const situerA = useCallback(
     (p: Position) => {
-      if (rando && !stop.current) avancer(situer(rando.ligne, cumul(rando.ligne), p, null).d);
+      if (!rando || stop.current) return;
+      avancer(situer(rando.ligne, cumul(rando.ligne), p, null).d);
+      setTouche(true);
     },
     [rando, avancer],
   );
@@ -224,5 +231,5 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
     setD(0);
   }, [rando, arreter]);
 
-  return { actif, repris, activerAlertes, tracePerdue, releve, ecart, hors, message, d, demarrer, arreter, situerA, recommencer };
+  return { actif, repris, activerAlertes, tracePerdue, touche, releve, ecart, hors, message, d, demarrer, arreter, situerA, recommencer };
 }

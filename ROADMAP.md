@@ -51,3 +51,4 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 - Journée de marche simulée sans réseau : le GPS reprend si le téléphone ferme l'appli, alerte après 5 min sans signal.
 - Cartes hors ligne recontrôlées à chaque ouverture, écran allumé pendant le téléchargement, arrêt propre si le téléphone est plein.
 - Sauvegarde relue dès sa création, une partie abîmée ne fait plus perdre le reste ; tracé commencé, calques et suite des traces marchées compris.
+- Secours : origine et âge de la position toujours dits, quoi dire, signaux de détresse, consignes pour la Grande-Bretagne.
