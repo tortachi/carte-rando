@@ -7,7 +7,7 @@ import { aujourdHui, formaterJour } from '../lib/dates';
 import { estBivouac } from '../lib/etapes';
 import { longueur, positionA } from '../lib/geo';
 import { ARRIVEE, changerPlan, nuitsPossibles, type Plan, type Reservation } from '../lib/plan';
-import { arriveeSansJour, departLimite, formaterDistance, formaterDuree, formaterHeure, PART_PAUSES } from '../lib/temps';
+import { arriveeSansJour, departLimite, direDetour, formaterDistance, formaterDuree, formaterHeure, PART_PAUSES } from '../lib/temps';
 import { telephonesDe } from '../lib/sources/overpass';
 import type { Relief } from '../lib/relief';
 import type { Randonnee, Reglages } from '../types';
@@ -110,7 +110,7 @@ export default function ChangerPlan({ rando: preparee, reglages, d, surModifier 
               return (
                 <li key={e.date}>
                   <strong>{n === 0 ? 'Aujourd’hui' : formaterJour(e.date)} · {e.id === ARRIVEE ? 'arrivée' : `${e.repos ? 'repos, ' : ''}${e.nom}`}</strong>
-                  {!e.repos && <span>{formaterDistance(e.temps.metres)} · + {e.temps.plus} m · − {e.temps.moins} m · {formaterDuree(e.temps.heures)}</span>}
+                  {!e.repos && <span>{formaterDistance(e.temps.metres)} · + {e.temps.plus} m · − {e.temps.moins} m · {formaterDuree(e.temps.heures)}{direDetour(e.detour) && ` · ${direDetour(e.detour)}`}</span>}
                   {tard && <span className="trop">⚠ Arrivée {tard}.</span>}
                   {e.temps.heures > reglages.heuresParJour + 0.01 && <span className="trop">⚠ Plus de {reglages.heuresParJour} h de marche.</span>}
                   {limite && <span className={limite.deNuit ? 'trop' : 'note'}>{limite.deNuit ? '⚠ Le jour est trop court pour cette étape.' : `Partir avant ${formaterHeure(limite.limite)}, pauses comprises.`}</span>}

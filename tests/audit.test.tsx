@@ -1,7 +1,7 @@
 // Défauts trouvés à l'audit de décembre 2026 : données trompeuses, panneau en panne, fichiers inhabituels.
 import 'fake-indexeddb/auto';
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react';
-import { afterEach, expect, it, vi } from 'vitest';
+import { describe, afterEach, expect, it, vi } from 'vitest';
 import Barriere from '../src/components/Barriere';
 import { useSuivi } from '../src/hooks/useSuivi';
 import { avisBivouac } from '../src/lib/bivouac';
@@ -12,6 +12,8 @@ import { lireGpx } from '../src/lib/gpx';
 import { meteoEtape } from '../src/lib/meteo';
 import { controler } from '../src/lib/pret';
 import { assembler, lireSauvegarde } from '../src/lib/sauvegarde';
+import { etapesDe, proposerNuits } from '../src/lib/etapes';
+import { preparerSac } from '../src/lib/sac';
 import { arriveeSansJour, sansRelief, soleil } from '../src/lib/temps';
 import { lireCouche, type Emprise } from '../src/lib/sources/bdtopo';
 import { replis } from '../src/lib/secours';
@@ -120,4 +122,49 @@ it('une réponse de l’IGN coupée au maximum est redemandée par morceaux', as
   expect(appels).toHaveBeenCalledTimes(5);
   appels.mockImplementation(async () => new Response(JSON.stringify({ features: objets.slice(0, 5000).map(({ id }) => ({ properties: { cleabs: id }, geometry: null })) })));
   await expect(lireCouche('x', [6, 45, 6.004, 45.004])).rejects.toThrow('incomplète');
+});
+
+describe('étapes et refuges à l’écart', () => {
+  const refuge = (id: string, d: number, ecart: number) => ({ id, nom: id, type: 'refuge' as const, detail: 'gîte', position: [6, 45] as Position, d, ecart });
+  const ligne: Position[] = [[6, 45], [6, 45.27]]; // 30 km environ
+  const base = { id: 'r', nom: 'R', creeLe: 0, ligne, profil: [], pois: [refuge('A', 10_000, 800), refuge('B', 20_000, 0)], manques: [], depart: '2026-07-01' };
+  const { vitesseKmh } = REGLAGES_PAR_DEFAUT;
+
+  it('le détour compte à l’aller le soir et au retour le matin, pas un jour de repos', () => {
+    const e = etapesDe({ ...base, nuits: ['A', 'A', 'B'] } as unknown as Randonnee, REGLAGES_PAR_DEFAUT);
+    expect(e.map((x) => x.detour)).toEqual([800, 0, 800, 0]);
+    expect(e.map((x) => Math.round(x.temps.metres)).slice(0, 3)).toEqual([10_800, 0, 10_800]);
+    expect(e[0]!.temps.heures).toBeCloseTo(10.8 / vitesseKmh);
+  });
+
+  it('la proposition ne dépasse pas la journée à cause d’un détour ignoré', () => {
+    const r = { ...REGLAGES_PAR_DEFAUT, heuresParJour: 10.4 / vitesseKmh };
+    const pois = (ecart: number) => [refuge('avant', 9500, 0), refuge('loin', 10_000, ecart)];
+    expect(proposerNuits([], pois(0), 20_400, r).nuits).toEqual(['loin']);
+    expect(proposerNuits([], [refuge('avant', 9900, 0), refuge('loin', 10_000, 800)], 20_300, r)).toEqual({ nuits: ['avant'], depasse: false });
+  });
+
+  it('comme une recherche complète, sur des cas tirés au hasard', () => {
+    let graine = 7;
+    const hasard = () => (graine = (graine * 16807) % 2147483647) / 2147483647;
+    const r = { ...REGLAGES_PAR_DEFAUT, heuresParJour: 5 };
+    for (let k = 0; k < 300; k++) {
+      const total = 30_000 + hasard() * 40_000;
+      const pois = Array.from({ length: 7 }, (_, i) => refuge(`p${i}`, 500 + hasard() * (total - 1000), hasard() * 1000)).sort((a, b) => a.d - b.d);
+      const cout = (nuits: string[]) => {
+        const p = [{ d: 0, ecart: 0 }, ...pois.filter((x) => nuits.includes(x.id)), { d: total, ecart: 0 }];
+        const m = (e: number) => (e > 50 ? e : 0);
+        return p.slice(1).reduce((s, x, i) => s + Math.max(0, (x.d - p[i]!.d + m(x.ecart) + m(p[i]!.ecart)) / 1000 / vitesseKmh - 5), 0);
+      };
+      const mieux = Math.min(...Array.from({ length: 128 }, (_, b) => cout(pois.filter((_x, i) => b & (1 << i)).map((x) => x.id))));
+      expect(cout(proposerNuits([], pois, total, r).nuits)).toBeCloseTo(mieux, 6);
+    }
+  });
+
+  it('le sac suit la saison du pays : pas de matériel de neige à La Réunion en décembre', () => {
+    const sac = (lat: number) => preparerSac({ ...base, ligne: [[55.5, lat], [55.5, lat + 0.1]], profil: [{ d: 0, alt: 1000 }, { d: 11_000, alt: 3000 }], nuits: [], pois: [], depart: '2026-12-20' } as unknown as Randonnee, REGLAGES_PAR_DEFAUT)
+      .rayons.flatMap((x) => x.affaires.map((a) => a.id));
+    expect(sac(-21.1)).not.toContain('avalanche');
+    expect(sac(45)).toContain('avalanche');
+  });
 });

@@ -8,6 +8,7 @@ import { pointsEau } from './lieux';
 import { estRetour } from './passages';
 import { longueurPentes } from './pentes';
 import { plusLongSansCourses } from './ravitaillement';
+import { encoreLa } from './signalements';
 import { denivele, formaterDistance, formaterDuree, tempsRestant } from './temps';
 
 export interface Ligne {
@@ -53,7 +54,7 @@ export function mesurer(r: Randonnee, reglages: Reglages): [titre: string, m: Me
   const relief = (texte: string): Mesure => ({ texte: alt.length ? texte : INCONNU });
   const eauLue = r.lieux !== undefined;
   const trou = trouEau(r, total);
-  const faim = r.commerces && plusLongSansCourses(r.commerces, total);
+  const faim = r.commerces && plusLongSansCourses(encoreLa(r.commerces, r.signalements), total);
   const raide = r.pentes && longueurPentes(r.pentes, 'sur');
   const lignes: [string, Mesure][] = [
     ['Distance', { texte: formaterDistance(total) }],

@@ -4,7 +4,7 @@ import { ajouterJours } from './dates';
 import { preferenceTente } from './bivouac';
 import { candidats, estBivouac, estGarde, etapesDe, nuitsPrevues, proposerNuits, type Etape } from './etapes';
 import { longueur } from './geo';
-import { tempsRestant } from './temps';
+import { avecDetour, tempsRestant } from './temps';
 
 export const ARRIVEE = 'arrivee';
 /** On peut s'arrêter à un refuge que l'on vient à peine de dépasser. */
@@ -28,8 +28,8 @@ export const refugeIci = (rando: Randonnee, d: number): PoiSurTrace | undefined 
 export function nuitsPossibles(rando: Randonnee, reglages: Reglages, d: number): Choix[] {
   const total = longueur(rando.ligne);
   const ici = refugeIci(rando, d);
-  const marche = [...candidats(rando.pois, total).filter((p) => p.d > d - DERRIERE_M), { id: ARRIVEE, nom: 'Arrivée : finir aujourd’hui', d: total }]
-    .map((p) => ({ id: p.id, nom: p.nom, heures: tempsRestant(rando.profil, Math.min(d, p.d), p.d, reglages).heures }))
+  const marche = [...candidats(rando.pois, total).filter((p) => p.d > d - DERRIERE_M), { id: ARRIVEE, nom: 'Arrivée : finir aujourd’hui', d: total, ecart: 0 }]
+    .map((p) => ({ id: p.id, nom: p.nom, heures: avecDetour(tempsRestant(rando.profil, Math.min(d, p.d), p.d, reglages), p.ecart, reglages).heures }))
     // Un bivouac tous les kilomètres : ceux d'une journée normale suffisent.
     .filter((c) => c.heures <= (estBivouac(c) ? reglages.heuresParJour + 2 : HEURES_MAX));
   return ici && !estBivouac(ici) ? [...marche, { id: REPOS + ici.id, nom: `Jour de repos à ${ici.nom}`, heures: 0 }] : marche;
@@ -87,7 +87,7 @@ export function changerPlan(rando: Randonnee, reglages: Reglages, d: number, soi
     const nuits = [...passees.map((p) => p.id), ...(ce ? [...Array<string>(surPlace).fill(ce.id), ...apres] : [])];
     const etapes = etapesDe({ ...rando, nuits, depart }, reglages).slice(passees.length);
     const premiere = etapes[0]!;
-    if (!premiere.repos) etapes[0] = { ...premiere, de: Math.min(d, premiere.a), temps: tempsRestant(rando.profil, Math.min(d, premiere.a), premiere.a, reglages) };
+    if (!premiere.repos) etapes[0] = { ...premiere, de: Math.min(d, premiere.a), detour: ce?.ecart ?? 0, temps: avecDetour(tempsRestant(rando.profil, Math.min(d, premiere.a), premiere.a, reglages), ce?.ecart, reglages) };
     const reservations: Reservation[] = [];
     // Seuls les refuges gardés et les gîtes se réservent.
     for (const refuge of refuges.filter(estGarde)) {
@@ -107,7 +107,7 @@ export function changerPlan(rando: Randonnee, reglages: Reglages, d: number, soi
   const reste = proposerNuits(
     rando.profil.filter((p) => p.d >= ici).map((p) => ({ ...p, d: p.d - ici })),
     refuges.filter((p) => p.d > ici).map((p) => ({ ...p, d: p.d - ici })),
-    total - ici, reglages, reglages.tente ? preferenceTente(rando, reglages) : undefined,
+    total - ici, reglages, reglages.tente ? preferenceTente(rando, reglages) : undefined, ce.ecart,
   ).nuits;
   const plans = [
     construire('Reprendre le plan prévu', suite.filter(({ i }) => i >= surPlace).map(({ p }) => p.id)),

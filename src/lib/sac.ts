@@ -8,6 +8,8 @@ import { aSurveiller } from './meteo';
 import { longueurPentes } from './pentes';
 import { formaterDistance, formaterDuree } from './temps';
 
+const TROPIQUE = 23.5;
+
 export interface Affaire {
   id: string;
   nom: string;
@@ -26,12 +28,15 @@ export function preparerSac(rando: Randonnee, reglages: Reglages): { rayons: Ray
   const sansCourses = rando.commerces && plusLongSansCourses(encoreLa(rando.commerces, rando.signalements), total);
   const sansGardien = nuits.filter((p) => !estGarde(p));
   const jours = etapes.flatMap((e) => (e.prevision ? [e.prevision.jour] : []));
-  const mois = Number(etapes[0]!.date.slice(5, 7));
+  // Au sud de l'équateur, les saisons sont inversées ; sous les tropiques, la neige ne tient pas.
+  const latitude = rando.ligne[0]![1];
+  const calendrier = Number(etapes[0]!.date.slice(5, 7));
+  const mois = latitude < 0 ? ((calendrier + 5) % 12) + 1 : calendrier;
   const haut = rando.profil.reduce((m, p) => Math.max(m, p.alt ?? 0), 0);
 
   const risques = new Set(jours.flatMap(aSurveiller));
   const froidSaison = mois >= 10 || mois <= 4;
-  const neigeSaison = haut > 1800 && (mois >= 11 || mois <= 5);
+  const neigeSaison = Math.abs(latitude) > TROPIQUE && haut > 1800 && (mois >= 11 || mois <= 5);
   // Sans prévision pour tous les jours, la saison compte aussi.
   const meteoConnue = jours.length === etapes.length;
   const neige = risques.has('neige') || neigeSaison;
