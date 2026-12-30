@@ -151,13 +151,13 @@ async function cars(id: string, ligne: Position[]): Promise<Transport[]> {
   const loin = loinDeFrance(ligne);
   const total = longueur(ligne);
   const lus = new Map<string, Element>();
-  // Par petits morceaux et sans se presser : le serveur est gratuit et refuse les grosses demandes.
-  for (let de = 0; de < total; de += 40_000) {
+  // Une demande à la fois, sans insister : le serveur est gratuit et souvent débordé.
+  for (let de = 0; de < total; de += 120_000) {
     const morceau = await garder(`cars-${id}-${de / 1000}`, async () => {
       for (let essai = 0; ; essai++) {
         await attendre(essai ? 12 : 3); // il demande 10 s de pause quand il est débordé
         try {
-          return await interrogerOverpass(ligne, 500, (c) => [...criteresArrets(c, loin), ...(loin ? [`node[place~"^(town|village)$"][name](${c});`] : [])], { de, a: Math.min(total, de + 40_000) });
+          return await interrogerOverpass(ligne, 500, (c) => [...criteresArrets(c, loin), ...(loin ? [`node[place~"^(town|village)$"][name](${c});`] : [])], { de, a: Math.min(total, de + 120_000) });
         } catch (e) {
           if (essai >= 40) throw e;
           console.error(`  cars ${id} km ${de / 1000}, essai ${essai + 1} : ${String(e)}`);
