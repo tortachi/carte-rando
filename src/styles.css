@@ -184,3 +184,7 @@ input[type='text'] { display: block; width: 100%; min-height: 44px; font: 16px s
 .comparaison tbody th { font-weight: 400; color: var(--gris); }
 .trait { display: inline-block; width: 22px; border-top: 4px solid #b4235a; vertical-align: middle; }
 .trait.second { border-top: 4px dashed #1668d9; }
+.avant { margin: 10px 0; padding: 0 10px; border: 1px solid var(--trait); border-radius: 8px; }
+.avant > summary { min-height: 48px; display: flex; align-items: center; }
+.avant li { display: grid; grid-template-columns: 24px 1fr; gap: 6px 8px; justify-items: start; }
+.avant li .btn { grid-column: 2; }

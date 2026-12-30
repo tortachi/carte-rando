@@ -24,6 +24,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Voir les zones réglementées traversées (cœur de parc national, réserves, biotopes), avec les règles de bivouac et de chiens des parcs.
 - Repérer les pentes raides (30° environ et plus) sur le parcours ou au-dessus ; carte des pentes de l'IGN avec du réseau.
 - Cocher son sac : liste adaptée aux nuits, à la saison, à l'altitude, à la météo et à l'eau.
+- « Prêt à partir ? » : cartes, données, jour, nuits, météo, eau, trains, sac, GPS et sauvegarde contrôlés d'un coup, avec le bouton qui règle chaque point.
 - Tout sauvegarder dans un fichier (randos, sac, traces, photos, réglages) et le restaurer sur un autre téléphone.
 - Imprimer une fiche A4 (ou l'enregistrer en PDF) : étapes, téléphones des refuges, eau, routes proches, profil.
 - Partager une rando préparée par fichier (sans les cartes, à retélécharger sur l'autre téléphone).
@@ -181,7 +182,7 @@ src/
   App.tsx, main.tsx, styles.css, types.ts
   sw.js               service worker (liste des fichiers injectée à la construction)
   components/         Map, Preparation, Navigation, Profil, Etapes, FicheRefuge, LigneMeteo, LienGr, ModePoche, Secours, Barriere,
-                      Lieux, Soleil, PentesRaides, Zones, ChangerPlan, Sources, FichePapier, Sac, CarnetRando, Sauvegarde, Vue3D (MapLibre, chargée à la demande)
+                      Lieux, Soleil, PentesRaides, Zones, ChangerPlan, Sources, FichePapier, Sac, AvantDepart, CarnetRando, Sauvegarde, Vue3D (MapLibre, chargée à la demande)
   hooks/              useSuivi (GPS, alerte, avancement, écran allumé), useAnnonces, useCarnet, useMiseAJour
   lib/
     calcul.ts, calcul.worker.ts   lieux et échappatoires calculés hors du fil principal
@@ -199,6 +200,7 @@ src/
     reglementation.ts     règles des parcs nationaux
     pentes.ts             pentes raides sur le parcours ou au-dessus
     sac.ts                liste du sac
+    pret.ts               contrôle avant départ
     sauvegarde.ts         fichier de sauvegarde et restauration
     carnet.ts, exif.ts, image.ts   carnet, date et position des photos
     montee.ts, lieux.ts   montées, présentation des lieux, eau et échappatoires

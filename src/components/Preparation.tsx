@@ -1,6 +1,7 @@
 // Préparation, avec réseau : chercher ou importer un tracé, choisir la portion et les nuits.
 import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { DureeCherchee, Randonnee, Trace } from '../types';
+import AvantDepart from './AvantDepart';
 import { actualiser, actualiserCommerces, revoirVillage } from '../lib/actualiser';
 import { aujourdHui } from '../lib/dates';
 import { compterManquantes, tuilesPour } from '../lib/cartes';
@@ -585,6 +586,7 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
         : <p className="alerte">Altitudes inconnues : les durées ne tiennent pas compte des montées.</p>}
       {rando.manques.length > 0 && <p className="alerte">Non obtenu : {rando.manques.join(', ')}. Touchez « Actualiser » avec du réseau.</p>}
       <button type="button" className="btn main" onClick={surPartir}>Partir : passer en mode En rando</button>
+      <AvantDepart rando={rando} reglages={reglages} manquantes={arret ? null : manquantes} tropGrand={tuiles.length > maxTuiles} message={[cartes, actu].filter(Boolean).join(' ')} occupe={enCours || arret !== null} surCartes={() => void telechargerCartes()} surActualiser={() => void rafraichir()} />
       <Profil profil={rando.profil} />
       <button type="button" className="btn" disabled={arret !== null} onClick={() => surDessiner({ nom: rando.nom.replace(/ \([\d\s,.]+ k?m\)$/, ''), source: rando.origine?.source ?? 'gpx', morceaux: [rando.ligne], ...(rando.gr ? { ref: `GR ${rando.gr}` } : {}) })}>✏️ Faire une variante</button>
       <LienGr numero={rando.gr ?? numeroGr(rando.nom)} />
@@ -607,10 +609,10 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
       {avance !== null && <><progress max={tuiles.length} value={avance} /><p>{avance} / {tuiles.length}</p></>}
       {cartes && <p role="status">{cartes}</p>}
 
-      <h3>À voir en chemin</h3>
+      <h3 id="prep-lieux">À voir en chemin</h3>
       {rando.lieux ? <Lieux lieux={rando.lieux} /> : <p className="note">{enCours ? 'Recherche…' : 'Pas encore lus : touchez « Actualiser » plus bas, avec du réseau.'}</p>}
 
-      <h3>Mes nuits</h3>
+      <h3 id="prep-nuits">Mes nuits</h3>
       <div className="ligne">
         <label>Marche par jour (h)<input type="number" min="2" max="14" step="0.5" value={heures} onChange={(e) => setHeures(e.target.value)} /></label>
         <button type="button" className="btn main" onClick={proposer} disabled={!reglages.tente && refuges.length === 0}>Proposer mes nuits</button>
@@ -641,7 +643,7 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
         ))}
       </ul>
 
-      <h3>Mes étapes</h3>
+      <h3 id="prep-etapes">Mes étapes</h3>
       <div className="ligne">
         <label>Départ à<input type="time" value={rando.heureDepart ?? '08:00'} onChange={(e) => e.target.value && modifier({ heureDepart: e.target.value })} /></label>
         <label>Départ le<input type="date" value={rando.depart ?? aujourdHui()} onChange={(e) => e.target.value && modifier({ depart: e.target.value })} /></label>
@@ -669,10 +671,10 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
           <button type="button" className="btn" onClick={() => void lireCommerces()}>Réessayer</button>
         </p>
       )}
-      <Acces rando={rando} reglages={reglages} total={total} surCreer={ouvrirNouvelle} />
+      <div id="prep-acces"><Acces rando={rando} reglages={reglages} total={total} surCreer={ouvrirNouvelle} /></div>
       {rando.zones && <Zones zones={rando.zones} />}
       {rando.pentes && <PentesRaides pentes={rando.pentes} />}
-      <Sac rando={rando} reglages={reglages} surModifier={modifier} />
+      <div id="prep-sac"><Sac rando={rando} reglages={reglages} surModifier={modifier} /></div>
       <Sources rando={rando} />
       <FichePapier rando={rando} reglages={reglages} />
       <p className="note">Temps sans les pauses. Réservez et vérifiez l’ouverture des refuges. En montagne enneigée, consultez le bulletin d’avalanche de Météo-France.</p>

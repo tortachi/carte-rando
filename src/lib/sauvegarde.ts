@@ -2,7 +2,9 @@
 // Format : une ligne « carte-rando-sauvegarde 1 <octets> », la description en JSON, puis les images bout à bout.
 // Les images restent telles quelles : pas de conversion, qui saturerait la mémoire d'un téléphone.
 import { REGLAGES_PAR_DEFAUT, type Randonnee, type Reglages } from '../types';
+import { aujourdHui } from './dates';
 import * as db from './db';
+import { telechargerFichier } from './gpx';
 import { lireChoix, type ChoixCalques } from './calques';
 import type { Brouillon } from './dessin';
 import { brouillon, chaine, invalide, liste, lireRando, nombre, objet, option, position, sansCartes, signalement } from './partage';
@@ -160,6 +162,18 @@ export async function sauvegarder(): Promise<{ fichier: Blob; randos: number; ph
   }, photos);
   const { contenu, abimes } = await lireSauvegarde(fichier);
   return { fichier, randos: contenu.randos.length, photos: contenu.photos.length, abimes };
+}
+
+export const casse = (abimes: string[]): string => (abimes.length ? ` ⚠ Abîmé : ${abimes.join(' ; ')}.` : '');
+export const pluriel = (n: number, mot: string): string => `${n} ${mot}${n > 1 ? 's' : ''}`;
+
+/** Donne le fichier au téléphone et retient le jour ; le texte dit ce qu'il contient. */
+export async function exporterSauvegarde(): Promise<{ quand: number; texte: string }> {
+  const { fichier, randos, photos, abimes } = await sauvegarder();
+  telechargerFichier(`carte-rando-${aujourdHui()}.sauvegarde`, fichier);
+  const quand = Date.now();
+  await db.ecrireValeur('sauvegarde', quand);
+  return { quand, texte: `✓ Fichier créé et relu : ${pluriel(randos, 'rando')}, ${pluriel(photos, 'photo')}, ${Math.max(0.1, fichier.size / 1e6).toFixed(1).replace('.', ',')} Mo. Rangez-le ailleurs que sur ce téléphone.${casse(abimes)}` };
 }
 
 export interface Bilan {

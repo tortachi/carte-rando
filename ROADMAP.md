@@ -56,3 +56,4 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 - Météo : heures d'orage, nuit sous la tente, âge de la prévision, relecture en marche.
 - Venir en train : trains par jour et dernier départ par gare, heure à laquelle quitter la gare et y revenir, gares à l'étranger.
 - Écran « En rando » : l'essentiel visible sans défiler, gros boutons, heures d'arrivée pauses comprises.
+- « Prêt à partir ? » : tout ce qui manque avant le départ dans une seule liste, avec le bouton qui le règle.

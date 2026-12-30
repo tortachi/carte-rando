@@ -1,8 +1,18 @@
 // Quand prendre le train : l'heure à laquelle en descendre pour partir, et celle où l'on sera de retour à la gare.
 import type { Position, Randonnee, Reglages, Transport } from '../types';
 import { ajouterMinutes } from './dates';
+import { sansTrain } from './desserte';
 import { etapesDe } from './etapes';
 import { PART_PAUSES } from './temps';
+
+/** Gares et arrêts lus ; à l'étranger, le même peut l'être près d'un bout et au bord du chemin. */
+export const tousTransports = ({ gares, arrets }: Pick<Randonnee, 'gares' | 'arrets'>): Transport[] =>
+  [...(gares ?? []), ...(arrets ?? []).filter((a) => !gares?.some((g) => g.id === a.id))];
+
+/** Autour d'un bout du parcours, celles sans train en dernier, puis de la plus proche à la plus lointaine. */
+export const garesPres = (rando: Pick<Randonnee, 'gares' | 'arrets'>, cle: 'depart' | 'arrivee'): Transport[] =>
+  tousTransports(rando).filter((g) => g[cle]).sort((a, b) => Number(sansTrain(a)) - Number(sansTrain(b)) || a[cle]!.vol - b[cle]!.vol);
+export const gareProche = (rando: Pick<Randonnee, 'gares' | 'arrets'>, cle: 'depart' | 'arrivee'): Transport | undefined => garesPres(rando, cle)[0];
 
 /** Marche jusqu'au départ, relief inconnu : un quart d'heure de marge par heure, comme les pauses. */
 const marche = (pied: number, r: Pick<Reglages, 'vitesseKmh'>): number => (pied / 1000 / r.vitesseKmh) * (1 + PART_PAUSES) * 60;

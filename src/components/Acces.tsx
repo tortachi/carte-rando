@@ -1,9 +1,9 @@
 // Venir et repartir en train ou en car : gares près des deux bouts, et ce que l'on croise en chemin.
 import { memo } from 'react';
 import GareAGare from './GareAGare';
-import { lienTrajets, quitterGare, rejoindreGare } from '../lib/correspondance';
+import { garesPres, lienTrajets, quitterGare, rejoindreGare, tousTransports } from '../lib/correspondance';
 import { formaterJour } from '../lib/dates';
-import { direDesserte, sansTrain } from '../lib/desserte';
+import { direDesserte } from '../lib/desserte';
 import { distance } from '../lib/geo';
 import { SIGNES_TRANSPORT } from '../lib/calques';
 import { formaterDistance, formaterDuree } from '../lib/temps';
@@ -14,8 +14,7 @@ const km = (m: number) => (m / 1000).toFixed(1).replace('.', ',');
 function Acces({ rando, reglages, total, surCreer }: { rando: Randonnee; reglages: Reglages; total: number; surCreer: (r: Randonnee) => Promise<void> }) {
   const { gares, arrets } = rando;
   if (!gares && !arrets) return null;
-  // À l'étranger, la même gare peut être lue près d'un bout et au bord du chemin.
-  const toutes = [...(gares ?? []), ...(arrets ?? []).filter((a) => !gares?.some((g) => g.id === a.id))];
+  const toutes = tousTransports(rando);
   const periode = gares?.find((g) => g.desserte)?.desserte;
   const boucle = distance(rando.ligne[0]!, rando.ligne.at(-1)!) < 1000;
   /** Une boucle se finit là où elle commence : les deux heures comptent. */
@@ -37,7 +36,7 @@ function Acces({ rando, reglages, total, surCreer }: { rando: Randonnee; reglage
     </small>
   );
   const bout = (cle: 'depart' | 'arrivee', d: number) => {
-    const proches = toutes.filter((g) => g[cle]).sort((a, b) => Number(sansTrain(a)) - Number(sansTrain(b)) || a[cle]!.vol - b[cle]!.vol);
+    const proches = garesPres(rando, cle);
     const cars = (arrets ?? []).filter((a) => a.type === 'car' && Math.abs(a.d - d) < 1500).slice(0, 3);
     return (
       <>

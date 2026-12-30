@@ -102,3 +102,9 @@ export function preparerSac(rando: Randonnee, reglages: Reglages): { rayons: Ray
   ];
   return { rayons: rayons.filter((r) => r.affaires.length), meteoConnue };
 }
+
+/** Affaires cochées, ajouts compris. */
+export function compterSac(rando: Randonnee, reglages: Reglages): { faits: number; nombre: number } {
+  const ids = [...preparerSac(rando, reglages).rayons.flatMap((r) => r.affaires.map((x) => x.id)), ...(rando.sacPerso ?? []).map((nom) => `perso:${nom}`)];
+  return { faits: ids.filter((id) => rando.sac?.includes(id)).length, nombre: ids.length };
+}

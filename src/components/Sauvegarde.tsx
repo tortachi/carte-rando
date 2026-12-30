@@ -1,18 +1,14 @@
 // Sauvegarde et restauration de toutes les données de l'appli, par fichier.
 import { useEffect, useState } from 'react';
-import { aujourdHui } from '../lib/dates';
-import { ecrireValeur, lireValeur } from '../lib/db';
-import { telechargerFichier } from '../lib/gpx';
-import { restaurer, sauvegarder } from '../lib/sauvegarde';
+import { lireValeur } from '../lib/db';
+import { casse, exporterSauvegarde, pluriel, restaurer } from '../lib/sauvegarde';
 
-const casse = (abimes: string[]) => (abimes.length ? ` ⚠ Abîmé : ${abimes.join(' ; ')}.` : '');
 /** Discret tant que c'est récent. */
 const etatDate = (quand: number | null | undefined) => {
   if (quand === undefined) return '';
   const jours = quand === null ? null : Math.floor((Date.now() - quand) / 86_400_000);
   return jours === null ? ' · jamais faite' : jours >= 30 ? ` · il y a ${jours} jours` : '';
 };
-const pluriel = (n: number, mot: string) => `${n} ${mot}${n > 1 ? 's' : ''}`;
 
 export default function Sauvegarde({ vide, surRestaure }: { vide: boolean; surRestaure: () => Promise<void> }) {
   const [etat, setEtat] = useState('');
@@ -36,12 +32,9 @@ export default function Sauvegarde({ vide, surRestaure }: { vide: boolean; surRe
 
   const creer = () =>
     faire('Préparation de la sauvegarde…', async () => {
-      const { fichier, randos, photos, abimes } = await sauvegarder();
-      telechargerFichier(`carte-rando-${aujourdHui()}.sauvegarde`, fichier);
-      const maintenant = Date.now();
-      await ecrireValeur('sauvegarde', maintenant);
-      setDerniere(maintenant);
-      return `✓ Fichier créé et relu : ${pluriel(randos, 'rando')}, ${pluriel(photos, 'photo')}, ${Math.max(0.1, fichier.size / 1e6).toFixed(1).replace('.', ',')} Mo. Rangez-le ailleurs que sur ce téléphone.${casse(abimes)}`;
+      const { quand, texte } = await exporterSauvegarde();
+      setDerniere(quand);
+      return texte;
     }, () => 'Sauvegarde impossible.');
 
   const relire = (fichier: File) =>

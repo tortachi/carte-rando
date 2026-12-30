@@ -1,0 +1,114 @@
+// « Prêt à partir ? » : ce qui manque d'abord, chaque point avec le bouton qui le règle.
+import { useEffect, useMemo, useState } from 'react';
+import { aujourdHui } from '../lib/dates';
+import { lireValeur } from '../lib/db';
+import { controler, type Action, type Etat, type Point, type Telephone } from '../lib/pret';
+import { compterSac } from '../lib/sac';
+import { exporterSauvegarde } from '../lib/sauvegarde';
+import type { Randonnee, Reglages } from '../types';
+
+const BOUTONS: Record<Action, string> = {
+  cartes: 'Télécharger', actualiser: 'Actualiser', sauvegarder: 'Sauvegarder', gps: 'Essayer le GPS',
+  nuits: 'Voir mes nuits', jour: 'Choisir le jour', etapes: 'Voir mes étapes', acces: 'Voir les gares', sac: 'Ouvrir mon sac', lieux: 'Voir les points d’eau',
+};
+const SIGNES: Record<Etat, string> = { manque: '❌', attention: '⚠️', bon: '✅', attente: '⏳' };
+const LUS: Record<Etat, string> = { manque: 'À régler', attention: 'À vérifier', bon: 'En ordre', attente: 'En cours' };
+
+/** Mène à une partie de l'écran, en l'ouvrant si elle est repliée. */
+function allerA(ou: string) {
+  const cible = document.getElementById(`prep-${ou === 'jour' ? 'etapes' : ou}`);
+  const repli = cible?.querySelector('details');
+  if (repli) repli.open = true;
+  cible?.scrollIntoView({ block: 'start' });
+}
+
+interface Props {
+  rando: Randonnee;
+  reglages: Reglages;
+  manquantes: number | null;
+  tropGrand: boolean;
+  /** Résultat du dernier téléchargement ou de la dernière lecture. */
+  message: string;
+  /** Un téléchargement ou une lecture est déjà lancé. */
+  occupe: boolean;
+  surCartes: () => void;
+  surActualiser: () => void;
+}
+
+export default function AvantDepart({ rando, reglages, manquantes, tropGrand, message, occupe, surCartes, surActualiser }: Props) {
+  const [tel, setTel] = useState<Omit<Telephone, 'manquantes' | 'tropGrand'>>({});
+  const [etat, setEtat] = useState('');
+  const [sauve, setSauve] = useState(false);
+
+  useEffect(() => {
+    let abandonne = false;
+    const noter = (t: Partial<Telephone>) => !abandonne && setTel((avant) => ({ ...avant, ...t }));
+    const relire = () => {
+      void lireValeur<number>('sauvegarde').then((d) => noter({ sauvegarde: d ?? null })).catch(() => {});
+      // L'iPhone répond parfois « à demander » même après un oui : un essai réussi, lui, est gardé.
+      void navigator.permissions?.query({ name: 'geolocation' }).then(({ state }) =>
+        !abandonne && setTel((avant) => (avant.position === 'granted' && state === 'prompt' ? avant : { ...avant, position: state }))).catch(() => {});
+      if (import.meta.env.PROD) void navigator.serviceWorker?.getRegistration().then((r) => noter({ horsLigne: Boolean(r?.active) })).catch(() => {});
+    };
+    relire();
+    document.addEventListener('visibilitychange', relire);
+    return () => {
+      abandonne = true;
+      document.removeEventListener('visibilitychange', relire);
+    };
+  }, []);
+
+  const jour = aujourdHui();
+  const points = useMemo(() => controler(rando, reglages, { ...tel, manquantes, tropGrand }, compterSac(rando, reglages), jour), [rando, reglages, tel, manquantes, tropGrand, jour]);
+
+  function essayerGps() {
+    setEtat('Recherche du GPS…');
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => { setTel((t) => ({ ...t, position: 'granted' })); setEtat(`✓ GPS trouvé, précision ${Math.round(coords.accuracy)} m.`); },
+      (e) => {
+        if (e.code === e.PERMISSION_DENIED) setTel((t) => ({ ...t, position: 'denied' }));
+        setEtat(e.code === e.PERMISSION_DENIED ? '' : 'Pas de position : réessayez dehors, loin des murs.');
+      },
+      { enableHighAccuracy: true, timeout: 30_000 },
+    );
+  }
+
+  async function sauvegarder() {
+    setSauve(true);
+    setEtat('Préparation de la sauvegarde…');
+    try {
+      const { quand, texte } = await exporterSauvegarde();
+      setTel((t) => ({ ...t, sauvegarde: quand }));
+      setEtat(texte);
+    } catch {
+      setEtat('Sauvegarde impossible.');
+    }
+    setSauve(false);
+  }
+
+  const agir = (a: Action) => (a === 'cartes' ? surCartes() : a === 'actualiser' ? surActualiser() : a === 'sauvegarder' ? void sauvegarder() : a === 'gps' ? essayerGps() : allerA(a));
+  const combien = (e: Etat) => points.filter((p) => p.etat === e).length;
+  const [manque, attention] = [combien('manque'), combien('attention')];
+  const bilan = [manque && `${manque} à régler`, attention && `${attention} à vérifier`].filter(Boolean).join(', ') || (combien('attente') ? 'vérification…' : 'tout est en ordre');
+  const ligne = (p: Point) => (
+    <li key={p.id}>
+      <span aria-hidden="true">{SIGNES[p.etat]}</span>
+      <span><strong><span className="masque">{LUS[p.etat]} : </span>{p.titre}</strong><small>{p.texte}</small></span>
+      {p.action && p.etat !== 'bon' && (
+        <button type="button" className="btn" aria-label={`${BOUTONS[p.action]} : ${p.titre}`} disabled={(occupe && (p.action === 'cartes' || p.action === 'actualiser')) || (sauve && p.action === 'sauvegarder')} onClick={() => agir(p.action!)}>{BOUTONS[p.action]}</button>
+      )}
+    </li>
+  );
+
+  return (
+    <details className="fiche avant">
+      <summary>🧭 Prêt à partir ? {bilan}</summary>
+      <ul className="liste">
+        {(['manque', 'attention', 'attente', 'bon'] as const).flatMap((e) => points.filter((p) => p.etat === e).map(ligne))}
+      </ul>
+      {occupe ? <p className="note">Lecture ou téléchargement en cours…</p> : message && <p>{message}</p>}
+      {etat && <p role="status">{etat}</p>}
+      <p className="note">L’appli ne voit pas tout : confirmez vos réservations, l’état des sentiers, et dites à un proche où vous allez.</p>
+    </details>
+  );
+}
