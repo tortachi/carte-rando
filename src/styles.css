@@ -136,6 +136,16 @@ input[type='date'], input[type='time'] { display: block; min-height: 44px; font:
 .sources dt { font-weight: 600; }
 .sources dd { margin: 0; }
 .sources small { display: block; color: var(--gris); }
+/* Panorama : du bleu des lointains au vert sombre des premiers plans. */
+.panorama { --p0: #2f5a46; --p1: #5e8570; --p2: #8dadab; --p3: #b4cad3; overflow-x: auto; overscroll-behavior-x: contain; margin: 8px -14px; background: linear-gradient(var(--teinte), var(--panneau)); }
+@media (prefers-color-scheme: dark) { .panorama { --p0: #0c1712; --p1: #1d3a2e; --p2: #33565a; --p3: #4b6c7c; } }
+.panorama svg { display: block; }
+.panorama .plan0 { fill: var(--p0); } .panorama .plan1 { fill: var(--p1); } .panorama .plan2 { fill: var(--p2); } .panorama .plan3 { fill: var(--p3); }
+.panorama line { stroke: var(--gris); }
+.panorama text { font: 600 14px var(--police); fill: var(--encre); paint-order: stroke; stroke: var(--panneau); stroke-width: 3px; stroke-linejoin: round; }
+.panorama .astre { font-size: 26px; }
+.panorama .cap { font-weight: 700; }
+.panorama .chemin { fill: var(--foret); }
 .profil line.nuit { stroke: #1d2b4a; stroke-width: 2; stroke-dasharray: 4 3; }
 .papier { display: none; }
 @media print {

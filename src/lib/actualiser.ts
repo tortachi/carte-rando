@@ -1,7 +1,7 @@
 // Avec réseau, avant de partir : refaire le relief manquant, les refuges et la météo.
 import type { Randonnee } from '../types';
 import { enregistrerRelief, lireRandonnee, modifierRandonnee, reliefPresent } from './db';
-import { calculerGares, calculerLieux, calculerSorties, calculerZones } from './calcul';
+import { calculerGares, calculerLieux, calculerSommets, calculerSorties, calculerZones } from './calcul';
 import { noter } from './erreurs';
 import { estBivouac } from './etapes';
 import { horsDeFrance, profilIgn } from './elevation';
@@ -41,7 +41,7 @@ export async function actualiser(id: string, surPartiel?: (r: Randonnee) => void
   };
   if (relief) await garder(() => ({ profil: relief }));
 
-  const [pois, meteo, lieux, sorties, terrain, zones, gares] = await Promise.allSettled([
+  const [pois, meteo, lieux, sorties, terrain, zones, gares, sommets] = await Promise.allSettled([
     hebergementsLeLong(avant.ligne, avant.pois).then(async (lus) => {
       await garder((actuelle, lu) => {
         // Ceux d'OpenStreetMap sont lus à part, avec les commerces ; les bivouacs viennent de l'utilisateur.
@@ -62,9 +62,10 @@ export async function actualiser(id: string, surPartiel?: (r: Randonnee) => void
     telechargerRelief(avant.ligne, reliefPresent, enregistrerRelief).then(() => garder(({ releves }, lu) => ({ releves: { ...releves, relief: releves?.relief ?? lu } }))),
     calculerZones(avant.ligne).then((v) => garder(({ releves }, lu) => ({ zones: v, releves: { ...releves, zones: lu } }))),
     calculerGares(avant.ligne).then((v) => garder(({ releves }, lu) => ({ gares: v, releves: { ...releves, gares: lu } }))),
+    calculerSommets(avant.ligne).then((v) => garder(() => ({ sommets: v }))),
   ]);
 
-  for (const r of [pois, meteo, lieux, sorties, terrain, zones, gares]) if (r.status === 'rejected') noter('actualiser', r.reason);
+  for (const r of [pois, meteo, lieux, sorties, terrain, zones, gares, sommets]) if (r.status === 'rejected') noter('actualiser', r.reason);
   const echecs: string[] = [];
   if (!relief && reliefManquant) echecs.push('relief');
   if (pois.status === 'rejected') echecs.push('refuges');
@@ -75,6 +76,7 @@ export async function actualiser(id: string, surPartiel?: (r: Randonnee) => void
   if (terrain.status === 'rejected') echecs.push('relief 3D');
   if (zones.status === 'rejected') echecs.push('zones réglementées');
   if (gares.status === 'rejected') echecs.push('gares');
+  if (sommets.status === 'rejected') echecs.push('sommets');
 
   const rando = await modifierRandonnee(id, (actuelle) => ({
     manques: actuelle.manques.filter((m) => echecs.includes(m)),

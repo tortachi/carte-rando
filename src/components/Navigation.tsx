@@ -25,6 +25,7 @@ import ChangerPlan from './ChangerPlan';
 import FicheRefuge from './FicheRefuge';
 import LigneMeteo, { LigneNuit } from './LigneMeteo';
 import ModePoche from './ModePoche';
+import Panorama from './Panorama';
 import Profil from './Profil';
 import { LigneCommerce } from './Ravitaillement';
 import Secours from './Secours';
@@ -306,6 +307,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
           ))}
         </section>
       )}
+      <Barriere partie="le panorama"><Panorama rando={rando} position={suivi.releve?.position ?? suivi.touche?.position ?? null} d={suivi.d} /></Barriere>
       <ChangerPlan rando={rando} reglages={reglages} d={suivi.d} surModifier={surModifier} />
       <Profil profil={rando.profil} position={suivi.d} />
       <p className="note">Parcouru : {formaterDistance(suivi.d)} sur {formaterDistance(total)}. Durées sans les pauses, heures d’arrivée avec 15 min de pause par heure. L’écran doit rester allumé.</p>

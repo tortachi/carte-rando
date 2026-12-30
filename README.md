@@ -41,6 +41,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Secours : coordonnées à dicter, appel au 112, SMS prérempli (114 ou un proche), et l'abri le plus rapide à rejoindre,
   en continuant ou en faisant demi-tour.
 - Échappatoires : le chemin le plus rapide vers une route, par les sentiers, en pointillés violets sur la carte.
+- « Quels sont ces sommets ? » : panorama dessiné tout autour de soi, avec le nom des montagnes visibles à 20 km à la ronde. Au centre, la direction du chemin.
 - Montée en cours ou à venir : dénivelé, pente, durée, sommet. Lieux à voir dans les 3 km.
 - Allure du jour comparée aux temps prévus, hors pauses, pour corriger les réglages en un appui.
 - Trace réellement marchée, exportable en GPX avec les heures, coupée là où le suivi s'est interrompu.
@@ -129,6 +130,7 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Voix** : celle du téléphone ; sans réseau, il faut une voix française installée. Le volume et le mode silencieux s'appliquent.
 - **Fiche à imprimer** : sur une très longue rando, les listes sont raccourcies ou passent sur une deuxième page.
 - **Soleil** : ombre du relief seulement, à 35 m près ; ni nuages, ni forêt, ni bâtiments.
+- **Panorama** : relief seul, à 150 m près au loin ; un sommet tout juste caché peut être nommé. Sommets de la BD TOPO, donc français : pas de noms suisses, italiens ou espagnols. Pas de boussole : le chemin, le soleil et les points cardinaux servent de repères.
 - **Lieux IGN** : France seulement ; beaucoup de fiches datent de 2018-2019. La photo aérienne en 3D demande du réseau.
 - **Secours** : appels et SMS demandent du réseau mobile. L'appli dit toujours d'où vient la position : GPS, dernière position connue et son âge, indiquée sur la carte, ou inconnue. Elle ne donne jamais le départ pour la position.
 - **Aller-retour et boucles** : la position est cherchée à 1 km en avant et en arrière de la précédente. Faire demi-tour à moins de 30 m
@@ -204,6 +206,7 @@ src/
     allure.ts         allure réelle
     partage.ts        rando partagée par fichier
     relief.ts, ensoleillement.ts   relief IGN gardé sur le téléphone, soleil et ombre
+    panorama.ts       crêtes et sommets visibles autour d'un point
     annonces.ts, voix.ts  annonces vocales
     plan.ts               suites possibles quand on dort ailleurs que prévu
     reglementation.ts     règles des parcs nationaux
