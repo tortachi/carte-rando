@@ -102,3 +102,84 @@ test('quitter la marche prévient que le GPS s’arrête', async ({ page, contex
   await page.getByRole('button', { name: 'Préparer', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Essai' })).toBeVisible();
 });
+
+test.describe('vue 3D', () => {
+  const ligne = Array.from({ length: 41 }, (_, i) => [6.8 + i * 0.001, 45.4 + i * 0.0005]);
+  const TRACE: [number, number, number] = [180, 35, 90];
+  const CARTE: [number, number, number] = [40, 90, 200];
+  const ouvrir = async (page: Page) => {
+    await page.getByRole('button', { name: 'Vue 3D' }).click();
+    return page.getByRole('dialog', { name: 'Vue 3D du parcours' });
+  };
+  /** Ce que l'on voit vraiment, et non ce que la page annonce : part de l'écran proche d'une couleur, et part des colonnes où elle manque entre ses deux bouts. */
+  const voir = async (page: Page, couleur: [number, number, number]) => {
+    const image = (await page.locator('.vue3d .scene').screenshot()).toString('base64');
+    return page.evaluate(async ([b64, [r, v, b]]) => {
+      const octets = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
+      const bitmap = await createImageBitmap(new Blob([octets], { type: 'image/png' }));
+      const toile = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+      toile.drawImage(bitmap, 0, 0);
+      const { data } = toile.getImageData(0, 0, bitmap.width, bitmap.height);
+      let n = 0;
+      const colonnes = new Set<number>();
+      for (let i = 0; i < data.length; i += 4) if (Math.abs(data[i]! - r) + Math.abs(data[i + 1]! - v) + Math.abs(data[i + 2]! - b) < 60) {
+        n++;
+        colonnes.add((i / 4) % bitmap.width);
+      }
+      const bouts = [...colonnes].sort((x, y) => x - y);
+      return { part: n / (data.length / 4), trous: n ? 1 - colonnes.size / (bouts.at(-1)! - bouts[0]! + 1) : 0 };
+    }, [image, couleur] as const);
+  };
+
+  test('sans relief, elle dit quoi faire et se ferme', async ({ page }) => {
+    await importer(page, 'a.json', partage({ ligne }));
+    const vue = await ouvrir(page);
+    await expect(vue.getByRole('status')).toContainText('Relief pas encore sur le téléphone');
+    await vue.getByRole('button', { name: 'Fermer' }).click();
+    await expect(vue).toHaveCount(0);
+  });
+
+  test('le parcours se dessine sur la carte et le relief, se survole, puis se rouvre sans réseau', async ({ page, context }) => {
+    test.slow(); // sans carte graphique, la 3D se calcule au processeur
+    // Relief de 1 000 à 1 500 m au format de l'IGN, et des images de carte toutes bleues.
+    const altitudes = Buffer.from(Float32Array.from({ length: 256 * 256 }, (_, i) => 1250 + 250 * Math.sin(i / 256 / 5)).buffer);
+    const bleue = Buffer.from(await page.evaluate(async () => {
+      const toile = new OffscreenCanvas(256, 256);
+      const dessin = toile.getContext('2d')!;
+      dessin.fillStyle = 'rgb(40, 90, 200)';
+      dessin.fillRect(0, 0, 256, 256);
+      return [...new Uint8Array(await (await toile.convertToBlob()).arrayBuffer())];
+    }));
+    await context.route((u) => u.hostname === 'data.geopf.fr' && /GetTile/i.test(u.search), (r) =>
+      r.fulfill({ headers: { 'access-control-allow-origin': '*' }, ...(r.request().url().includes('ELEVATION') ? { contentType: 'image/x-bil', body: altitudes } : { contentType: 'image/png', body: bleue }) }));
+    await importer(page, 'a.json', partage({ ligne }));
+    await expect.poll(() => page.evaluate(() => new Promise<number>((ok, ko) => {
+      const q = indexedDB.open('carte-rando');
+      q.onerror = () => ko(new Error('base illisible'));
+      q.onsuccess = () => {
+        const n = q.result.transaction('relief').objectStore('relief').count();
+        n.onsuccess = () => { q.result.close(); ok(n.result); };
+      };
+    })), { timeout: 20_000 }).toBeGreaterThan(5);
+
+    const vue = await ouvrir(page);
+    const survoler = vue.getByRole('button', { name: '▶ Survoler' });
+    await expect(survoler).toBeVisible({ timeout: 20_000 });
+    await expect(vue.getByRole('status')).toHaveCount(0);
+    await expect.poll(async () => (await voir(page, TRACE)).part, { timeout: 10_000 }).toBeGreaterThan(0.001);
+    await expect.poll(async () => (await voir(page, CARTE)).part, { timeout: 10_000 }).toBeGreaterThan(0.3);
+    // Les crêtes cachent des bouts du tracé : à plat, il serait d'un seul tenant.
+    await expect.poll(async () => (await voir(page, TRACE)).trous, { timeout: 10_000 }).toBeGreaterThan(0.2);
+
+    await survoler.click();
+    await vue.getByRole('button', { name: 'Arrêter le survol' }).click();
+    await expect(survoler).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(vue).toHaveCount(0);
+
+    await context.setOffline(true);
+    await ouvrir(page);
+    await expect(survoler).toBeVisible({ timeout: 20_000 });
+    await expect.poll(async () => (await voir(page, TRACE)).trous, { timeout: 10_000 }).toBeGreaterThan(0.2);
+  });
+});
