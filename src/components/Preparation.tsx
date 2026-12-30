@@ -55,6 +55,8 @@ import Sauvegarde from './Sauvegarde';
 import Sources from './Sources';
 import Zones from './Zones';
 
+/** Au-delà, un bouton montre les autres : la recherche reste à portée. */
+const RANDOS_EN_TETE = 3;
 const DUREES: [DureeCherchee, string][] = [['longue', 'Plusieurs jours'], ['courte', 'Une journée'], ['toutes', 'Toutes']];
 
 interface Props {
@@ -82,6 +84,7 @@ const FICHIER_MAX = 50e6;
 export default function Preparation(p: Props) {
   const [texte, setTexte] = useState('');
   const [resultats, setResultats] = useState<Resultat[]>([]);
+  const [toutes, setToutes] = useState(false);
   /** Numéro du GR cherché, pour renvoyer vers sa fiche. */
   const [grCherche, setGrCherche] = useState<string | undefined>();
   const [etat, setEtat] = useState('');
@@ -160,6 +163,36 @@ export default function Preparation(p: Props) {
     </li>
   );
 
+  // Déjà des randos : elles passent en premier, sauf pendant une recherche.
+  const randosDAbord = p.randos.length > 0 && resultats.length === 0;
+  const montrees = randosDAbord && !toutes ? p.randos.slice(0, RANDOS_EN_TETE) : p.randos;
+  const mesRandos = (
+    <>
+      <h2>Mes randos</h2>
+      {p.randos.length === 0 && (
+        <div className="vide">
+          <strong>Aucune rando préparée.</strong>
+          <p>Cherchez un GR ou un tour, ou importez une trace : elle s’enregistre ici, prête à suivre sans réseau.</p>
+        </div>
+      )}
+      <ul className="liste randos">
+        {montrees.map((r) => (
+          <li key={r.id}>
+            <button type="button" className="choix" onClick={() => { setEtat(''); p.surRando(r); }}>
+              <Silhouette profil={r.profil} />
+              <span>
+                <strong>{r.nom}</strong>
+                <small>{resumeDe(r)}</small>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {montrees.length < p.randos.length && <button type="button" className="btn" onClick={() => setToutes(true)}>Voir toutes mes randos ({p.randos.length})</button>}
+      {randosDAbord && <h2>Nouvelle rando</h2>}
+    </>
+  );
+
   return (
     <div className="volet">
       {etat && <p role="status">{etat}</p>}
@@ -169,6 +202,7 @@ export default function Preparation(p: Props) {
         <Apercu key={`${p.trace.nom}-${p.trace.source}-${p.trace.morceaux[0]!.length}`} {...p} trace={p.trace} ouverte={ouverte.trace === p.trace ? ouverte : {}} setEtat={setEtat} />
       ) : (
         <>
+          {randosDAbord && mesRandos}
           <form className="ligne" role="search" onSubmit={chercher}>
             <input type="search" value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="GR 107, Tour de la Vanoise…" aria-label="Nom d’une randonnée" />
             <button className="btn main">Chercher</button>
@@ -230,26 +264,7 @@ export default function Preparation(p: Props) {
               ))}
             </details>
           )}
-          <h2>Mes randos</h2>
-          {p.randos.length === 0 && (
-            <div className="vide">
-              <strong>Aucune rando préparée.</strong>
-              <p>Cherchez un GR ou un tour, ou importez une trace : elle s’enregistre ici, prête à suivre sans réseau.</p>
-            </div>
-          )}
-          <ul className="liste randos">
-            {p.randos.map((r) => (
-              <li key={r.id}>
-                <button type="button" className="choix" onClick={() => { setEtat(''); p.surRando(r); }}>
-                  <Silhouette profil={r.profil} />
-                  <span>
-                    <strong>{r.nom}</strong>
-                    <small>{resumeDe(r)}</small>
-                  </span>
-                </button>
-              </li>
-            ))}
-          </ul>
+          {!randosDAbord && mesRandos}
           <Comparer randos={p.randos} reglages={p.reglages} surComparer={p.surComparer} />
           <Sauvegarde vide={p.randos.length === 0} surRestaure={p.surRestaure} />
           <p className="note version">Version {__VERSION_APPLI__}</p>

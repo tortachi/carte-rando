@@ -230,3 +230,11 @@ header :focus-visible { outline-color: #fff; }
 .chiffres dd { margin: 0; font-size: 21px; font-weight: 700; font-variant-numeric: tabular-nums; }
 :is(.illustree, #prep-acces > details, #prep-sac > details) > summary { padding-left: 36px; }
 :is(.illustree, #prep-acces > details, #prep-sac > details) > summary > .icone { position: absolute; left: 2px; color: var(--foret); }
+@media (prefers-color-scheme: dark) {
+  /* Le soir, au refuge. En marche, le fond reste clair : il se lit au soleil. */
+  main:not(.marche) .leaflet-tile-pane { filter: brightness(0.74) saturate(0.85); }
+  main:not(.marche) .leaflet-container { background: #26332c; }
+  .leaflet-container .leaflet-bar a, .leaflet-container .leaflet-control-attribution { background-color: var(--panneau); border-color: var(--trait); color: var(--encre); }
+  .leaflet-container .leaflet-bar a.leaflet-disabled { color: var(--gris); }
+}
+.leaflet-container .leaflet-control-attribution a { color: var(--foret); text-decoration: underline; }

@@ -30,6 +30,19 @@ test('une rando reçue s’ouvre, puis se rouvre en marche sans réseau', async 
   await expect(page.getByText('Fin de la rando')).toBeVisible();
 });
 
+test('les randos passent avant la recherche, trois d’abord', async ({ page }) => {
+  for (const nom of ['Un', 'Deux', 'Trois', 'Quatre']) {
+    await importer(page, 'a.json', partage({ nom }));
+    await expect(page.getByRole('heading', { name: nom, exact: true })).toBeVisible();
+    await page.getByRole('button', { name: '← Mes randos' }).click();
+  }
+  await expect(page.locator('.randos li')).toHaveCount(3);
+  const haut = async (role: 'heading' | 'searchbox', name: string) => (await page.getByRole(role, { name, exact: true }).boundingBox())!.y;
+  expect(await haut('heading', 'Mes randos')).toBeLessThan(await haut('searchbox', 'Nom d’une randonnée'));
+  await page.getByRole('button', { name: 'Voir toutes mes randos (4)' }).click();
+  await expect(page.locator('.randos li')).toHaveCount(4);
+});
+
 test('un GPX devient une rando', async ({ page }) => {
   await importer(page, 'a.gpx', '<gpx><trk><name>Balade</name><trkseg><trkpt lat="45.4" lon="6.8"><ele>1000</ele></trkpt><trkpt lat="45.41" lon="6.82"><ele>1200</ele></trkpt></trkseg></trk></gpx>');
   await page.getByRole('button', { name: 'Créer ma rando' }).click();
