@@ -1,5 +1,5 @@
 // Partage d'une rando préparée, par fichier : tout sauf les cartes, trop lourdes, à retélécharger.
-import type { Commerce, ContactOsm, CategorieLieu, Desserte, Motif, Signalement, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Repere, Sommet, Sortie, Trace, Transport, Zone } from '../types';
+import type { Commerce, ContactOsm, CategorieLieu, Delicat, Desserte, Difficulte, Motif, Signalement, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Repere, Reservation, Sommet, Sortie, Trace, Transport, Zone } from '../types';
 import type { Brouillon } from './dessin';
 import { noter } from './erreurs';
 import { longueur } from './geo';
@@ -16,7 +16,7 @@ export const sansCartes = ({ cartes: _cartes, pentes: _pentes, releves, ...rando
 };
 
 export const ecrirePartage = (r: Randonnee): string => {
-  const { sac: _sac, sacPerso: _perso, signalements: _s, reperes: _reperes, prevenu: _p, ...rando } = sansCartes(r); // le sac, les signalements, les repères et le proche prévenu sont personnels
+  const { sac: _sac, sacPerso: _perso, signalements: _s, reperes: _reperes, prevenu: _p, reservations: _res, ...rando } = sansCartes(r); // le sac, les signalements, les repères, les réservations et le proche prévenu sont personnels
   return JSON.stringify({ format: FORMAT, version: 1, rando });
 };
 
@@ -152,6 +152,24 @@ const repere = (v: unknown): Repere => {
     d: nombre(r.d), ecart: nombre(r.ecart), le: nombre(r.le), ...option('note', r.note, chaine),
   };
 };
+const delicat = (v: unknown): Delicat => {
+  const p = objet(v);
+  const niveau = p.niveau === undefined ? undefined : nombre(p.niveau);
+  if (niveau !== undefined && !(Number.isInteger(niveau) && niveau >= 1 && niveau <= 6)) invalide();
+  return { type: parmi<Delicat['type']>('sentier', 'via', 'cable', 'echelle', 'gue', 'flou')(p.type), de: nombre(p.de), a: nombre(p.a), position: position(p.position), ...(niveau === undefined ? {} : { niveau }) };
+};
+const difficulte = (v: unknown): Difficulte => {
+  const d = objet(v);
+  const metres = liste(d.metres, 6).map(nombre);
+  return metres.length === 6 ? { passages: liste(d.passages).map(delicat), metres } : invalide();
+};
+const reservation = (v: unknown): Reservation => {
+  const r = objet(v);
+  return {
+    nuit: chaine(r.nuit), etat: parmi<Reservation['etat']>('appeler', 'attente', 'reserve', 'paye', 'inutile')(r.etat),
+    ...option('date', r.date, date), ...option('nuits', r.nuits, nombre), ...option('prix', r.prix, nombre), ...option('note', r.note, chaine),
+  };
+};
 const zone = (v: unknown): Zone => {
   const z = objet(v);
   const passages = liste(z.passages).map((x) => {
@@ -163,7 +181,7 @@ const zone = (v: unknown): Zone => {
 };
 const releves = (v: unknown): Releves => {
   const r = objet(v);
-  return { ...option('refuges', r.refuges, nombre), ...option('logements', r.logements, nombre), ...option('commerces', r.commerces, nombre), ...option('lieux', r.lieux, nombre), ...option('sorties', r.sorties, nombre), ...option('zones', r.zones, nombre), ...option('gares', r.gares, nombre), ...option('contacts', r.contacts, nombre) };
+  return { ...option('refuges', r.refuges, nombre), ...option('logements', r.logements, nombre), ...option('commerces', r.commerces, nombre), ...option('lieux', r.lieux, nombre), ...option('sorties', r.sorties, nombre), ...option('zones', r.zones, nombre), ...option('gares', r.gares, nombre), ...option('contacts', r.contacts, nombre), ...option('sentiers', r.sentiers, nombre) };
 };
 const source = parmi<Trace['source']>('ign', 'waymarked', 'gpx', 'dessin');
 export const brouillon = (v: unknown): Brouillon => {
@@ -223,6 +241,7 @@ export function lireRando(r: Objet, id: string, creeLe: number): Randonnee {
     ...option('sorties', r.sorties, (v) => liste(v).map(sortie)),
     ...option('sommets', r.sommets, (v) => liste(v).map(sommet)),
     ...option('zones', r.zones, (v) => liste(v).map(zone)),
+    ...option('difficulte', r.difficulte, difficulte),
     ...option('commerces', r.commerces, (v) => liste(v).map(commerce)),
     ...option('gares', r.gares, (v) => liste(v).map(transport)),
     ...option('arrets', r.arrets, (v) => liste(v).map(transport)),
@@ -240,13 +259,14 @@ export const essayer = <T>(lire: () => T): T | undefined => {
   }
 };
 
-/** Avec ce qui reste personnel : sac, signalements, repères et proche prévenu. */
+/** Avec ce qui reste personnel : sac, signalements, repères, réservations et proche prévenu. */
 export const lireFiche = (r: Objet, id: string): Randonnee => ({
   ...lireRando(r, id, nombre(r.creeLe)),
   ...option('sac', r.sac, (s) => liste(s).map(chaine)),
   ...option('sacPerso', r.sacPerso, (s) => liste(s).map(chaine)),
   ...option('signalements', r.signalements, (s) => liste(s).map(signalement)),
   ...option('prevenu', r.prevenu, nombre),
+  ...option('reservations', r.reservations, (s) => liste(s).map(reservation)),
   ...option('reperes', r.reperes, (s) => liste(s).map(repere)),
 });
 

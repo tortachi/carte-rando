@@ -12,6 +12,7 @@ import { sansRelief } from './temps';
 import { direChangements, fusionner, portionDe, type Halte } from './ravitaillement';
 import { achatsEtArrets, commercesLeLong, passagesCommerces, toutLeLong } from './sources/commerces';
 import { reprendreContacts } from './sources/contacts';
+import { difficulteLeLong } from './sources/sentiers';
 import { vientDOsm } from './sources/overpass';
 import { hebergementsLeLong } from './sources/logements';
 
@@ -111,6 +112,14 @@ export async function actualiserCommerces(id: string): Promise<Randonnee | null>
       releves: { ...r.releves, commerces: Date.now(), contacts: Date.now() },
     };
   })) ?? null;
+}
+
+/** À part aussi : une seconde demande au même service, une fois la première finie. */
+export async function actualiserDifficulte(id: string): Promise<Randonnee | null> {
+  const avant = await lireRandonnee(id);
+  if (!avant) return null;
+  const difficulte = await difficulteLeLong(avant.ligne);
+  return (await modifierRandonnee(id, ({ releves }) => ({ difficulte, releves: { ...releves, sentiers: Date.now() } }))) ?? null;
 }
 
 /** Relit les commerces d'un seul village. */

@@ -5,6 +5,7 @@ import L from 'leaflet';
 import { tileLayerOffline } from 'leaflet.offline';
 import 'leaflet/dist/leaflet.css';
 import { FONDS_EN_LIGNE, SENTIERS, SIGNES_TRANSPORT, type CalqueId, type ChoixCalques } from '../lib/calques';
+import { suivreBoussole, tour } from '../lib/boussole';
 import { dessinerPour } from '../lib/demander';
 import { relaisEspagnol } from '../lib/espagne';
 import type { PhotoAffichee } from '../hooks/useCarnet';
@@ -15,12 +16,13 @@ import type { Releve } from '../lib/gps';
 import { estCamping } from '../lib/etapes';
 import { estRetour, nomLieu } from '../lib/passages';
 import { CATEGORIES, nomRoute, provenance, tari } from '../lib/lieux';
+import { nomDelicat, NIVEAUX, TYPES_DELICAT } from '../lib/difficulte';
 import { decrirePente } from '../lib/pentes';
 import { nomRepere, TYPES_REPERE } from '../lib/reperes';
 import { direHoraires, SIGNES } from '../lib/ravitaillement';
 import { direRegles, reglesDe, titreZone } from '../lib/reglementation';
 import { formaterDistance } from '../lib/temps';
-import type { CategorieLieu, Commerce, Lieu, Pentes, PoiSurTrace, Position, Repere, Sortie, Transport, Zone } from '../types';
+import type { CategorieLieu, Commerce, Delicat, Lieu, Pentes, PoiSurTrace, Position, Repere, Sortie, Transport, Zone } from '../types';
 
 interface Props {
   /** Plan de l'appli, le seul gardé hors ligne. */
@@ -37,11 +39,15 @@ interface Props {
   transports?: Transport[] | undefined;
   sorties: Sortie[];
   pentes: Pentes | undefined;
+  delicats?: Delicat[] | undefined;
   zones: Zone[] | undefined;
   photos: PhotoAffichee[];
   reperes: Repere[];
   releve: Releve | null;
   suivre: boolean;
+  /** Tourne avec le téléphone : ce que l'on a devant soi est en haut. */
+  orientee?: boolean;
+  surNord?: (avis?: string) => void;
   /** L'utilisateur a déplacé la carte : le recentrage automatique doit s'arrêter. */
   surDeplacement: () => void;
   surAppui?: ((p: Position) => void) | undefined;
@@ -54,6 +60,9 @@ interface Props {
 
 // Les bulles s'ouvrent à l'écart du bouton « Vue 3D », en haut, et des commandes, à droite.
 L.Popup.mergeOptions({ maxWidth: 250, autoPanPaddingTopLeft: [10, 60], autoPanPaddingBottomRight: [60, 10] });
+
+/** Le signe reste droit quand la carte tourne avec le téléphone (styles.css). */
+const droit = (signe: string): string => `<span class="droit">${signe}</span>`;
 
 const latlng = ([lon, lat]: Position): L.LatLngTuple => [lat, lon];
 
@@ -73,12 +82,12 @@ function bulle(p: { nom: string; detail: string; note?: string; lien?: string; t
   return boite;
 }
 
-export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCouleurs = false, pois, lieux, commerces, transports, sorties, pentes, zones, photos, reperes, releve, suivre, surDeplacement, surAppui, dessin, surPointDeplace, centre: cible }: Props) {
+export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCouleurs = false, pois, lieux, commerces, transports, sorties, pentes, delicats, zones, photos, reperes, releve, suivre, orientee = false, surNord, surDeplacement, surAppui, dessin, surPointDeplace, centre: cible }: Props) {
   const conteneur = useRef<HTMLDivElement>(null);
   const carte = useRef<L.Map | null>(null);
   const calques = useRef({ trace: L.layerGroup(), pois: L.layerGroup(), position: L.layerGroup(), photos: L.layerGroup(), reperes: L.layerGroup(), dessin: L.layerGroup() });
-  const categories = useRef<Record<CategorieLieu | 'commerces' | 'transports' | 'sorties' | 'pentes' | 'zones', L.LayerGroup>>({
-    vue: L.layerGroup(), nature: L.layerGroup(), patrimoine: L.layerGroup(), passage: L.layerGroup(), eau: L.layerGroup(), commerces: L.layerGroup(), transports: L.layerGroup(), sorties: L.layerGroup(), pentes: L.layerGroup(), zones: L.layerGroup(),
+  const categories = useRef<Record<CategorieLieu | 'commerces' | 'transports' | 'sorties' | 'pentes' | 'delicats' | 'zones', L.LayerGroup>>({
+    vue: L.layerGroup(), nature: L.layerGroup(), patrimoine: L.layerGroup(), passage: L.layerGroup(), eau: L.layerGroup(), commerces: L.layerGroup(), transports: L.layerGroup(), sorties: L.layerGroup(), pentes: L.layerGroup(), delicats: L.layerGroup(), zones: L.layerGroup(),
   });
   const enLigne = useRef({
     pentesIgn: L.tileLayer(CALQUE_PENTES.url, { opacity: 0.55, maxZoom: 19, maxNativeZoom: CALQUE_PENTES.zoomMax, zIndex: 5, attribution: 'Pentes © IGN' }),
@@ -206,7 +215,7 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCoule
     Object.values(groupes).forEach((g) => g.clearLayers());
     for (const l of lieux.filter((x) => !estRetour(x))) {
       L.marker(latlng(l.position), {
-        icon: L.divIcon({ className: 'repere', html: CATEGORIES[l.categorie].signe, iconSize: [28, 28] }),
+        icon: L.divIcon({ className: 'repere', html: droit(CATEGORIES[l.categorie].signe), iconSize: [28, 28] }),
         title: l.nom,
         alt: l.nom,
       })
@@ -214,12 +223,12 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCoule
         .addTo(groupes[l.categorie]);
     }
     for (const c of new Map(commerces?.map((x) => [x.id, x])).values()) {
-      L.marker(latlng(c.position), { icon: L.divIcon({ className: 'repere', html: SIGNES[c.type], iconSize: [28, 28] }), title: c.nom, alt: c.nom })
+      L.marker(latlng(c.position), { icon: L.divIcon({ className: 'repere', html: droit(SIGNES[c.type]), iconSize: [28, 28] }), title: c.nom, alt: c.nom })
         .bindPopup(bulle({ nom: c.nom, detail: `${c.nature} · à ${Math.round(c.ecart / 10) * 10} m du parcours`, note: `${c.horaires ? direHoraires(c.horaires) : 'Horaires inconnus'}${c.tel ? ` · ${c.tel}` : ''} · OpenStreetMap` }))
         .addTo(groupes.commerces);
     }
     for (const t of transports ?? []) {
-      L.marker(latlng(t.position), { icon: L.divIcon({ className: 'repere', html: SIGNES_TRANSPORT[t.type], iconSize: [28, 28] }), title: t.nom, alt: t.nom })
+      L.marker(latlng(t.position), { icon: L.divIcon({ className: 'repere', html: droit(SIGNES_TRANSPORT[t.type]), iconSize: [28, 28] }), title: t.nom, alt: t.nom })
         .bindPopup(bulle({ nom: t.nom, detail: `${{ train: 'gare', car: 'car', bateau: 'embarcadère' }[t.type]} · à ${formaterDistance(t.ecart)} du parcours`, note: `Horaires à vérifier · ${t.id.startsWith('osm-') ? 'OpenStreetMap' : 'IGN'}` }))
         .addTo(groupes.transports);
     }
@@ -233,14 +242,20 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCoule
         .bindPopup(bulle({ nom: '⛰️ Pente raide', detail: decrirePente(p), note: 'Calculée à 35 m près. Pas un avis sur le risque d’avalanche.' }))
         .addTo(groupes.pentes);
     }
+    for (const p of delicats ?? []) {
+      const nom = nomDelicat(p);
+      const texte = () => bulle({ nom, detail: `${p.niveau ? `${NIVEAUX[p.niveau]!.detail}. ` : ''}Km ${(p.de / 1000).toFixed(1).replace('.', ',')}${p.a - p.de > 50 ? `, sur ${formaterDistance(p.a - p.de)}` : ''}.`, note: 'D’après OpenStreetMap : l’état du jour n’est pas connu.' });
+      if (p.a - p.de > 20) L.polyline(extraire(morceaux[0]!, p.de, p.a).map(latlng), { pane: 'pentes', color: '#ffd500', weight: 14, opacity: 0.85, lineCap: 'butt' }).bindPopup(texte()).addTo(groupes.delicats);
+      L.marker(latlng(p.position), { icon: L.divIcon({ className: 'repere delicat', html: droit(TYPES_DELICAT[p.type].signe), iconSize: [28, 28] }), title: nom, alt: nom }).bindPopup(texte()).addTo(groupes.delicats);
+    }
     for (const z of zones ?? []) {
       for (const p of z.passages) {
-        L.marker(latlng(p.entree), { icon: L.divIcon({ className: 'repere', html: '🛡️', iconSize: [28, 28] }), title: titreZone(z), alt: titreZone(z) })
+        L.marker(latlng(p.entree), { icon: L.divIcon({ className: 'repere', html: droit('🛡️'), iconSize: [28, 28] }), title: titreZone(z), alt: titreZone(z) })
           .bindPopup(bulle({ nom: titreZone(z), detail: direRegles(z).join(' '), note: `Du km ${(p.de / 1000).toFixed(1).replace('.', ',')} au km ${(p.a / 1000).toFixed(1).replace('.', ',')}. `, lien: reglesDe(z).lien, titreLien: 'Page officielle' }))
           .addTo(groupes.zones);
       }
     }
-  }, [lieux, commerces, transports, sorties, pentes, zones, morceaux]);
+  }, [lieux, commerces, transports, sorties, pentes, delicats, zones, morceaux]);
 
   useEffect(() => {
     const groupe = calques.current.photos.clearLayers();
@@ -248,7 +263,7 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCoule
       if (!p.position) continue;
       const boite = bulle({ nom: p.legende || 'Photo', detail: new Date(p.date).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) });
       boite.prepend(Object.assign(document.createElement('img'), { src: p.adresse, alt: p.legende || 'Photo de la rando', className: 'apercu' }));
-      L.marker(latlng(p.position), { icon: L.divIcon({ className: 'repere', html: '📷', iconSize: [28, 28] }), title: p.legende || 'Photo', alt: p.legende || 'Photo' })
+      L.marker(latlng(p.position), { icon: L.divIcon({ className: 'repere', html: droit('📷'), iconSize: [28, 28] }), title: p.legende || 'Photo', alt: p.legende || 'Photo' })
         .bindPopup(boite, { minWidth: 200 })
         .addTo(groupe);
     }
@@ -258,7 +273,7 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCoule
     const groupe = calques.current.reperes.clearLayers();
     for (const r of reperes) {
       const { signe, nom } = TYPES_REPERE[r.type];
-      L.marker(latlng(r.position), { icon: L.divIcon({ className: 'repere mien', html: signe, iconSize: [32, 32] }), title: nomRepere(r), alt: nomRepere(r), zIndexOffset: 500 })
+      L.marker(latlng(r.position), { icon: L.divIcon({ className: 'repere mien', html: droit(signe), iconSize: [32, 32] }), title: nomRepere(r), alt: nomRepere(r), zIndexOffset: 500 })
         .bindPopup(bulle({ nom: nomRepere(r), detail: `${r.note ? `${nom} · ` : ''}km ${(r.d / 1000).toFixed(1).replace('.', ',')}${r.ecart > 50 ? ` · à ${formaterDistance(r.ecart)} du parcours` : ''}`, note: `Votre repère du ${new Date(r.le).toLocaleDateString('fr-FR', { dateStyle: 'medium' })}` }))
         .addTo(groupe);
     }
@@ -319,5 +334,40 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCoule
     centre.current = true;
   }, [releve, suivre]);
 
-  return <div ref={conteneur} className="carte" role="region" aria-label="Carte du parcours" />;
+  // Le cadre entier tourne, agrandi pour que ses coins ne se voient pas. Leaflet n'en sait rien : les gestes sont donc arrêtés.
+  const nord = useRef<HTMLSpanElement>(null);
+  const sortir = useRef(surNord);
+  sortir.current = surNord;
+  useEffect(() => {
+    if (!orientee) return;
+    const cadre = conteneur.current!;
+    let tourne = 0;
+    const arreter = suivreBoussole((cap) => {
+      // Sans repasser par zéro : la carte ferait un tour complet à chaque passage au nord.
+      tourne += ((tour(-cap - tourne) + 180) % 360) - 180;
+      cadre.style.setProperty('--tourne', `${tourne}deg`);
+      nord.current?.style.setProperty('--tourne', `${tourne}deg`);
+    }, () => sortir.current?.('La boussole ne répond pas sur ce téléphone.'));
+    carte.current?.closePopup();
+    return () => {
+      arreter();
+      cadre.style.removeProperty('--tourne');
+    };
+  }, [orientee]);
+
+  return (
+    <>
+      <div ref={conteneur} className={orientee ? 'carte orientee' : 'carte'} role="region" aria-label="Carte du parcours" />
+      {orientee && (
+        <div className="voile" onPointerDown={(e) => e.target === e.currentTarget && surNord?.()}>
+          <button type="button" className="btn nord" aria-label="Remettre le nord en haut" onClick={() => surNord?.()}><span ref={nord}>▲<small>N</small></span></button>
+          <div className="zooms">
+            <button type="button" className="btn" aria-label="Agrandir la carte" onClick={() => carte.current?.zoomIn()}>+</button>
+            <button type="button" className="btn" aria-label="Réduire la carte" onClick={() => carte.current?.zoomOut()}>−</button>
+          </div>
+          <small className="credit">{(autre ? FONDS_EN_LIGNE[autre] : fond).attribution}</small>
+        </div>
+      )}
+    </>
+  );
 }

@@ -250,3 +250,20 @@ header :focus-visible { outline-color: #fff; }
 }
 .leaflet-container .leaflet-control-attribution a { color: var(--foret); text-decoration: underline; }
 .message { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; padding: 12px; border: 1px solid var(--trait); border-radius: 8px; margin: 8px 0; }
+.mesgr progress, .fiche progress { display: block; width: 100%; height: 12px; margin: 6px 0; accent-color: var(--foret); }
+.liste li.ligne { align-items: center; }
+/* Carte qui tourne avec le téléphone : un carré assez grand pour que ses coins restent hors de vue. */
+.zone:has(.carte.orientee) { overflow: hidden; }
+.carte.orientee { inset: auto; width: calc(100cqw + 100cqh); aspect-ratio: 1; left: 50%; top: 50%; translate: -50% -50%; rotate: var(--tourne, 0deg); }
+.carte.orientee .leaflet-control-container { display: none; }
+.carte.orientee .droit { rotate: calc(-1 * var(--tourne, 0deg)); }
+.droit { display: block; line-height: 1; }
+.repere.delicat { border-color: #7a5b00; background: #ffe98a; }
+.voile { position: absolute; inset: 0; z-index: 1000; touch-action: none; }
+.voile .nord { position: absolute; right: 10px; top: 10px; width: 52px; height: 52px; padding: 0; border-radius: 50%; }
+.voile .nord span { display: grid; justify-items: center; line-height: 1; rotate: var(--tourne, 0deg); color: var(--rouge-gr); }
+.voile .nord small { color: var(--encre); font-size: 13px; }
+.voile .zooms { position: absolute; right: 10px; top: 72px; display: grid; gap: 6px; }
+.voile .zooms .btn { width: 48px; min-height: 48px; padding: 0; font-size: 24px; }
+.voile .credit { position: absolute; left: 0; bottom: 0; padding: 1px 6px; background: var(--panneau); color: var(--encre); font-size: 11px; }
+#prep-reservations :is(select, input) { display: block; }

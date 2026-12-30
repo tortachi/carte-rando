@@ -291,3 +291,101 @@ test('le panorama nomme les sommets, sans réseau une fois le relief lu', async 
   await page.getByText('Tous les sommets visibles (1)').click();
   await expect(page.getByText(/3000 m environ · nord-est · à/)).toBeVisible();
 });
+
+const photo = async (page: Page, nom: string) => { if (process.env.PHOTOS) await page.screenshot({ path: `${process.env.PHOTOS}/${nom}.png` }); };
+const droite = Array.from({ length: 101 }, (_, i) => [6.8 + i * 0.001, 45.4] as [number, number]);
+
+test('passages délicats lus dans OpenStreetMap, puis annoncés en marche ; la réservation se note', async ({ page, context }) => {
+  const voie = (tags: object, de: number, a: number) => ({ type: 'way', id: de, tags: { highway: 'path', ...tags }, geometry: [{ lon: 6.8 + de / 1000, lat: 45.4 }, { lon: 6.8 + a / 1000, lat: 45.4 }] });
+  await context.route((u) => u.hostname.includes('overpass'), (r) => {
+    const geom = decodeURIComponent(r.request().url() + (r.request().postData() ?? '')).includes('geom');
+    return r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { elements: geom ? [voie({ sac_scale: 'mountain_hiking' }, 0, 60), voie({ sac_scale: 'alpine_hiking' }, 60, 75), voie({ ladder: 'yes' }, 3, 4)] : [] } });
+  });
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ longitude: 6.8005, latitude: 45.4, accuracy: 8 });
+  await importer(page, 'a.json', partage({ ligne: droite, depart: '2027-07-10', nuits: ['g'], pois: [{ id: 'g', nom: 'Refuge du Test', type: 'refuge', detail: 'refuge gardé', position: [6.85, 45.4], d: 3900, ecart: 0 }] }));
+  await expect(page.locator('#prep-difficulte')).toContainText('T4, sentier alpin', { timeout: 20_000 });
+  await expect(page.locator('#prep-difficulte')).toContainText('Échelle ou barreaux');
+  await page.locator('#prep-difficulte').evaluate((e) => { for (let p = e.closest('details'); p; p = p.parentElement!.closest('details')) p.open = true; e.scrollIntoView(); });
+  await photo(page, 'difficulte');
+  const resa = page.locator('#prep-reservations');
+  await resa.locator('summary').first().click();
+  await resa.getByLabel('Réservation à Refuge du Test').selectOption('reserve');
+  await resa.getByLabel('Prix à Refuge du Test').fill('62');
+  await resa.getByLabel('Note pour Refuge du Test').fill('Deux lits, dîner à 19 h');
+  await resa.getByLabel('Note pour Refuge du Test').blur();
+  await expect(resa).toContainText('Total : 62 €');
+  await resa.evaluate((e) => e.scrollIntoView());
+  await photo(page, 'reservations');
+  await page.getByRole('button', { name: 'En rando', exact: true }).click();
+  await expect(page.getByText(/✓ Réservé.*Deux lits/)).toBeVisible();
+  await page.getByRole('button', { name: 'Démarrer le GPS' }).click();
+  await expect(page.locator('#nav-delicats .alerte')).toContainText('Échelle ou barreaux dans');
+  await photo(page, 'marche-delicat');
+});
+
+test('un long GR se marche en plusieurs fois', async ({ page, context }) => {
+  // 100 km vers l'est ; les autres services ne répondent pas.
+  const [x, y] = [757_000, 5_680_000];
+  await context.route((u) => u.hostname === 'hiking.waymarkedtrails.org', (r) => r.fulfill({
+    headers: { 'access-control-allow-origin': '*' },
+    json: r.request().url().includes('/search') ? { results: [{ type: 'relation', id: 77, name: 'Grand tour essai', ref: 'GR 999', group: 'NAT' }] }
+      : { id: 77, type: 'relation', name: 'Grand tour essai', ref: 'GR 999', route: { route_type: 'route', length: 100_000, start: 0, main: [{ route_type: 'linear', length: 100_000, start: 0, ways: [{ geometry: { type: 'LineString', coordinates: Array.from({ length: 201 }, (_, i) => [x + i * 712, y]) } }] }] } },
+  }));
+  const champ = page.getByRole('searchbox', { name: 'Nom d’une randonnée' });
+  await champ.fill('Grand tour essai');
+  await champ.press('Enter');
+  await page.getByRole('button', { name: /Grand tour essai/ }).first().click();
+  await page.getByText('Vous en avez déjà marché une partie ?').click();
+  await page.getByLabel('Marché du km').fill('0');
+  await page.getByLabel('jusqu’au km').fill('30');
+  await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await expect(page.getByText(/Déjà marché : 30 km sur \d+/)).toBeVisible();
+  await photo(page, 'gr-fiche');
+  await page.reload();
+  const mes = page.getByRole('region', { name: 'Mes GR en plusieurs fois' });
+  await expect(mes).toContainText('30 km sur');
+  await photo(page, 'gr-accueil');
+  await mes.getByRole('button', { name: 'Préparer la suite' }).click();
+  await expect(page.getByLabel('Du km', { exact: true })).toHaveValue('30.0');
+});
+
+test.describe('boussole', () => {
+  test.use({ hasTouch: true });
+  test('la carte et le panorama tournent avec le téléphone', async ({ page, context }) => {
+    // Android : 270 regarde l'est.
+    const tourner = (alpha: number) => page.evaluate((a) => { for (let i = 0; i < 40; i++) window.dispatchEvent(new DeviceOrientationEvent('deviceorientationabsolute', { absolute: true, alpha: a, beta: 20, gamma: 0 })); }, alpha);
+    await context.grantPermissions(['geolocation', 'accelerometer', 'gyroscope', 'magnetometer']);
+    await context.setGeolocation({ longitude: 6.81, latitude: 45.4, accuracy: 8 });
+    await importer(page, 'a.json', partage({ ligne: droite, lieux: [] }));
+    await page.getByRole('button', { name: 'En rando', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Tourner la carte avec moi' })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Démarrer le GPS' }).click();
+    await page.getByRole('button', { name: 'Tourner la carte avec moi' }).click();
+    const carte = page.locator('.carte.orientee');
+    await expect(carte).toBeVisible();
+    await tourner(270);
+    await expect.poll(() => carte.evaluate((e) => Math.round(parseFloat(getComputedStyle(e).rotate)))).toBe(-90);
+    const zone = (await page.locator('.zone').boundingBox())!;
+    const cadre = (await carte.boundingBox())!;
+    expect(cadre.x + cadre.width / 2).toBeCloseTo(zone.x + zone.width / 2, 0);
+    expect(cadre.width).toBeGreaterThan(Math.hypot(zone.width, zone.height));
+    await page.waitForTimeout(600);
+    await photo(page, 'boussole');
+    await page.getByRole('button', { name: 'Agrandir la carte' }).click();
+    await page.getByRole('button', { name: 'Remettre le nord en haut' }).first().click();
+    await expect(page.locator('.carte.orientee')).toHaveCount(0);
+    await expect(page.locator('.carte')).toHaveCSS('rotate', 'none');
+    await expect.poll(async () => (await page.locator('.carte').boundingBox())!.width).toBe(zone.width);
+  });
+  test('sans boussole, la carte revient au nord et le dit', async ({ page, context }) => {
+    await context.grantPermissions(['geolocation', 'accelerometer', 'gyroscope', 'magnetometer']);
+    await context.setGeolocation({ longitude: 6.81, latitude: 45.4, accuracy: 8 });
+    await importer(page, 'a.json', partage({ ligne: droite }));
+    await page.getByRole('button', { name: 'En rando', exact: true }).click();
+    await page.getByRole('button', { name: 'Démarrer le GPS' }).click();
+    await page.getByRole('button', { name: 'Tourner la carte avec moi' }).click();
+    await expect(page.getByText('La boussole ne répond pas sur ce téléphone.')).toBeVisible({ timeout: 6000 });
+    await expect(page.locator('.carte.orientee')).toHaveCount(0);
+  });
+});

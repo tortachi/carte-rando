@@ -11,6 +11,9 @@ import { ecrireLitres, faitChaud, litres, MAX_LITRES, tronconSec } from '../lib/
 import { estCamping, estGarde, etapesDe, nuitsPrevues } from '../lib/etapes';
 import { longueur } from '../lib/geo';
 import { couperTrace, ecrireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
+import { delicatsDevant, nomDelicat, serieux, TYPES_DELICAT } from '../lib/difficulte';
+import { ETATS_RESERVATION, euros, faite } from '../lib/reservations';
+import { boussolePossible } from '../lib/boussole';
 import { SIGNES } from '../lib/ravitaillement';
 import { nomRepere, reperesDevant, TYPES_REPERE, versGpx } from '../lib/reperes';
 import { encoreLa } from '../lib/signalements';
@@ -23,6 +26,7 @@ import { noter, noterDans } from '../lib/erreurs';
 import { dire, taire, voixDisponible } from '../lib/voix';
 import Barriere from './Barriere';
 import ChangerPlan from './ChangerPlan';
+import { DelicatsDevant } from './Difficulte';
 import FicheRefuge from './FicheRefuge';
 import LigneMeteo, { LigneNuit } from './LigneMeteo';
 import ModePoche from './ModePoche';
@@ -42,6 +46,9 @@ interface Props {
   surModifier: (c: Partial<Randonnee>) => void;
   suivre: boolean;
   surRecentrer: () => void;
+  /** Carte tournée dans le sens où l'on regarde ; absent sans position GPS. */
+  orientee?: boolean;
+  surOrienter?: (oui: boolean) => void;
   surPoser: Poser;
   surCentrer: (p: Position) => void;
 }
@@ -59,7 +66,7 @@ const SOIR_H = 16;
 
 const aller = (ou: string) => document.getElementById(`nav-${ou}`)?.scrollIntoView({ block: 'start' });
 
-export default function Navigation({ rando, suivi, reglages, surReglages, surModifier, suivre, surRecentrer, surPoser, surCentrer }: Props) {
+export default function Navigation({ rando, suivi, reglages, surReglages, surModifier, suivre, surRecentrer, orientee = false, surOrienter, surPoser, surCentrer }: Props) {
   // Les heures d'arrivée avancent même sans nouveau relevé.
   const [, setTic] = useState(0);
   const [poche, setPoche] = useState(false);
@@ -174,6 +181,12 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
     </>
   );
 
+  /** Au refuge, on cherche ce qu'on avait convenu. */
+  const direReserve = (id: string) => {
+    const r = rando.nuits.includes(id) && rando.reservations?.find((x) => x.nuit === id);
+    if (!r || r.etat === 'inutile') return '';
+    return [`${faite(r) ? '✓' : '⚠'} ${ETATS_RESERVATION[r.etat]}`, r.prix !== undefined && r.etat !== 'paye' && euros(r.prix), r.note].filter(Boolean).join(' · ');
+  };
   const voirBut = (b: But, principal = false) => {
       const t = avecDetour(tempsRestant(rando.profil, suivi.d, b.d, reglages), b.poi?.ecart, reglages);
       const arrivee = new Date(Date.now() + t.heures * (1 + PART_PAUSES) * 3_600_000);
@@ -186,6 +199,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
           <p className="temps">{formaterDuree(t.heures)} <span>{longue ? 'sur plusieurs jours' : `arrivée vers ${formaterHeure(arrivee)}`}</span></p>
           <p>{formaterDistance(t.metres)}{t.reliefConnu ? ` · + ${t.plus} m · − ${t.moins} m` : ' · relief inconnu'}{direDetour(b.poi?.ecart) && ` · ${direDetour(b.poi?.ecart)}`}</p>
           {tard && <p>⚠ Arrivée {tard}.</p>}
+          {b.poi && direReserve(b.poi.id) && <p>{direReserve(b.poi.id)}</p>}
           {b.poi && <FicheRefuge poi={b.poi} />}
         </section>
       );
@@ -193,16 +207,18 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
 
   // Le but du soir d'abord ; déjà sur place, c'est « Ce soir ici » qui le remplace.
   const premier = surPlace ? undefined : buts.find((b) => b.d === prochain?.d) ?? buts.at(-1);
+  const delicat = delicatsDevant(rando.difficulte, suivi.d, 3000).find(serieux);
   const heureIci = new Date().getHours();
   const rafales = meteo[0]!.prevision?.jour.rafales ?? 0;
   const reperes: { ou: string; texte: string; danger?: boolean }[] = [
     ...(orage && heureIci < orage.a ? [{ ou: 'meteo', texte: `⛈️ ${orage.de} h – ${orage.a} h`, danger: true }] : []),
     ...(rafales >= 60 ? [{ ou: 'meteo', texte: `💨 ${Math.round(rafales)} km/h`, danger: true }] : []),
     ...(!rando.meteo ? [{ ou: 'meteo', texte: '⚠ Pas de météo', danger: true }] : age ? [{ ou: 'meteo', texte: `⚠ Météo d’il y a ${age}`, danger: true }] : []),
+    ...(delicat ? [{ ou: 'delicats', texte: `${TYPES_DELICAT[delicat.type].signe} ${delicat.de > suivi.d ? formaterDistance(delicat.de - suivi.d) : nomDelicat(delicat).split(',')[0]!}`, danger: true }] : []),
     ...(eau ? [{ ou: 'eau', texte: `💧 ${formaterDistance(eau.d - suivi.d)}` }] : rando.lieux && total - suivi.d > 1000 ? [{ ou: 'eau', texte: '💧 Aucune connue', danger: true }] : []),
     ...(mien && mien.d - suivi.d < 5000 ? [{ ou: 'reperes', texte: `${TYPES_REPERE[mien.type].signe} ${formaterDistance(mien.d - suivi.d)}`, danger: mien.type === 'danger' }] : []),
     ...(montee ? [{ ou: 'montee', texte: `⛰️ + ${montee.plus} m` }] : []),
-  ].slice(0, 5);
+  ].slice(0, 6);
 
   return (
     <div className="volet">
@@ -220,6 +236,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
           <small>{surPlace.repos ? 'Jour de repos' : 'Étape du jour terminée'}</small>
           <strong>{surPlace.nom}</strong>
           <p>Vous dormez ici ce soir.</p>
+          {direReserve(surPlace.id) && <p>{direReserve(surPlace.id)}</p>}
         </section>
       )}
       {premier && voirBut(premier, true)}
@@ -229,6 +246,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
       <Barriere partie="le secours"><Secours rando={rando} suivi={suivi} total={total} reglages={reglages} /></Barriere>
       <div className="ligne">
         {suivi.actif && !suivre && <button type="button" className="btn" onClick={surRecentrer}>Recentrer</button>}
+        {suivi.actif && suivi.releve && surOrienter && boussolePossible() && <button type="button" className="btn" aria-pressed={orientee} onClick={() => surOrienter(!orientee)}>{orientee ? 'Remettre le nord en haut' : 'Tourner la carte avec moi'}</button>}
         <button type="button" className="btn" onClick={() => { if (!suivi.actif) suivi.demarrer(); setPoche(true); }}>Mode poche</button>
         {voixDisponible() && (
           <button type="button" className="btn" aria-pressed={reglages.voix} onClick={() => {
@@ -250,6 +268,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
       )}
 
       {buts.filter((b) => b !== premier).map((b) => voirBut(b))}
+      <DelicatsDevant donnees={rando.difficulte} d={suivi.d} />
       {montee && (
         <section id="nav-montee" className="but" aria-label="Montée">
           <small>{montee.dans > 0 ? `Prochaine montée, dans ${formaterDistance(montee.dans)}` : 'Montée en cours : il reste'} ({montee.numero} sur {montee.nombre})</small>

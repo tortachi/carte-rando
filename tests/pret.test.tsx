@@ -16,7 +16,7 @@ const camping: PoiSurTrace = { id: 'c', nom: 'Camping du Lac', type: 'refuge', d
 /** 20 km tout plats, deux jours, tout est lu. */
 const prete: Randonnee = {
   id: 'r', nom: 'Essai', creeLe: 1000, manques: [], ligne: [[6, 45], [6.2542, 45]], profil: [{ d: 0, alt: 500 }, { d: 20_000, alt: 500 }],
-  pois: [camping], nuits: ['c'], depart: JOUR, cartes: true, lieux: [], sorties: [], zones: [],
+  pois: [camping], nuits: ['c'], reservations: [{ nuit: 'c', etat: 'reserve', date: JOUR, nuits: 1 }], depart: JOUR, cartes: true, lieux: [], sorties: [], zones: [],
   gares: [gare('A', 'depart'), gare('B', 'arrivee')], meteo: { releveLe: MAINTENANT - 3_600_000, points: [{ d: 9000, alt: 500, position: [6.1, 45], jours: jours() }] },
 };
 const tel: Telephone = { manquantes: 0, sauvegarde: MAINTENANT - 86_400_000, horsLigne: true, position: 'granted' };
@@ -26,7 +26,19 @@ const voir = (r: Partial<Randonnee> = {}, t: Partial<Telephone> = {}) =>
 describe('contrôle avant départ', () => {
   it('ne signale rien quand tout est prêt', () => {
     expect(Object.values(voir()).filter((p) => p.etat !== 'bon')).toEqual([]);
-    expect(voir().nuits!.texte).toContain('À réserver : Camping du Lac');
+    expect(voir().reservations!.texte).toBe('1 sur 1, au jour prévu.');
+  });
+  it('réclame ce qui n’est pas réservé, ou réservé pour un autre jour', () => {
+    expect(voir({ reservations: [] }).reservations).toMatchObject({ etat: 'attention', texte: 'Pas encore réservé : Camping du Lac.' });
+    expect(voir({ reservations: [{ nuit: 'c', etat: 'paye', date: '2027-01-20' }] }).reservations).toMatchObject({ etat: 'attention', texte: expect.stringContaining('votre plan dit le ven. 15 janv.') });
+    expect(voir({ nuits: [] })).not.toHaveProperty('reservations');
+  });
+  it('annonce les passages difficiles, et ne prend pas le silence pour « facile »', () => {
+    const passage = { type: 'echelle' as const, de: 4200, a: 4210, position: [6, 45] as [number, number] };
+    expect(voir()).not.toHaveProperty('difficulte');
+    expect(voir({ difficulte: { passages: [passage], metres: [20_000, 0, 0, 0, 0, 0] } }).difficulte).toMatchObject({ etat: 'attention', texte: expect.stringContaining('Échelle ou barreaux au km 4,2') });
+    expect(voir({ difficulte: { passages: [], metres: [20_000, 0, 0, 0, 0, 0] } }).difficulte!.etat).toBe('bon');
+    expect(voir({ difficulte: { passages: [], metres: [0, 0, 0, 0, 0, 0] } }).difficulte).toMatchObject({ etat: 'attention', texte: expect.stringContaining('non renseignée') });
   });
   it('dit ce que le téléphone n’a pas', () => {
     const p = voir({}, { manquantes: 12, sauvegarde: null, horsLigne: false, position: 'denied' });

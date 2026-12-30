@@ -7,13 +7,15 @@ import { estBivouac, etapesDe } from '../lib/etapes';
 import { nomRoute, pointsEau } from '../lib/lieux';
 import { aSurveiller, decrireTemps } from '../lib/meteo';
 import { coordonnees } from '../lib/secours';
+import { direConnu, nomDelicat } from '../lib/difficulte';
+import { ETATS_RESERVATION, nuitees } from '../lib/reservations';
 import { nomRepere, TYPES_REPERE } from '../lib/reperes';
 import { encoreLa } from '../lib/signalements';
 import { telephonesDe } from '../lib/sources/overpass';
 import { fuseauDe, sms114Possible } from '../lib/territoires';
 import { departLimite, formaterDistance, formaterDuree, formaterHeure } from '../lib/temps';
 import type { Randonnee, Reglages } from '../types';
-import { positionA } from '../lib/geo';
+import { longueur, positionA } from '../lib/geo';
 import Profil from './Profil';
 
 const km = (d: number) => (d / 1000).toFixed(1).replace('.', ',');
@@ -35,6 +37,12 @@ function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages
   const magasins = encoreLa(rando.commerces, rando.signalements).filter((c) => c.type !== 'repas');
   const gares = [...(rando.gares ?? []), ...(rando.arrets ?? []).filter((a) => a.type !== 'car')];
   const sorties = rando.sorties ?? [];
+  const delicats = rando.difficulte?.passages ?? [];
+  const reserves = new Map(nuitees(rando, reglages).map((n) => [n.poi.id, n.reservation]));
+  const direReserve = (id: string) => {
+    const r = reserves.get(id);
+    return r && r.etat !== 'inutile' ? ` · ${ETATS_RESERVATION[r.etat]}${r.note ? ` (${r.note})` : ''}` : '';
+  };
   return createPortal(
     <article className="papier" aria-hidden="true">
       <h1>{rando.nom}</h1>
@@ -68,7 +76,7 @@ function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages
           <ul className="deux">
             {refuges.map((r) => (
               <li key={r.id}>
-                {rando.nuits.includes(r.id) && '🌙 '}<strong>km {km(r.d)} {r.nom}</strong> {r.detail}{estBivouac(r) && ` · ${TITRES_AVIS[avisBivouac(rando, r.d, reglages).etat]}`}
+                {rando.nuits.includes(r.id) && '🌙 '}<strong>km {km(r.d)} {r.nom}</strong> {r.detail}{estBivouac(r) && ` · ${TITRES_AVIS[avisBivouac(rando, r.d, reglages).etat]}`}{direReserve(r.id)}
                 {telephonesDe(r).length ? <strong> ☎ {telephonesDe(r).join(', ')}</strong> : ''}
               </li>
             ))}
@@ -77,6 +85,7 @@ function FichePapier({ rando, reglages }: { rando: Randonnee; reglages: Reglages
         </>
       )}
       {eaux.length > 0 && <><h2>Eau (débit non garanti ; ✓ : dite potable dans OpenStreetMap)</h2><p>{eaux.slice(0, MAX_EAUX).map((e) => `km ${km(e.d)} ${e.nom}${e.potable ? ' ✓' : ''}${e.ecart > 50 ? ` (à ${Math.round(e.ecart)} m)` : ''}`).join(' · ')}{suite(eaux.length, MAX_EAUX)}</p></>}
+      {rando.difficulte && <><h2>Difficulté et passages délicats</h2><p>{delicats.slice(0, MAX_EAUX).map((p) => `km ${km(p.de)} ${nomDelicat(p)}${p.a - p.de > 100 ? ` (${formaterDistance(p.a - p.de)})` : ''}`).join(' · ')}{suite(delicats.length, MAX_EAUX)}{delicats.length > 0 && '. '}{direConnu(rando.difficulte, longueur(rando.ligne))}</p></>}
       {rando.reperes && rando.reperes.length > 0 && <><h2>Mes repères</h2><p>{rando.reperes.slice(0, MAX_EAUX).map((r) => `km ${km(r.d)} ${r.note ? `${TYPES_REPERE[r.type].nom} : ` : ''}${nomRepere(r)}${r.ecart > 50 ? ` (à ${formaterDistance(r.ecart)})` : ''}`).join(' · ')}{suite(rando.reperes.length, MAX_EAUX)}</p></>}
       {gares.length > 0 && <><h2>Gares et cars (horaires à vérifier)</h2><p>{gares.slice(0, MAX_LIGNES).map((g) => `km ${km(g.d)} ${g.nom}${g.depart ? ' (départ)' : g.arrivee ? ' (arrivée)' : ` à ${formaterDistance(g.ecart)}`}`).join(' · ')}{suite(gares.length, MAX_LIGNES)}</p></>}
       {magasins.length > 0 && <><h2>Magasins (horaires à vérifier)</h2><p>{magasins.slice(0, MAX_MAGASINS).map((c) => `km ${km(c.d)} ${c.nom}${c.nom.toLowerCase() === c.nature ? '' : ` (${c.nature})`}${c.tel ? ` ☎ ${c.tel}` : ''}`).join(' · ')}{suite(magasins.length, MAX_MAGASINS)}</p></>}

@@ -14,6 +14,8 @@ export interface Element {
   lat?: number;
   lon?: number;
   center?: { lat: number; lon: number };
+  /** Tracé, quand il est demandé ; un point hors du cadre peut être nul. */
+  geometry?: ({ lat: number; lon: number } | null)[];
   timestamp?: string;
   tags?: Record<string, string>;
 }
@@ -62,9 +64,9 @@ async function demander(texte: string): Promise<Element[]> {
 }
 
 /** Objets qui répondent aux `criteres` près du parcours, ou d'une `portion` seulement. */
-export function interrogerOverpass(ligne: Position[], marge: number, criteres: (cadre: string) => string[], portion?: { de: number; a: number }): Promise<Element[]> {
+export function interrogerOverpass(ligne: Position[], marge: number, criteres: (cadre: string) => string[], portion?: { de: number; a: number }, sortie: 'center meta' | 'geom' = 'center meta'): Promise<Element[]> {
   const zones = emprises(portion ? extraire(ligne, portion.de, portion.a) : ligne, marge, 10_000);
   const lignes = zones.flatMap(([o, s, e, n]) => criteres([s, o, n, e].map((v) => v.toFixed(4)).join(',')));
   // Peu de temps et de mémoire réservés (32 Mo) : un serveur chargé accepte plus volontiers.
-  return demander(`[out:json][timeout:25][maxsize:33554432];(${lignes.join('')});out center meta;`);
+  return demander(`[out:json][timeout:25][maxsize:33554432];(${lignes.join('')});out ${sortie};`);
 }

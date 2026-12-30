@@ -218,6 +218,8 @@ export interface Releves {
   gares?: number;
   /** Téléphones et horaires des hébergements dans OpenStreetMap. */
   contacts?: number;
+  /** Difficulté des sentiers. */
+  sentiers?: number;
 }
 
 export interface Trace {
@@ -274,6 +276,9 @@ export interface Randonnee {
   signalements?: Signalement[];
   /** Points posés par l'utilisateur, dans l'ordre de marche. */
   reperes?: Repere[];
+  /** Lue dans OpenStreetMap ; absente tant qu'elle ne l'a pas été. */
+  difficulte?: Difficulte;
+  reservations?: Reservation[];
   /** Un proche appellera les secours à partir de cet instant (ms), sans nouvelles. */
   prevenu?: number | undefined;
   /** Gares et embarcadères de l'IGN ; arrêts d'OpenStreetMap, lus avec les commerces. */
@@ -285,6 +290,35 @@ export interface Randonnee {
   /** Affaires déjà dans le sac, et celles ajoutées à la main. */
   sac?: string[];
   sacPerso?: string[];
+}
+
+/** Passage où le sentier demande plus que de marcher. */
+export interface Delicat {
+  type: 'sentier' | 'via' | 'cable' | 'echelle' | 'gue' | 'flou';
+  de: number;
+  a: number;
+  position: Position;
+  /** Pour un sentier : 3 à 6 sur l'échelle du Club alpin suisse. */
+  niveau?: number;
+}
+
+export interface Difficulte {
+  passages: Delicat[];
+  /** Mètres du parcours à chaque niveau, de T1 à T6 ; le reste n'est pas renseigné. */
+  metres: number[];
+}
+
+/** Réservation d'une nuit, tenue à la main. */
+export interface Reservation {
+  /** Identifiant du refuge. */
+  nuit: string;
+  etat: 'appeler' | 'attente' | 'reserve' | 'paye' | 'inutile';
+  /** Première nuit (AAAA-MM-JJ) et nombre de nuits, tels que réservés. */
+  date?: string;
+  nuits?: number;
+  /** En euros. */
+  prix?: number;
+  note?: string;
 }
 
 export interface Sommet {

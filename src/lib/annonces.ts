@@ -1,6 +1,7 @@
 // Annonces vocales : quoi dire, et à quel endroit du parcours. La voix est celle du téléphone, sans réseau.
 import type { PoiSurTrace, Randonnee, Reglages } from '../types';
 import { estCamping } from './etapes';
+import { nomDelicat, serieux } from './difficulte';
 import { pointsEau } from './lieux';
 import { montees } from './montee';
 import { reglesDe, titreZone } from './reglementation';
@@ -56,6 +57,8 @@ export function annoncesPrevues(rando: Randonnee, total: number, reglages: Pick<
     const type = TYPES_REPERE[r.type].nom;
     avant(r.id, r.d, [200], (m) => `Votre repère dans ${parler(m)} : ${type}${r.note ? `, ${nomRepere(r)}` : ''}${r.ecart > 50 ? `, à ${parler(r.ecart)} du chemin` : ''}.`);
   }
+  (rando.difficulte?.passages ?? []).filter(serieux).forEach((p, i) =>
+    avant(`delicat-${i}`, p.de, [300], (m) => `Attention, dans ${parler(m)} : ${nomDelicat(p)}${p.a - p.de > 100 ? `, sur ${parler(p.a - p.de)}` : ''}.`));
   for (const z of rando.zones ?? []) {
     if (z.type === 'biotope') continue;
     const { chiens } = reglesDe(z);
