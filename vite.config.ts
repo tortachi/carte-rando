@@ -70,6 +70,6 @@ export default defineConfig(({ mode }) => {
     worker: { format: 'es' },
     define: { __VERSION_APPLI__: JSON.stringify(versionAppli()) },
     plugins: [react(), securite(perso?.origin ?? ''), serviceWorker(perso?.hostname ?? 'data.geopf.fr')],
-    test: { environment: 'jsdom', include: ['tests/**/*.test.{ts,tsx}'] },
+    test: { environment: 'jsdom', include: ['tests/**/*.test.{ts,tsx}'], setupFiles: ['tests/nettoyer.ts'] },
   };
 });
