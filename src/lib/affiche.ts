@@ -60,8 +60,8 @@ export async function dessinerAffiche(rando: Randonnee, reglages: Reglages): Pro
   if (profil.length > 1) {
     const alts = profil.map((p) => p.alt);
     const [bas, haut] = [alts.reduce((a, b) => Math.min(a, b)), alts.reduce((a, b) => Math.max(a, b))];
-    const [y0, h] = [1260, 180];
-    tracer([[60, y0], ...profil.map((p): [number, number] => [60 + (p.d / total) * (L - 120), y0 - 12 - ((p.alt - bas) / (haut - bas || 1)) * h]), [L - 60, y0]]);
+    const [y0, h, fin] = [1260, 180, profil.at(-1)!.d || 1];
+    tracer([[60, y0], ...profil.map((p): [number, number] => [60 + (p.d / fin) * (L - 120), y0 - 12 - ((p.alt - bas) / (haut - bas || 1)) * h]), [L - 60, y0]]);
     c.closePath();
     c.fillStyle = '#1f5c45';
     c.fill();
