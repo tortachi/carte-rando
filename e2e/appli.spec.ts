@@ -204,6 +204,40 @@ test('téléphone couché : la carte et le panneau sont côte à côte', async (
   }
 });
 
+test('la poignée agrandit la carte, et la hauteur choisie est gardée', async ({ page }) => {
+  await importer(page, 'a.json', partage({}));
+  await expect(page.getByRole('heading', { name: 'Essai' })).toBeVisible();
+  const poignee = page.locator('.poignee');
+  const hauteur = async () => (await page.locator('.zone').boundingBox())!.height;
+  const moitie = await hauteur();
+  await poignee.click();
+  await expect.poll(hauteur).toBeGreaterThan(moitie * 1.4);
+  await expect(page.locator('.leaflet-control-attribution')).toBeInViewport({ ratio: 1 });
+  await poignee.click();
+  await expect.poll(async () => Math.abs((await hauteur()) - moitie)).toBeLessThan(3);
+  // Glissée jusqu'en bas : le panneau garde de quoi se lire et se reprendre.
+  const p = (await poignee.boundingBox())!;
+  await page.mouse.move(p.x + p.width / 2, p.y + p.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(p.x + p.width / 2, p.y + 120, { steps: 5 });
+  await page.mouse.up();
+  const choisie = await hauteur();
+  expect(Math.abs(choisie - moitie - 107)).toBeLessThan(12);
+  await page.reload();
+  await expect.poll(async () => Math.abs((await hauteur()) - choisie)).toBeLessThan(6);
+  await poignee.press('ArrowUp');
+  await expect.poll(hauteur).toBeLessThan(choisie - 40);
+  // En marche : hauteur à part, et le SOS reste à l'écran même avec la plus grande carte.
+  await page.getByRole('button', { name: 'En rando', exact: true }).click();
+  await expect.poll(async () => Math.abs((await hauteur()) - moitie)).toBeLessThan(3);
+  for (let i = 0; i < 6; i++) await poignee.press('ArrowDown');
+  await expect(page.getByRole('button', { name: /^SOS/ })).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 320, height: 568 });
+  await expect(page.getByRole('button', { name: /^SOS/ })).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 844, height: 390 });
+  await expect(poignee).toBeHidden();
+});
+
 test('au clavier : passer la carte, et le titre du nouvel écran prend la suite', async ({ page }) => {
   await importer(page, 'a.json', partage({}));
   await expect(page.getByRole('heading', { name: 'Essai' })).toBeVisible();

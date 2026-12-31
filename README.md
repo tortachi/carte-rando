@@ -78,6 +78,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - « Quels sont ces sommets ? » : panorama dessiné tout autour de soi, avec le nom des montagnes visibles à 20 km à la ronde. Au centre, la direction du chemin.
 - Boussole : la carte et le panorama tournent avec le téléphone.
 - Passages délicats dans les 3 km, avertissement à moins de 300 m, à l'écran et à la voix.
+- Carte plus grande : glisser la poignée sous la carte, ou la toucher ; la hauteur choisie est gardée.
 - Mes repères : poser un point avec une note (bivouac, eau, source à sec, danger), ici ou sur la carte. Annoncés à la voix, imprimés sur la fiche, exportés et relus en GPX ; jamais dans une rando partagée.
 - Montée en cours ou à venir : dénivelé, pente, durée, sommet. Lieux à voir dans les 3 km.
 - Allure du jour comparée aux temps prévus, hors pauses, pour corriger les réglages en un appui.

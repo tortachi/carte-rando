@@ -12,6 +12,7 @@ import Carte from './components/Map';
 import CarnetRando from './components/CarnetRando';
 import Dessiner from './components/Dessiner';
 import Navigation from './components/Navigation';
+import Poignee from './components/Poignee';
 import Preparation from './components/Preparation';
 import Secours from './components/Secours';
 import { useCarnet } from './hooks/useCarnet';
@@ -394,6 +395,7 @@ export default function App() {
           {avisFond && <p className="avisfond" role="status">Ce fond ne répond pas : retour au Plan IGN. <button type="button" className="btn" onClick={() => setAvisFond(false)}>OK</button></p>}
           {!avisFond && !avisBoussole && !mesure && manques.length > 0 && <p className="avisfond" role="status">⚠ {manques.includes('pentesIgn') ? 'Pentes IGN incomplètes ici : une zone sans couleur n’est pas forcément douce.' : 'Relief incomplet ici.'}</p>}
         </div>
+        <Poignee mode={mode} />
         <div className={`panneau${reglages.texte > 1.2 ? ' tres-grand' : reglages.texte > 1 ? ' grand' : ''}`} tabIndex={-1} role="region" aria-label={mode === 'marche' ? 'Guidage' : 'Préparation'}>
           {mode === 'marche' && rando && (
             // Une erreur ailleurs dans l'écran ne doit emporter ni le suivi du tracé, ni la position à donner aux secours.
