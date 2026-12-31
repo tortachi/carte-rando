@@ -42,20 +42,12 @@ function gene(nature: string, importance: number): number {
   return importance >= 5 ? 2.2 : importance === 4 ? 4 : 8;
 }
 
-export function lireReseau(entites: Entite[]) {
-  const noeuds: Position[] = [];
-  const indices = new Map<string, number>();
-  const aretes: Arete[] = [];
-  const voisins: number[][] = [];
-  const noeud = (p: number[]): number => {
-    const cle = `${p[0]!.toFixed(6)},${p[1]!.toFixed(6)}`;
-    const connu = indices.get(cle);
-    if (connu !== undefined) return connu;
-    const i = noeuds.push([p[0]!, p[1]!]) - 1;
-    voisins.push([]);
-    indices.set(cle, i);
-    return i;
-  };
+/** Un tronçon tel qu'il se garde : le reste s'en déduit. */
+export type Troncon = Pick<Arete, 'points' | 'altitudes' | 'gene' | 'sentier'>;
+
+/** Tronçons marchables de la BD TOPO, sans doublon. */
+export function lireTroncons(entites: Entite[]): Troncon[] {
+  const troncons: Troncon[] = [];
   const vues = new Set<unknown>();
   for (const { properties: p, geometry } of entites) {
     if (vues.has(p.cleabs) || geometry?.type !== 'LineString') continue;
@@ -64,21 +56,43 @@ export function lireReseau(entites: Entite[]) {
     if ((p.etat_de_l_objet && p.etat_de_l_objet !== 'En service') || (p.acces_pieton && p.acces_pieton !== 'Libre')) continue;
     const c = geometry.coordinates as number[][];
     if (c.length < 2) continue;
-    const points = c.map((x): Position => [x[0]!, x[1]!]);
-    // L'IGN écrit -1000 quand l'altitude est inconnue.
-    const altitudes = c.map((x) => (x[2] !== undefined && x[2] > -500 ? x[2] : null));
-    const z = denivele(altitudes, 3);
-    const [a, b] = [noeud(c[0]!), noeud(c.at(-1)!)];
     const nature = String(p.nature);
-    const i = aretes.push({
-      a, b, points, altitudes, montee: [z.plus, z.moins], gene: gene(nature, Number(p.importance)), sentier: nature !== 'Route à 1 chaussée',
-      metres: points.reduce((s, x, k) => (k ? s + distance(points[k - 1]!, x) : 0), 0),
-    }) - 1;
+    troncons.push({
+      points: c.map((x): Position => [x[0]!, x[1]!]),
+      // L'IGN écrit -1000 quand l'altitude est inconnue.
+      altitudes: c.map((x) => (x[2] !== undefined && x[2] > -500 ? x[2] : null)),
+      gene: gene(nature, Number(p.importance)), sentier: nature !== 'Route à 1 chaussée',
+    });
+  }
+  return troncons;
+}
+
+/** Relie les tronçons entre eux par leurs bouts. */
+export function assemblerReseau(troncons: Troncon[]) {
+  const noeuds: Position[] = [];
+  const indices = new Map<string, number>();
+  const aretes: Arete[] = [];
+  const voisins: number[][] = [];
+  const noeud = (p: Position): number => {
+    const cle = `${p[0].toFixed(6)},${p[1].toFixed(6)}`;
+    const connu = indices.get(cle);
+    if (connu !== undefined) return connu;
+    const i = noeuds.push([p[0], p[1]]) - 1;
+    voisins.push([]);
+    indices.set(cle, i);
+    return i;
+  };
+  for (const t of troncons) {
+    const z = denivele(t.altitudes, 3);
+    const [a, b] = [noeud(t.points[0]!), noeud(t.points.at(-1)!)];
+    const i = aretes.push({ ...t, a, b, montee: [z.plus, z.moins], metres: t.points.reduce((s, x, k) => (k ? s + distance(t.points[k - 1]!, x) : 0), 0) }) - 1;
     voisins[a]!.push(i);
     voisins[b]!.push(i);
   }
   return { noeuds, aretes, voisins };
 }
+
+export const lireReseau = (entites: Entite[]) => assemblerReseau(lireTroncons(entites));
 
 export type Reseau = ReturnType<typeof lireReseau>;
 const temps = (e: Arete, de: number, { vitesseKmh, monteeMh }: Allure): number => e.metres / 1000 / vitesseKmh + e.montee[e.a === de ? 0 : 1] / monteeMh;

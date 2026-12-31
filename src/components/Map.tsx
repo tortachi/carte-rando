@@ -59,6 +59,8 @@ interface Props {
   marchee: Position[][];
   /** Hors du tracé : où le rejoindre. */
   rejoindre: Position | null;
+  /** Par les sentiers, une fois calculé. */
+  retour?: Position[] | null;
   /** Point touché sur le profil. */
   curseur: Position | null;
   /** Points de la mesure en cours, dans l'ordre où on les a touchés. */
@@ -67,6 +69,8 @@ interface Props {
   ensemble: Vue[] | null;
   surOuvrir: (id: string) => void;
   releve: Releve | null;
+  /** GPS allumé ; sinon, la position affichée est la dernière connue, en gris. */
+  enDirect?: boolean;
   suivre: boolean;
   /** Tourne avec le téléphone : ce que l'on a devant soi est en haut. */
   orientee?: boolean;
@@ -141,10 +145,10 @@ const liberer = (e: L.TileEvent) => {
   if (src.startsWith('blob:')) URL.revokeObjectURL(src);
 };
 
-export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, surManque, morceaux, deuxCouleurs = false, pois, lieux, commerces, transports, sorties, plansB, pentes, delicats, zones, photos, reperes, marchee, rejoindre, curseur, mesure, ensemble, surOuvrir, releve, suivre, orientee = false, surNord, surDeplacement, surAppui, dessin, surPointDeplace, centre: cible }: Props) {
+export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, surManque, morceaux, deuxCouleurs = false, pois, lieux, commerces, transports, sorties, plansB, pentes, delicats, zones, photos, reperes, marchee, rejoindre, retour = null, curseur, mesure, ensemble, surOuvrir, releve, enDirect = true, suivre, orientee = false, surNord, surDeplacement, surAppui, dessin, surPointDeplace, centre: cible }: Props) {
   const conteneur = useRef<HTMLDivElement>(null);
   const carte = useRef<L.Map | null>(null);
-  const calques = useRef({ trace: L.layerGroup(), pois: L.layerGroup(), position: L.layerGroup(), photos: L.layerGroup(), reperes: L.layerGroup(), dessin: L.layerGroup(), marche: L.layerGroup(), rejoindre: L.layerGroup(), curseur: L.layerGroup(), mesure: L.layerGroup(), ensemble: L.layerGroup() });
+  const calques = useRef({ trace: L.layerGroup(), pois: L.layerGroup(), position: L.layerGroup(), photos: L.layerGroup(), reperes: L.layerGroup(), dessin: L.layerGroup(), marche: L.layerGroup(), rejoindre: L.layerGroup(), retour: L.layerGroup(), curseur: L.layerGroup(), mesure: L.layerGroup(), ensemble: L.layerGroup() });
   const categories = useRef<Record<CategorieLieu | 'commerces' | 'transports' | 'sorties' | 'pentes' | 'delicats' | 'zones', L.LayerGroup>>({
     vue: L.layerGroup(), nature: L.layerGroup(), patrimoine: L.layerGroup(), passage: L.layerGroup(), eau: L.layerGroup(), commerces: L.layerGroup(), transports: L.layerGroup(), sorties: L.layerGroup(), pentes: L.layerGroup(), delicats: L.layerGroup(), zones: L.layerGroup(),
   });
@@ -163,7 +167,7 @@ export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, sur
     L.control.zoom({ position: 'topright', zoomInTitle: 'Agrandir la carte', zoomOutTitle: 'Réduire la carte' }).addTo(m);
     calques.current.trace.addTo(m);
     calques.current.position.addTo(m);
-    for (const g of ['dessin', 'rejoindre', 'curseur', 'mesure', 'ensemble'] as const) calques.current[g].addTo(m);
+    for (const g of ['dessin', 'rejoindre', 'retour', 'curseur', 'mesure', 'ensemble'] as const) calques.current[g].addTo(m);
     // Pendant le tracé, un refuge, une gare ou une source touchés deviennent un point de passage.
     m.on('popupopen', ({ popup }: L.PopupEvent) => {
       const boite = popup.getContent();
@@ -319,6 +323,17 @@ export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, sur
   }, [rejoindre, releve]);
 
   useEffect(() => {
+    const groupe = calques.current.retour.clearLayers();
+    if (!retour) return;
+    const points = retour.map(latlng);
+    L.polyline(points, { color: '#fff', weight: 9, opacity: 0.9, interactive: false }).addTo(groupe);
+    L.polyline(points, { color: '#a32015', weight: 5, interactive: false }).addTo(groupe);
+    // Un zoom en cours (250 ms) ramènerait ensuite la carte ailleurs : on le laisse finir.
+    const attente = setTimeout(() => carte.current?.fitBounds(L.latLngBounds(points), { padding: [40, 40], maxZoom: 17, animate: false }), 300);
+    return () => clearTimeout(attente);
+  }, [retour]);
+
+  useEffect(() => {
     const groupe = calques.current.curseur.clearLayers();
     if (!curseur) return;
     L.circleMarker(latlng(curseur), { radius: 9, color: '#fff', weight: 3, fillColor: '#14213d', fillOpacity: 1, interactive: false }).addTo(groupe);
@@ -465,13 +480,13 @@ export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, sur
     }
     const ici = latlng(releve.position);
     L.circle(ici, { radius: releve.precision, weight: 1, color: '#1668d9', fillOpacity: 0.1 }).addTo(groupe);
-    L.circleMarker(ici, { radius: 9, color: '#fff', weight: 3, fillColor: '#e8590c', fillOpacity: 1 }).addTo(groupe);
-    if (!suivre) return;
+    L.circleMarker(ici, { radius: 9, color: '#fff', weight: 3, fillColor: enDirect ? '#e8590c' : '#6b6b6b', fillOpacity: 1 }).addTo(groupe);
+    if (!suivre || !enDirect) return;
     // On s'approche une fois, au premier relevé ; ensuite le zoom choisi à la main est respecté.
     const zoom = carte.current!.getZoom();
     carte.current!.setView(ici, centre.current ? zoom : Math.max(zoom, 16));
     centre.current = true;
-  }, [releve, suivre]);
+  }, [releve, suivre, enDirect]);
 
   // Le cadre entier tourne, agrandi pour que ses coins ne se voient pas. Leaflet n'en sait rien : les gestes sont donc arrêtés.
   const nord = useRef<HTMLSpanElement>(null);
@@ -504,7 +519,7 @@ export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, sur
             <button type="button" className="btn" aria-label="Agrandir la carte" onClick={() => carte.current?.zoomIn()}>+</button>
             <button type="button" className="btn" aria-label="Réduire la carte" onClick={() => carte.current?.zoomOut()}>−</button>
           </div>
-          <small className="credit">{(autre ? FONDS_EN_LIGNE[autre] : fond).attribution}</small>
+          <small className="credit">{(autre ? FONDS_EN_LIGNE[autre] : fond).attribution.replace(/<[^>]+>/g, '')}</small>
         </div>
       )}
     </>

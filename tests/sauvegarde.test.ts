@@ -30,7 +30,7 @@ describe('fichier', () => {
   });
   it('remplace les réglages absurdes par ceux d’origine', async () => {
     const c = contenu('a');
-    const lu = await lireSauvegarde(assembler({ ...c, reglages: { ...c.reglages, vitesseKmh: -1, son: 'oui' as never } }, []));
+    const lu = await lireSauvegarde(assembler({ ...c, reglages: { ...c.reglages, vitesseKmh: -1, soleil: 'oui' as never } }, []));
     expect(lu.contenu.reglages).toEqual({ ...REGLAGES_PAR_DEFAUT, seuilM: 45 });
   });
 });

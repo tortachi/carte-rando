@@ -1,6 +1,6 @@
 // Avec réseau, avant de partir : refaire le relief manquant, les refuges et la météo.
 import type { Randonnee } from '../types';
-import { enregistrerRelief, lireRandonnee, modifierRandonnee, reliefPresent } from './db';
+import { enregistrerRelief, garderSentiers, lireRandonnee, modifierRandonnee, reliefPresent } from './db';
 import { calculerEstives, calculerGares, calculerLieux, calculerSommets, calculerSorties, calculerVoirie, calculerZones } from './calcul';
 import { noter } from './erreurs';
 import { estBivouac } from './etapes';
@@ -59,7 +59,10 @@ export async function actualiser(id: string, surPartiel?: (r: Randonnee) => void
     }),
     releverMeteo(pointsHauts(avant.ligne, relief ?? avant.profil)).then((v) => garder(() => ({ meteo: v }))),
     calculerLieux(avant.ligne).then((v) => garder(({ lieux: anciens = [], releves }, lu) => ({ lieux: [...v, ...anciens.filter(vientDOsm)].sort((a, b) => a.d - b.d), releves: { ...releves, lieux: lu } }))),
-    calculerSorties(avant.ligne).then((v) => garder(({ releves }, lu) => ({ sorties: v, releves: { ...releves, sorties: lu } }))),
+    calculerSorties(avant.ligne).then(async ({ sorties: v, sentiers }) => {
+      await garder(({ releves }, lu) => ({ sorties: v, releves: { ...releves, sorties: lu } }));
+      if (await garderSentiers(id, sentiers)) await garder(({ releves }, lu) => ({ releves: { ...releves, reseau: lu } }));
+    }),
     // Le terrain ne change pas : on garde la date du premier téléchargement.
     telechargerRelief(avant.ligne, reliefPresent, enregistrerRelief).then(() => garder(({ releves }, lu) => ({ releves: { ...releves, relief: releves?.relief ?? lu } }))),
     calculerZones(avant.ligne).then((v) => garder(({ releves }, lu) => ({ zones: v, releves: { ...releves, zones: lu } }))),

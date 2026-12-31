@@ -1,5 +1,6 @@
 // Confie les calculs lourds à un worker ; la page les fait elle-même s'il ne se charge pas.
 import type { Lieu, Position, Sommet, Sortie, Transport, Voirie, Zone } from '../types';
+import type { SentiersGardes } from './reseau';
 import { estivesLeLong, type Passage } from './sources/estives';
 import { lieuxLeLong } from './sources/lieux';
 import { sommetsAutour } from './sources/sommets';
@@ -26,7 +27,7 @@ function confier<T>(tache: 'lieux' | 'sorties' | 'zones' | 'gares' | 'sommets' |
 }
 
 export const calculerLieux = (ligne: Position[]): Promise<Lieu[]> => confier('lieux', ligne, () => lieuxLeLong(ligne));
-export const calculerSorties = (ligne: Position[]): Promise<Sortie[]> => confier('sorties', ligne, () => sortiesLeLong(ligne));
+export const calculerSorties = (ligne: Position[]): Promise<{ sorties: Sortie[]; sentiers: SentiersGardes }> => confier('sorties', ligne, () => sortiesLeLong(ligne));
 export const calculerGares = (ligne: Position[]): Promise<Transport[]> => confier('gares', ligne, () => garesLeLong(ligne));
 export const calculerSommets = (ligne: Position[]): Promise<Sommet[]> => confier('sommets', ligne, () => sommetsAutour(ligne));
 export const calculerZones = (ligne: Position[]): Promise<Zone[]> => confier('zones', ligne, () => zonesLeLong(ligne));

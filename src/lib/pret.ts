@@ -59,7 +59,7 @@ function controlerDonnees(rando: Randonnee): Point {
   const manque = [
     ...rando.manques,
     !sansRelief(rando.profil) || rando.manques.includes('relief') ? '' : 'altitudes',
-    rando.lieux ? '' : 'lieux et points d’eau', rando.sorties ? '' : 'échappatoires', rando.zones ? '' : 'zones réglementées', rando.gares ? '' : 'gares',
+    rando.lieux ? '' : 'lieux et points d’eau', rando.sorties ? '' : 'échappatoires', rando.releves?.reseau ? '' : 'sentiers autour du tracé', rando.zones ? '' : 'zones réglementées', rando.gares ? '' : 'gares',
   ].filter(Boolean);
   if (manque.length) return { ...p, etat: 'manque', texte: `Pas encore lu : ${liste(manque)}.` };
   if (rando.profil.some((x) => x.alt === null)) return { ...p, etat: 'attention', texte: 'Altitudes inconnues par endroits : montées et durées sous-estimées.' };

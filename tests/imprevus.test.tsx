@@ -4,7 +4,6 @@ import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/re
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import Changements from '../src/components/Changements';
 import LibererPlace from '../src/components/LibererPlace';
-import { annoncesPrevues } from '../src/lib/annonces';
 import { tuilesAutour, tuilesPour } from '../src/lib/cartes';
 import { comparer, photographier } from '../src/lib/changements';
 import * as db from '../src/lib/db';
@@ -201,12 +200,6 @@ describe('ce qui a changé', () => {
   });
 });
 
-it('dernière eau : annoncée un kilomètre avant, avec ce qu’il faut remplir', () => {
-  const eau = { id: 'e', nom: 'Source', type: 'eau' as const, detail: '', position: [6, 45] as Position, d: 1500, ecart: 0 };
-  const dits = annoncesPrevues(rando({ pois: [eau] }), longueur(est(300)), REGLAGES_PAR_DEFAUT).filter((a) => a.id.startsWith('eau-'));
-  expect(dits).toHaveLength(2);
-  expect(dits[0]!.texte).toMatch(/^Dernière eau dans .*Source\. Ensuite, plus rien pendant .* remplissez/);
-});
 
 it('altitude GPS : l’écart ordinaire d’Android n’alarme pas', () => {
   expect(altitudeDouteuse({ altitude: 2050, precisionAlt: 5 }, 2000)).toBe(false);

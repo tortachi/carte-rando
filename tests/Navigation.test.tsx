@@ -48,7 +48,7 @@ it('montre l’essentiel d’abord : le but du soir, les dangers, puis les secou
   const { container } = render(<Navigation rando={r} suivi={{ ...suivi, actif: true }} reglages={REGLAGES_PAR_DEFAUT} surReglages={vi.fn()} surModifier={vi.fn()} suivre surRecentrer={vi.fn()} surPoser={vi.fn()} surCentrer={vi.fn()} />);
   expect([...container.querySelectorAll('.reperes button')].map((b) => b.textContent)).toEqual(['⛈️ 0 h – 24 h', '💨 70 km/h', '💧 Aucune connue']);
   const texte = container.textContent!;
-  const ordre = ['Refuge du soir', '⛈️ 0 h', 'Secours et repli', 'Refuge du haut', 'Arrêter le GPS'].map((t) => texte.indexOf(t));
+  const ordre = ['Éteindre le GPS', 'Refuge du soir', '⛈️ 0 h', 'Secours et repli', 'Refuge du haut'].map((t) => texte.indexOf(t));
   expect(ordre).toEqual([...ordre].sort((a, b) => a - b));
   expect(ordre[0]).toBeGreaterThan(0);
 });

@@ -8,6 +8,7 @@ import { journees, pageCarnet, pages, resumer } from '../lib/carnet';
 import { formaterJour } from '../lib/dates';
 import { lireJournal, type PointJournal } from '../lib/db';
 import { noter, noterDans } from '../lib/erreurs';
+import { relier } from '../lib/relier';
 import { nomFichier, telechargerFichier } from '../lib/gpx';
 import { enAdresse } from '../lib/image';
 import { formaterHeure } from '../lib/temps';
@@ -28,7 +29,7 @@ export default function CarnetRando({ rando, carnet, suivi, reglages, surReglage
       abandonne = true;
     };
   }, [ouvert, rando.id, troncon]);
-  const jours = useMemo(() => journees(points, rando.profil), [points, rando.profil]);
+  const jours = useMemo(() => journees(relier(points, rando.ligne), rando.profil), [points, rando.ligne, rando.profil]);
   const ecarts = useMemo(() => new Map(jours.map((j) => [j.date, comparerJour(points.filter((p) => p.date >= j.debut && p.date <= j.fin), rando.profil, reglages)])), [jours, points, rando.profil, reglages]);
   // Toutes les journées ensemble : une seule, par mauvais temps ou avec des enfants, ne dit pas l'allure habituelle.
   const [reel, prevu] = [...ecarts.values()].reduce(([r, p], e) => [r + (e?.reel ?? 0), p + (e?.prevu ?? 0)], [0, 0]);
@@ -78,7 +79,7 @@ export default function CarnetRando({ rando, carnet, suivi, reglages, surReglage
         {liste.length > 0 && <button type="button" className="btn" onClick={() => void exporter()}>Exporter le carnet</button>}
       </div>
       <p role="status">{etat}</p>
-      {liste.length === 0 && <p className="note">Vos photos se placent sur le parcours d’après leur position, ou leur heure et votre trace.</p>}
+      {liste.length === 0 && <p className="note">Vos photos se placent sur le parcours d’après leur position, ou celle de « Me situer » au même moment.</p>}
       {liste.map((p) => (
         <section key={p.date}>
           <h4>{formaterJour(p.date)}</h4>

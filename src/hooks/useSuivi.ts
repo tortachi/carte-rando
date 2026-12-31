@@ -1,53 +1,41 @@
-// Suivi pendant la marche : position, sortie de tracé, avancement, trace réelle, écran allumé.
+// Se situer : le GPS s'allume à la demande, le temps de s'orienter, puis s'éteint seul. Avancement et positions gardés.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Position, Randonnee, Reglages } from '../types';
-import { alerter, preparerSon } from '../lib/alertes';
 import { ajouterAuJournal, ecrireValeur, effacerSuivi, lireJournal, lireValeur, type PointJournal } from '../lib/db';
 import { noter, noterDans } from '../lib/erreurs';
 import { cumul, distance, positionA, projeter, situer } from '../lib/geo';
 import { azimutVers } from '../lib/panorama';
-import { dire, preparerVoix } from '../lib/voix';
 import type { Touche } from '../lib/secours';
 import { useEcranAllume } from './useEcranAllume';
 import { creerDetecteur, suivrePosition, type Releve } from '../lib/gps';
 
-const RAPPEL_MS = 60_000;
-/** Inutile d'écrire l'avancement chaque seconde : cela use la batterie. */
+/** Le temps de lire la carte et de faire quelques pas dans la bonne direction. Au-delà, le GPS viderait la batterie pour rien. */
+export const PHASE_MS = 120_000;
+/** Inutile d'écrire l'avancement à chaque seconde. */
 const PAS_ENREGISTRE_M = 20;
-/** Sans position exploitable pendant ce délai, le tracé n'est plus surveillé : on prévient une fois et on relance le GPS. */
-export const SILENCE_MS = 300_000;
 /** Au-delà, on n'a pas touché le parcours : l'avancement reste celui d'avant. */
 const TOUCHER_M = 1000;
-const RONDE_MS = 30_000;
-/** Appli fermée par le téléphone depuis moins longtemps : on est sans doute encore en marche. */
-export const REPRISE_MS = 3 * 3_600_000;
-
-/** Écrit tant que le suivi tourne, effacé quand on l'arrête soi-même. */
-interface EnMarche {
-  rando: string;
-  date: number;
-}
 
 export interface Suivi {
+  /** GPS allumé. */
   actif: boolean;
-  /** Relancé tout seul après une fermeture : son et vibration attendent un appui. */
-  repris?: boolean;
-  activerAlertes?: () => void;
-  /** Téléphone plein : la trace marchée ne s'écrit plus. */
+  /** Téléphone plein : les positions ne s'écrivent plus. */
   tracePerdue?: boolean;
   /** On s'est situé soi-même en touchant la carte, depuis l'ouverture. */
   touche?: Touche | null;
+  /** Dernière position reçue ; elle reste après l'arrêt du GPS, `recu` dit son âge. */
   releve: Releve | null;
   ecart: number | null;
   /** Point du tracé le plus proche, et sa direction en degrés depuis le nord. */
   proche: Position | null;
   cap: number | null;
-  /** Chemin réellement marché sur cette rando, dans l'ordre. */
+  /** Positions prises sur cette rando, dans l'ordre. */
   marchee: PointJournal[];
   hors: boolean;
   message: string;
   /** Distance parcourue le long du tracé, en mètres. */
   d: number;
+  /** Allume le GPS pour une phase d'orientation ; déjà allumé, la phase repart de zéro. */
   demarrer: () => void;
   arreter: () => void;
   /** Sans GPS : se situer en touchant la carte. */
@@ -56,9 +44,10 @@ export interface Suivi {
   recommencer: () => Promise<void>;
 }
 
+const NEUF = { d: null as number | null, enregistre: -Infinity, journal: null as Position | null, trouve: false };
+
 export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
   const [actif, setActif] = useState(false);
-  const [repris, setRepris] = useState(false);
   const [touche, setTouche] = useState<Touche | null>(null);
   const [tracePerdue, setTracePerdue] = useState(false);
   const [releve, setReleve] = useState<Releve | null>(null);
@@ -69,63 +58,65 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
   const [message, setMessage] = useState('');
   const [d, setD] = useState(0);
 
-  const dernier = useRef({ d: null as number | null, enregistre: -Infinity, journal: null as Position | null, alerte: 0, utile: 0, marque: 0, prevenu: false });
-  const options = useRef(reglages);
-  options.current = reglages;
+  const dernier = useRef({ ...NEUF });
+  const seuil = useRef(reglages.seuilM);
+  seuil.current = reglages.seuilM;
   const stop = useRef<(() => void) | null>(null);
+  const fin = useRef<ReturnType<typeof setTimeout>>(undefined);
 
-  const relancer = useRef<() => void>(() => {});
-  const demarrerRef = useRef<() => void>(() => {});
-
-  const couper = useCallback(() => {
-    stop.current?.();
+  /** Éteint le GPS ; la dernière position reste à l'écran, avec son âge. */
+  const arreter = useCallback(() => {
+    clearTimeout(fin.current);
+    if (!stop.current) return;
+    stop.current();
     stop.current = null;
     setActif(false);
-    setRepris(false);
+    setMessage(dernier.current.trouve ? '' : 'Position introuvable : allez à découvert, loin des parois, et réessayez.');
+  }, []);
+
+  const oublier = useCallback(() => {
+    arreter();
     setReleve(null);
     setEcart(null);
     setProche(null);
     setHors(false);
     setMessage('');
-  }, []);
-
-  const arreter = useCallback(() => {
-    couper();
-    void ecrireValeur('enMarche', null).catch(noterDans('suivi en marche'));
-  }, [couper]);
+  }, [arreter]);
 
   const id = rando?.id;
-  // Changer de randonnée arrête le suivi et reprend l'avancement enregistré.
+  // Changer de randonnée éteint le GPS et reprend l'avancement enregistré.
   useEffect(() => {
-    couper();
+    oublier();
     setD(0);
     setTouche(null);
-    dernier.current = { d: null, enregistre: -Infinity, journal: null, alerte: 0, utile: 0, marque: 0, prevenu: false };
+    dernier.current = { ...NEUF };
     setMarchee([]);
     if (id === undefined) return;
     let abandonne = false;
     // Des points ont pu s'ajouter pendant la lecture : ils suivent ceux qui étaient gardés.
     void lireJournal(id).then((gardes) => !abandonne && setMarchee((neufs) => (neufs[0] ? [...gardes.filter((p) => p.date < neufs[0]!.date), ...neufs] : gardes)))
       .catch(noterDans('chemin parcouru'));
-    void (async () => {
-      const x = await lireValeur<number>(`avancement:${id}`);
-      const marche = await lireValeur<EnMarche | null>('enMarche');
-      if (abandonne) return;
-      if (x !== undefined && dernier.current.d === null) {
-        dernier.current.d = x;
-        setD(x);
-      }
-      // Le téléphone a fermé l'appli pendant la marche : le suivi reprend, sinon plus rien ne surveille le tracé.
-      if (marche?.rando !== id || Date.now() - marche.date > REPRISE_MS || stop.current) return;
-      demarrerRef.current();
-      setRepris(true);
-    })().catch(noterDans('reprise du suivi'));
+    void lireValeur<number>(`avancement:${id}`).then((x) => {
+      if (abandonne || x === undefined || dernier.current.d !== null) return;
+      dernier.current.d = x;
+      setD(x);
+    }).catch(noterDans('avancement gardé'));
     return () => {
       abandonne = true;
     };
-  }, [id, couper]);
+  }, [id, oublier]);
 
-  useEffect(() => () => stop.current?.(), []);
+  // Écran éteint ou autre appli : on ne s'oriente plus, et une page cachée ne reçoit plus rien.
+  useEffect(() => {
+    const cacher = () => document.hidden && arreter();
+    document.addEventListener('visibilitychange', cacher);
+    return () => {
+      document.removeEventListener('visibilitychange', cacher);
+      clearTimeout(fin.current);
+      stop.current?.();
+      stop.current = null;
+    };
+  }, [arreter]);
 
   const avancer = useCallback(
     (x: number) => {
@@ -133,10 +124,6 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
       setD(x);
       if (!rando || Math.abs(x - dernier.current.enregistre) < PAS_ENREGISTRE_M) return;
       dernier.current.enregistre = x;
-      if (stop.current && Date.now() - dernier.current.marque > SILENCE_MS) {
-        dernier.current.marque = Date.now();
-        void ecrireValeur('enMarche', { rando: rando.id, date: Date.now() } satisfies EnMarche).catch(noterDans('suivi en marche'));
-      }
       void ecrireValeur(`avancement:${rando.id}`, x).catch((e) => {
         noter('avancement', e);
         dernier.current.enregistre = -Infinity; // réessayé au prochain relevé
@@ -146,38 +133,28 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
   );
 
   const demarrer = useCallback(() => {
-    if (!rando || stop.current) return;
-    // Avant tout : un suivi à moitié lancé empêcherait aussi de se situer en touchant la carte.
+    if (!rando) return;
     if (!('geolocation' in navigator)) return setMessage('Pas de GPS sur cet appareil.');
-    preparerSon();
-    if (options.current.voix) preparerVoix();
-    const detecter = creerDetecteur(() => options.current.seuilM);
+    clearTimeout(fin.current);
+    fin.current = setTimeout(arreter, PHASE_MS);
+    if (stop.current) return;
+    const detecter = creerDetecteur(() => seuil.current);
     const distances = cumul(rando.ligne);
+    dernier.current.trouve = false;
     setActif(true);
     setTouche(null);
     setMessage('Recherche du GPS…');
-    void ecrireValeur('enMarche', { rando: rando.id, date: Date.now() } satisfies EnMarche).catch(noterDans('suivi en marche'));
-    dernier.current.utile = dernier.current.marque = Date.now();
-    dernier.current.prevenu = false;
-    const lancer = () => suivrePosition(
+    stop.current = suivrePosition(
       (r) => {
+        dernier.current.trouve = true;
         setMessage('');
         setReleve(r);
-        if (r.precision <= 100) {
-          dernier.current.utile = Date.now();
-          dernier.current.prevenu = false;
-        }
         const { ecart: e, d: auPlusPres } = projeter(rando.ligne, r.position);
         setEcart(e);
         const but = positionA(rando.ligne, auPlusPres);
         // Plus près que l'erreur du GPS, la direction serait un hasard.
         setProche(e > Math.max(15, r.precision) ? { position: but, cap: azimutVers(r.position, but) } : null);
-        const etat = detecter(e, r.precision);
-        setHors(etat.hors);
-        if (etat.hors && (etat.alerte || (e > etat.seuil && r.date - dernier.current.alerte > RAPPEL_MS))) {
-          dernier.current.alerte = r.date;
-          alerter(options.current);
-        }
+        setHors(detecter(e, r.precision).hors);
         // Loin du tracé ou relevé imprécis : on garde le dernier avancement connu.
         const situe = e < 300 && r.precision <= 100;
         if (situe) avancer(situer(rando.ligne, distances, r.position, dernier.current.d).d);
@@ -201,68 +178,32 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
         setMessage(erreur === 'refus' ? 'GPS refusé : autorisez la localisation.' : 'Pas de GPS sur cet appareil.');
       },
     );
-    stop.current = lancer();
-    relancer.current = () => {
-      stop.current?.();
-      stop.current = lancer();
-    };
   }, [rando, arreter, avancer]);
-  demarrerRef.current = demarrer;
 
-  useEffect(() => {
-    if (!actif) return;
-    let ronde = Date.now();
-    let relance = ronde;
-    const minuterie = setInterval(() => {
-      const maintenant = Date.now();
-      const endormie = maintenant - ronde > 4 * RONDE_MS;
-      ronde = maintenant;
-      if (endormie) {
-        // La page dormait, écran éteint : ce silence n'est pas une perte de signal, mais le GPS peut s'être figé.
-        dernier.current.utile = relance = maintenant;
-        return relancer.current();
-      }
-      if (maintenant - dernier.current.utile < SILENCE_MS) return;
-      if (!dernier.current.prevenu) {
-        dernier.current.prevenu = true;
-        alerter(options.current);
-        if (options.current.voix) dire('Plus de signal GPS. Le tracé n’est plus surveillé.', true);
-      }
-      if (maintenant - relance < SILENCE_MS) return;
-      relance = maintenant;
-      relancer.current();
-    }, RONDE_MS);
-    return () => clearInterval(minuterie);
-  }, [actif]);
-
-  const activerAlertes = useCallback(() => {
-    preparerSon();
-    if (options.current.voix) preparerVoix();
-    setRepris(false);
-  }, []);
-
+  // Seulement pendant une phase d'orientation : l'écran ne doit pas s'éteindre pendant qu'on lit la carte.
   useEcranAllume(actif);
 
   const situerA = useCallback(
     (p: Position) => {
       if (!rando || stop.current) return;
+      oublier(); // la position touchée remplace celle du GPS, plus ancienne
       setTouche({ position: p, date: Date.now() });
       // Sur un aller-retour, le dernier avancement dit de quel passage il s'agit ; loin du tracé, il ne change pas.
       const { d: x, ecart: e } = situer(rando.ligne, cumul(rando.ligne), p, dernier.current.d);
       if (e < TOUCHER_M) avancer(x);
     },
-    [rando, avancer],
+    [rando, avancer, oublier],
   );
 
   const recommencer = useCallback(async () => {
     if (!rando) return;
-    arreter();
+    oublier();
     setTouche(null);
     await effacerSuivi(rando.id);
-    dernier.current = { d: null, enregistre: -Infinity, journal: null, alerte: 0, utile: 0, marque: 0, prevenu: false };
+    dernier.current = { ...NEUF };
     setD(0);
     setMarchee([]);
-  }, [rando, arreter]);
+  }, [rando, oublier]);
 
-  return { actif, repris, activerAlertes, tracePerdue, touche, releve, ecart, proche: proche?.position ?? null, cap: proche?.cap ?? null, marchee, hors, message, d, demarrer, arreter, situerA, recommencer };
+  return { actif, tracePerdue, touche, releve, ecart, proche: proche?.position ?? null, cap: proche?.cap ?? null, marchee, hors, message, d, demarrer, arreter, situerA, recommencer };
 }

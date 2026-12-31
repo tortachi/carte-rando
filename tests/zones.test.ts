@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest';
-import { annoncesPrevues } from '../src/lib/annonces';
 import { cumul, echantillonner } from '../src/lib/geo';
 import { ecrirePartage, lirePartage } from '../src/lib/partage';
 import { direRegles, reglesDe, titreZone } from '../src/lib/reglementation';
@@ -40,13 +39,6 @@ describe('règles', () => {
     expect(direRegles(zone('FR3300009', 'parc'))[1]).toContain('Autres règles');
     expect(reglesDe(zone('FR3600136', 'reserve')).lien).toBe('https://inpn.mnhn.fr/espace/protege/FR3600136');
     expect(titreZone(zone('FR3500004', 'integrale', 'Réserve intégrale d’Arc'))).toBe('Réserve intégrale d’Arc');
-  });
-  it('sont annoncées avant l’entrée, une fois par zone', () => {
-    const z = { ...zone('FR3300001', 'parc', 'Vanoise'), passages: [1000, 3000].map((de): Zone['passages'][0] => ({ de, a: de + 500, entree: [6.9, 45] })) };
-    const r: Randonnee = { id: 'a', nom: 'a', creeLe: 0, ligne, profil: [], pois: [], nuits: [], manques: [], zones: [z] };
-    expect(annoncesPrevues(r, 7800, { vitesseKmh: 3, monteeMh: 400 }).filter((a) => a.id.startsWith('FR'))).toEqual([
-      { id: 'FR3300001-200', d: 800, texte: 'Dans 200 mètres, Cœur de parc national, Vanoise. Chiens : interdits, même en laisse.' },
-    ]);
   });
   it('passent avec le partage, mais un identifiant falsifié est refusé', () => {
     const r = (id: string): Randonnee => ({ id: 'a', nom: 'a', creeLe: 0, ligne, profil: [], pois: [], nuits: [], manques: [], zones: [zone(id, 'reserve')] });

@@ -92,7 +92,7 @@ export default function Reperes({ rando, surModifier, surPoser, surCentrer, rele
               <button type="button" className={releve === undefined ? 'btn main' : 'btn'} onClick={() => attendre(true)}>Placer sur la carte</button>
             </div>
           )}
-          {releve !== undefined && !ici && !attente && <p className="note">« Poser ici » demande une position GPS à {PRECISION_MAX_M} m près.</p>}
+          {releve !== undefined && !ici && !attente && <p className="note">« Poser ici » demande une position GPS récente, à {PRECISION_MAX_M} m près : touchez « Me situer ».</p>}
         </>
       )}
       <p role="status">{etat}</p>

@@ -8,8 +8,8 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 
 ## À vérifier
 
-- Essai sur un vrai téléphone : GPS, alerte, mode avion, batterie, appui long du mode poche, SMS prérempli,
-  fluidité de la 3D, voix française sans réseau, impression depuis l'appli installée,
+- Essai sur un vrai téléphone : GPS, mode avion, batterie, SMS prérempli,
+  fluidité de la 3D, impression depuis l'appli installée,
   prise de photo pendant le suivi.
 - Météo avec le vrai service Open-Meteo (testée avec une réponse simulée).
 - Traversée de la Vanoise : 3 images IGN sur 1625 non fournies (cause inconnue).
@@ -58,3 +58,7 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 - « Prêt à partir ? » : tout ce qui manque avant le départ dans une seule liste, avec le bouton qui le règle.
 - Écran « Préparer » deux fois plus court : parties repliables avec leur résumé, qui restent comme on les a laissées.
 - Relecture : altitudes manquantes par endroits relues, arrivée de nuit selon l'heure de départ choisie, soir au camp reconnu sans date, gares d'Île-de-France et de Gisors plus jamais dites fermées.
+- GPS à la demande, pour s'orienter seulement : ni suivi continu, ni mode poche, ni annonces vocales, ni alarme.
+- Rejoindre le tracé par les sentiers, sans réseau.
+- Temps de marche et difficulté de chaque journée et de la rando.
+- Fond de carte OpenHikingMap, avec réseau.

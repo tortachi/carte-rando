@@ -1,6 +1,7 @@
 // Lecture et écriture des GR en plusieurs fois : la liste gardée sur le téléphone, mise à jour avec les traces marchées.
 import { dernierPoint, ecrireValeur, lireJournal, lireValeur, listerRandonnees } from './db';
 import type { Position } from '../types';
+import { relier } from './relier';
 import { compter, lireMesGr, ouvrirSuivi, type GrSuivi } from './mesGr';
 
 const CLE = 'mesGr';
@@ -19,11 +20,11 @@ export async function oublierGr(id: string): Promise<void> {
 export async function mettreAJour(suivis: GrSuivi[]): Promise<GrSuivi[]> {
   let faits = suivis;
   const depuis = new Map(suivis.map((s) => [s.id, s.vuLe]));
-  const randos = (await Promise.all((await listerRandonnees()).map(async ({ id }) => ({ id, fin: (await dernierPoint(id))?.date ?? 0 }))))
+  const randos = (await Promise.all((await listerRandonnees()).map(async ({ id, ligne }) => ({ id, ligne, fin: (await dernierPoint(id))?.date ?? 0 }))))
     .filter((r) => r.fin > 0).sort((a, b) => a.fin - b.fin);
   for (const r of randos) {
     if (!suivis.some((s) => r.fin > depuis.get(s.id)!)) continue;
-    const journal = await lireJournal(r.id);
+    const journal = relier(await lireJournal(r.id), r.ligne);
     faits = faits.map((s) => (r.fin > depuis.get(s.id)! ? compter(s, [journal]) : s));
   }
   return faits;

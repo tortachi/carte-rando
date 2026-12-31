@@ -1,9 +1,8 @@
 import { expect, it } from 'vitest';
-import { aDire, annoncesPrevues } from '../src/lib/annonces';
 import { ecrireGpx, lireGpx } from '../src/lib/gpx';
 import { ecrirePartage, lireFiche, lirePartage } from '../src/lib/partage';
 import { ajouterRepere, creerRepere, reperesDevant, reperesDuGpx, versGpx } from '../src/lib/reperes';
-import { REGLAGES_PAR_DEFAUT, type Position, type Randonnee } from '../src/types';
+import { type Position, type Randonnee } from '../src/types';
 
 const ligne: Position[] = [[6.8, 45.4], [6.85, 45.4], [6.9, 45.4]];
 const bivouac = creerRepere(ligne, [6.85, 45.401], 'bivouac', '  Replat à l’abri ', 1000);
@@ -36,9 +35,4 @@ it('fait l’aller et retour par un GPX, sur la portion choisie', () => {
 it('lit les points d’un autre logiciel, sans ceux d’une autre région', () => {
   const gpx = `<gpx><wpt lat="45.4" lon="6.81"><name>Parking &lt;A&gt;</name><sym>Flag</sym></wpt><wpt lat="48" lon="2"><name>Paris</name></wpt><wpt lat="x"/><trk><trkseg>${ligne.map(([lon, lat]) => `<trkpt lat="${lat}" lon="${lon}"/>`).join('')}</trkseg></trk></gpx>`;
   expect(reperesDuGpx(ligne, lireGpx(gpx, 'x').points!).map((r) => [r.type, r.note])).toEqual([['note', 'Parking <A>']]);
-});
-it('est annoncé 200 m avant, à la voix', () => {
-  const annonces = annoncesPrevues(rando, 8000, REGLAGES_PAR_DEFAUT);
-  expect(aDire(annonces, danger.d - 210, danger.d - 190, new Set()).map((a) => a.texte)).toEqual(['Votre repère dans 200 mètres : Danger.']);
-  expect(aDire(annonces, bivouac.d - 210, bivouac.d - 190, new Set())[0]!.texte).toBe('Votre repère dans 200 mètres : Bon bivouac, Replat à l’abri, à 100 mètres du chemin.');
 });

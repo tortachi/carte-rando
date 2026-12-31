@@ -7,10 +7,11 @@ import { arriveeDeNuit, estBivouac, estGarde, etapesDe } from '../lib/etapes';
 import { positionA } from '../lib/geo';
 import type { Relief } from '../lib/relief';
 import { fuseauDe, ignPossible } from '../lib/territoires';
-import { altitudeA, departLimite, direDetour, formaterDistance, formaterDuree, formaterHeure } from '../lib/temps';
+import { altitudeA, departLimite, direDetour, formaterDistance, formaterDuree, formaterHeure, PART_PAUSES } from '../lib/temps';
 import type { Complet, Randonnee, Reglages } from '../types';
 import { AvisBivouac } from './Bivouac';
 import { meteoNuit, peuSure, vieille } from '../lib/meteo';
+import { CoteEtape } from './Cotation';
 import HeureParHeure from './HeureParHeure';
 import LigneMeteo, { LigneNuit } from './LigneMeteo';
 import Soleil from './Soleil';
@@ -43,7 +44,8 @@ function Etapes({ rando, reglages, relief }: { rando: Randonnee; reglages: Regla
           return (
             <li key={date}>
               <strong>{formaterJour(date)} · {id === 'arrivee' ? nom : `${repos ? 'repos, ' : ''}nuit : ${nom}`}</strong>
-              {repos ? <span>Jour de repos sur place.</span> : <span>{formaterDistance(t.metres)} · + {t.plus} m · − {t.moins} m · environ {formaterDuree(t.heures)}{direDetour(detour) && ` · ${direDetour(detour)}`}</span>}
+              {repos ? <span>Jour de repos sur place.</span> : <span>{formaterDistance(t.metres)} · + {t.plus} m · − {t.moins} m · {formaterDuree(t.heures)} de marche, {formaterDuree(t.heures * (1 + PART_PAUSES))} avec les pauses{direDetour(detour) && ` · ${direDetour(detour)}`}</span>}
+              {!repos && <CoteEtape etape={etape} difficulte={rando.difficulte} />}
               {t.heures > reglages.heuresParJour + 0.01 && <span className="trop">⚠ Plus de {reglages.heuresParJour} h de marche.</span>}
               {limite && (
                 <span className={nuitTombee ? 'trop' : 'note'}>

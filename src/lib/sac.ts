@@ -55,7 +55,7 @@ export function preparerSac(rando: Parties<'pois' | 'lieux' | 'commerces' | 'sig
       titre: 'Sécurité',
       affaires: liste(
         a('carte', 'Carte papier et fiche imprimée'),
-        a('telephone', 'Téléphone chargé et batterie externe', etapes.length > 1 ? `${etapes.length} jours : l’écran reste allumé pendant le suivi` : 'l’écran reste allumé pendant le suivi'),
+        a('telephone', 'Téléphone chargé et batterie externe', etapes.length > 1 ? `${etapes.length} jours : mode avion en marchant, GPS seulement pour se situer` : 'GPS seulement pour se situer'),
         a('secours', 'Trousse de secours et pansements'),
         a('survie', 'Couverture de survie et sifflet'),
         a('lampe', 'Lampe frontale'),

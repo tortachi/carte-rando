@@ -237,6 +237,8 @@ export interface Releves {
   estives?: number;
   /** Routes marchées et routes d'accès fermées l'hiver. */
   voirie?: number;
+  /** Sentiers autour du parcours, gardés pour le rejoindre sans réseau. */
+  reseau?: number | undefined;
 }
 
 /** Un tracé d'un fichier GPX. */
@@ -478,15 +480,11 @@ export interface Pentes {
 export type DureeCherchee = 'longue' | 'courte' | 'toutes';
 
 export interface Reglages {
-  /** Écart au tracé à partir duquel on alerte, en mètres. */
+  /** Écart au tracé à partir duquel on est dit hors du tracé, en mètres. */
   seuilM: number;
   vitesseKmh: number;
   /** Dénivelé positif gravi en une heure, en mètres. */
   monteeMh: number;
-  son: boolean;
-  vibration: boolean;
-  /** Annonces parlées pendant la marche. */
-  voix: boolean;
   /** Durée de marche visée par jour, sans les pauses. */
   heuresParJour: number;
   /** Dormir sous la tente : campings et bivouacs proposés avant les refuges. */
@@ -507,9 +505,6 @@ export const REGLAGES_PAR_DEFAUT: Reglages = {
   seuilM: 30,
   vitesseKmh: 3,
   monteeMh: 400,
-  son: true,
-  vibration: true,
-  voix: false,
   heuresParJour: 6,
   tente: false,
   nourritureG: 700,

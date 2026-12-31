@@ -108,8 +108,8 @@ describe('état du suivi', () => {
   const suivi = { actif: true, hors: false, ecart: 4, message: '', releve: { position: [0, 0], precision: 8, date: 0, recu: 1000 } } as unknown as Suivi;
   it('ne dit « sur le tracé » que si on le sait', () => {
     expect(texteSuivi(suivi, 2000)).toContain('Sur le tracé');
-    expect(texteSuivi(suivi, 1000 + 5 * 60_000)).toBe('Dernière position reçue il y a 5 min');
-    expect(texteSuivi({ ...suivi, ecart: 3000, releve: { ...suivi.releve!, precision: 400 } }, 2000)).toContain('non surveillé');
+    expect(texteSuivi(suivi, 1000 + 5 * 60_000)).toBe('Dernière position il y a 5 min');
+    expect(texteSuivi({ ...suivi, ecart: 3000, releve: { ...suivi.releve!, precision: 400 } }, 2000)).toContain('allez à découvert');
     expect(texteSuivi({ ...suivi, ecart: 80 }, 2000)).toContain('À 80 m du tracé');
   });
 });

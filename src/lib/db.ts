@@ -4,6 +4,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { getStorageLength, hasTile, removeTile, saveTile } from 'leaflet.offline';
 import { longueur } from './geo';
 import { assainir, invalide, LONGUEUR_MAX_M } from './partage';
+import type { SentiersGardes } from './reseau';
 import { Relief, tuilesRelief, tuilesReliefFin } from './relief';
 import { REGLAGES_PAR_DEFAUT, type Position, type Randonnee, type Reglages, type Tuile } from '../types';
 
@@ -117,6 +118,18 @@ export async function retirerToutesCartes(id: string): Promise<void> {
 /** Un tracé démesuré, d'une version qui les acceptait, n'a jamais pu avoir de relief : le calculer figerait l'appli. */
 const reliefDe = (r: Pick<Randonnee, 'ligne'>): string[] => (longueur(r.ligne) > LONGUEUR_MAX_M ? [] : [...tuilesRelief(r.ligne), ...tuilesReliefFin(r.ligne)]);
 
+/** Réseau de sentiers autour du parcours, pour le rejoindre sans réseau mobile. */
+const SENTIERS = 'sentiers:';
+/** Rend faux si la rando a été retirée pendant la lecture : rien ne l'effacerait plus. */
+export async function garderSentiers(id: string, s: SentiersGardes): Promise<boolean> {
+  const tx = (await ouvrir()).transaction(['randonnees', 'valeurs'], 'readwrite');
+  const la = (await tx.objectStore('randonnees').getKey(id)) !== undefined;
+  if (la) await tx.objectStore('valeurs').put(s, SENTIERS + id);
+  await tx.done;
+  return la;
+}
+export const lireSentiers = (id: string): Promise<SentiersGardes | undefined> => lireValeur<SentiersGardes>(SENTIERS + id);
+
 /** Tuiles et relief qu'aucune autre rando n'utilise. */
 async function libererCartes({ id, ...reste }: Pick<Randonnee, 'id' | 'ligne'>): Promise<void> {
   const db = await ouvrir();
@@ -124,6 +137,7 @@ async function libererCartes({ id, ...reste }: Pick<Randonnee, 'id' | 'ligne'>):
   for (const lot of await db.getAllKeys('tuiles')) if (lot === id || String(lot).startsWith(`${id}:`)) await supprimerCartes(String(lot));
   const reliefGarde = new Set((await db.getAll('randonnees')).filter((r) => r.id !== id).flatMap(reliefDe));
   for (const k of reliefDe(reste)) if (!reliefGarde.has(k)) await db.delete('relief', k);
+  await db.delete('valeurs', SENTIERS + id);
 }
 
 async function effacerTraces(id: string): Promise<void> {
@@ -158,6 +172,7 @@ export async function mettreALaCorbeille(id: string): Promise<void> {
   const rando = await tx.objectStore('randonnees').get(id);
   if (rando) {
     const { cartes: _cartes, ...reste } = rando;
+    if (reste.releves) reste.releves = { ...reste.releves, reseau: undefined }; // libéré aussi
     await tx.objectStore('valeurs').put({ rando: reste, retireeLe: Date.now() } satisfies Retiree, CORBEILLE + id);
     await tx.objectStore('randonnees').delete(id);
   }

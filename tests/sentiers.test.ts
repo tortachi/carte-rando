@@ -1,9 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { annoncesPrevues } from '../src/lib/annonces';
 import { delicatsDevant, direConnu } from '../src/lib/difficulte';
 import type { Element } from '../src/lib/sources/overpass';
 import { niveauDe, trierSentiers } from '../src/lib/sources/sentiers';
-import { REGLAGES_PAR_DEFAUT, type Position, type Randonnee } from '../src/types';
+import { type Position, type Randonnee } from '../src/types';
 
 /** Position à tant de mètres à l'est et au nord du départ. */
 const a = (est: number, nord = 0): Position => [6 + est / (111_195 * Math.cos((45 * Math.PI) / 180)), 45 + nord / 111_195];
@@ -41,11 +40,9 @@ describe('difficulté des sentiers', () => {
     expect(niveauDe({ sac_scale: 'hiking;alpine_hiking' })).toBe(4);
     expect(niveauDe({ sac_scale: 'inconnu' })).toBe(0);
   });
-  it('prévient 300 m avant, mais pas pour un sentier peu visible', () => {
+  it('garde celui où l’on est, oublie ceux qui sont passés', () => {
     const rando = { id: 'r', nom: '', creeLe: 0, ligne, profil: [], pois: [], nuits: [], manques: [], difficulte: { metres: [0, 0, 0, 0, 0, 0], passages: [
       { type: 'flou', de: 600, a: 900, position: a(600) }, { type: 'echelle', de: 1000, a: 1010, position: a(1000) }] } } as Randonnee;
-    const dites = annoncesPrevues(rando, 2000, REGLAGES_PAR_DEFAUT).filter((x) => x.id.startsWith('delicat'));
-    expect(dites).toMatchObject([{ d: 700, texte: 'Attention, dans 300 mètres : Échelle ou barreaux.' }]);
     expect(delicatsDevant(rando.difficulte, 950).map((p) => p.type)).toEqual(['echelle']);
   });
 });

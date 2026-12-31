@@ -4,6 +4,7 @@ import { lireJournal } from './db';
 import { distance, longueur } from './geo';
 import { couperTrace } from './gpx';
 import { assainir } from './partage';
+import { relier } from './relier';
 
 export interface Vue {
   id: string;
@@ -35,7 +36,7 @@ export async function lireEnsemble(randos: Randonnee[]): Promise<Vue[]> {
     const saine = assainir(r);
     if (!saine) continue; // tracé abîmé : elle ne s'ouvrirait pas non plus
     const { id, nom, ligne } = saine;
-    const morceaux = couperTrace(await lireJournal(id)).map((m) => alleger(m.map((p) => p.position), 50)).filter((m) => m.length > 1);
+    const morceaux = couperTrace(relier(await lireJournal(id), ligne)).map((m) => alleger(m.map((p) => p.position), 50)).filter((m) => m.length > 1);
     const marchee = morceaux.reduce((s, m) => s + longueur(m), 0) >= MIN_M;
     vues.push({ id, nom, marchee, lignes: marchee ? morceaux : [alleger(ligne, 50)] });
   }

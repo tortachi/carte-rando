@@ -71,6 +71,7 @@ import TailleTexte from './TailleTexte';
 import { ecrireAgenda } from '../lib/agenda';
 import { dupliquer } from '../lib/dupliquer';
 import Decoupage from './Decoupage';
+import { ChiffresRando, RaisonRando } from './Cotation';
 import Etapes from './Etapes';
 import ExportGpx from './ExportGpx';
 import FichePapier from './FichePapier';
@@ -600,7 +601,7 @@ function MaRando({ rando, randos, reglages, surDessiner, surReglages, surTrace, 
   const tente = useRef(false);
   useEffect(() => {
     const { rando: r, rafraichir: lire } = actuelle.current;
-    if (tente.current || !navigator.onLine || (r.lieux && r.releves?.lieux && r.sorties && r.zones && r.gares && r.sommets && r.estives && r.voirie && r.releves?.logements && r.releves.relief)) return;
+    if (tente.current || !navigator.onLine || (r.lieux && r.releves?.lieux && r.sorties && r.zones && r.gares && r.sommets && r.estives && r.voirie && r.releves?.logements && r.releves.relief && r.releves.reseau)) return;
     tente.current = true;
     void lire();
   }, []);
@@ -848,7 +849,9 @@ function MaRando({ rando, randos, reglages, surDessiner, surReglages, surTrace, 
               <div><dt>Distance</dt><dd>{formaterDistance(total)}</dd></div>
               <div><dt>Montée</dt><dd>+ {plus.toLocaleString('fr-FR')} m</dd></div>
               <div><dt>Descente</dt><dd>− {moins.toLocaleString('fr-FR')} m</dd></div>
+              <ChiffresRando etapes={etapes} difficulte={rando.difficulte} aDecouper={!nuits && longues > 0} />
             </dl>
+            <RaisonRando etapes={etapes} difficulte={rando.difficulte} total={total} aDecouper={!nuits && longues > 0} />
             {rando.profil.some((x) => x.alt === null) && <p className="alerte">Altitudes inconnues par endroits : dénivelé et durées sous-estimés.</p>}
             <Profil profil={rando.profil} surPoint={surProfil} />
           </>

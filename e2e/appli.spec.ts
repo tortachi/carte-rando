@@ -271,7 +271,7 @@ test('un repère se pose sur la carte, puis en marche à la position GPS, et sur
   await expect(preparer.getByText('🚱 Fontaine du col')).toBeVisible();
   await expect(page.locator('.repere.mien')).toHaveCount(1);
   await page.getByRole('button', { name: 'En rando', exact: true }).click();
-  await page.getByRole('button', { name: 'Démarrer le GPS' }).click();
+  await page.getByRole('button', { name: 'Me situer' }).click();
   await page.locator('#nav-reperes > summary').click();
   const marche = page.locator('#nav-reperes');
   await marche.getByLabel('Ce que c’est').selectOption('danger');
@@ -291,12 +291,11 @@ test('un proche prévenu est rappelé en marche ; la trace marchée entre dans l
   await expect(page.getByText(/Message copié/)).toBeVisible();
   await page.getByRole('button', { name: 'En rando', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Proche prévenu' })).toBeVisible();
-  await page.getByRole('button', { name: 'Démarrer le GPS' }).click();
+  await page.getByRole('button', { name: 'Me situer' }).click();
   for (let i = 1; i <= 12; i++) {
     await context.setGeolocation({ longitude: 6.8 + i * 0.001, latitude: 45.4, accuracy: 8 });
     await page.waitForTimeout(150);
   }
-  page.on('dialog', (d) => void d.accept()); // quitter la marche arrête le GPS
   await page.getByRole('button', { name: /C’est fait/ }).click();
   await expect(page.getByRole('region', { name: 'Proche prévenu' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Préparer', exact: true }).click();
@@ -305,18 +304,60 @@ test('un proche prévenu est rappelé en marche ; la trace marchée entre dans l
   await expect(page.locator('.bilan')).toContainText(/1 rando, 1 jour/);
 });
 
-test('quitter la marche prévient que le GPS s’arrête', async ({ page, context }) => {
+test('le GPS ne s’allume que pour se situer, et la position reste après', async ({ page, context }) => {
   await context.grantPermissions(['geolocation']);
-  await context.setGeolocation({ latitude: 45.4, longitude: 6.8 });
-  await importer(page, 'a.json', partage({}));
+  await context.setGeolocation({ latitude: 45.4, longitude: 6.81, accuracy: 8 });
+  await importer(page, 'a.json', partage({ ligne: droite, depart: new Date().toLocaleDateString('sv'), difficulte: { metres: [0, 0, 0, 3000, 0, 0], passages: [{ type: 'sentier', niveau: 4, de: 500, a: 3500, position: [6.81, 45.4] }] } }));
+  await expect(page.locator('.chiffres')).toContainText('Très difficile');
+  await page.locator('.chiffres').scrollIntoViewIfNeeded();
+  await photo(page, 'temps-difficulte');
   await page.getByRole('button', { name: 'En rando', exact: true }).click();
-  await page.getByRole('button', { name: 'Démarrer le GPS' }).click();
-  page.once('dialog', (d) => void d.dismiss());
-  await page.getByRole('button', { name: 'Préparer', exact: true }).click();
-  await expect(page.getByRole('button', { name: 'Arrêter le GPS' })).toBeVisible();
-  page.once('dialog', (d) => void d.accept());
-  await page.getByRole('button', { name: 'Préparer', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'Essai' })).toBeVisible();
+  await expect(page.getByText(/^GPS éteint/)).toBeVisible();
+  await photo(page, 'marche-eteint');
+  await page.getByRole('button', { name: 'Me situer' }).click();
+  await expect(page.getByText(/^Sur le tracé/)).toBeVisible();
+  await expect(page.locator('.but.principal')).toBeVisible();
+  await photo(page, 'marche-allume');
+  await page.getByRole('button', { name: /Éteindre le GPS/ }).click();
+  await expect(page.getByRole('button', { name: 'Me situer' })).toBeVisible();
+  await expect(page.getByText(/^Parcouru : 0,8 km/)).toBeVisible();
+  // Rouverte, l'appli dit d'où viennent ses distances, sans rallumer le GPS.
+  await page.reload();
+  await expect(page.getByText(/^GPS éteint. Dernière position il y a 1 min/)).toBeVisible();
+});
+
+test('hors du tracé et sans réseau, l’appli y ramène par les sentiers', async ({ page, context }) => {
+  const troncon = (id: string, points: number[][]) => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: points.map(([x, y]) => [x, y, 1000]) }, properties: { cleabs: id, nature: 'Sentier', importance: '6' } });
+  const reseau = [troncon('a', [[6.8, 45.4], [6.82, 45.4]]), troncon('b', [[6.82, 45.4], [6.88, 45.4]]), troncon('c', [[6.82, 45.4], [6.82, 45.41], [6.84, 45.41]])];
+  await context.route((u) => u.hostname === 'data.geopf.fr' && u.pathname.includes('wfs'), (r) => r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { type: 'FeatureCollection', features: decodeURIComponent(r.request().url()).includes('troncon_de_route') ? reseau : [] } }));
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ latitude: 45.41, longitude: 6.83, accuracy: 8 });
+  await importer(page, 'a.json', partage({ ligne: droite }));
+  await expect.poll(() => page.evaluate(() => new Promise((ok) => {
+    const o = indexedDB.open('carte-rando');
+    o.onsuccess = () => { const q = o.result.transaction('valeurs').objectStore('valeurs').getAllKeys(); q.onsuccess = () => { o.result.close(); ok(q.result.some((k) => String(k).startsWith('sentiers:'))); }; };
+  })), { timeout: 20_000 }).toBe(true);
+  await pretHorsLigne(page);
+  await page.getByRole('button', { name: 'En rando', exact: true }).click();
+  await context.setOffline(true);
+  await page.reload();
+  await page.getByRole('button', { name: 'Me situer' }).click();
+  await page.getByRole('button', { name: 'Rejoindre le tracé par les sentiers' }).click();
+  const retour = page.getByRole('region', { name: 'Rejoindre le tracé' });
+  await expect(retour).toContainText('Au plus vite');
+  await expect(retour).toContainText(/Encore 1,9 km avant le tracé/);
+  await expect(page.locator('path[stroke="#a32015"][stroke-width="5"]')).toHaveCount(1);
+  // Tout le chemin se voit, même demandé pendant que la carte s'approchait de la position.
+  await expect.poll(async () => {
+    const [c, l] = [(await page.locator('.carte').boundingBox())!, (await page.locator('path[stroke="#a32015"][stroke-width="5"]').boundingBox())!];
+    return l.x >= c.x && l.y >= c.y && l.x + l.width <= c.x + c.width && l.y + l.height <= c.y + c.height && l.height > 60;
+  }).toBe(true);
+  await page.waitForTimeout(500);
+  await photo(page, 'rejoindre');
+  // De retour sur le tracé : le chemin s'efface de lui-même.
+  await context.setGeolocation({ latitude: 45.4, longitude: 6.82, accuracy: 8 });
+  await expect(retour).toHaveCount(0);
+  await expect(page.locator('path[stroke="#a32015"][stroke-width="5"]')).toHaveCount(0);
 });
 
 test.describe('vue 3D', () => {
@@ -442,7 +483,7 @@ test('passages délicats lus dans OpenStreetMap, puis annoncés en marche ; la r
   await photo(page, 'reservations');
   await page.getByRole('button', { name: 'En rando', exact: true }).click();
   await expect(page.getByText(/✓ Réservé.*Deux lits/)).toBeVisible();
-  await page.getByRole('button', { name: 'Démarrer le GPS' }).click();
+  await page.getByRole('button', { name: 'Me situer' }).click();
   await expect(page.locator('#nav-delicats .alerte')).toContainText('Échelle ou barreaux dans');
   await photo(page, 'marche-delicat');
 });
@@ -488,7 +529,7 @@ test.describe('boussole', () => {
     await importer(page, 'a.json', partage({ ligne: droite, lieux: [] }));
     await page.getByRole('button', { name: 'En rando', exact: true }).click();
     await expect(page.getByRole('button', { name: 'Tourner la carte avec moi' })).toHaveCount(0);
-    await page.getByRole('button', { name: 'Démarrer le GPS' }).click();
+    await page.getByRole('button', { name: 'Me situer' }).click();
     await page.getByRole('button', { name: 'Tourner la carte avec moi' }).click();
     const carte = page.locator('.carte.orientee');
     await expect(carte).toBeVisible();
@@ -511,7 +552,7 @@ test.describe('boussole', () => {
     await context.setGeolocation({ longitude: 6.81, latitude: 45.4, accuracy: 8 });
     await importer(page, 'a.json', partage({ ligne: droite }));
     await page.getByRole('button', { name: 'En rando', exact: true }).click();
-    await page.getByRole('button', { name: 'Démarrer le GPS' }).click();
+    await page.getByRole('button', { name: 'Me situer' }).click();
     await page.getByRole('button', { name: 'Tourner la carte avec moi' }).click();
     await expect(page.getByText('La boussole ne répond pas sur ce téléphone.')).toBeVisible({ timeout: 6000 });
     await expect(page.locator('.carte.orientee')).toHaveCount(0);
@@ -601,7 +642,7 @@ test('en marche : chemin parcouru dessiné, puis direction du tracé quand on s�
   await page.getByRole('button', { name: 'En rando', exact: true }).click();
   const pas = page.locator('path[stroke="#14213d"]');
   await expect(pas).toHaveCount(0);
-  await page.getByRole('button', { name: 'Démarrer le GPS' }).click();
+  await page.getByRole('button', { name: 'Me situer' }).click();
   const aller = async (longitude: number, latitude: number) => {
     await context.setGeolocation({ longitude, latitude, accuracy: 5 });
     await page.waitForTimeout(200);
@@ -801,7 +842,7 @@ test('étapes dans l’agenda, position en QR code et signal de détresse', asyn
   expect(agenda.suggestedFilename()).toMatch(/\.ics$/);
   await photo('p-etapes');
   await page.getByRole('button', { name: 'En rando', exact: true }).click();
-  await page.getByRole('button', { name: 'Démarrer le GPS' }).click();
+  await page.getByRole('button', { name: 'Me situer' }).click();
   await page.locator('details.secours > summary').first().click();
   await page.getByRole('button', { name: 'Position en QR code' }).click();
   await page.getByRole('img', { name: 'QR code de la position' }).scrollIntoViewIfNeeded();

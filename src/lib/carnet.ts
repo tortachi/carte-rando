@@ -2,6 +2,7 @@
 import type { PointProfil, Position, Randonnee } from '../types';
 import { aujourdHui, formaterJour } from './dates';
 import type { Photo, PointJournal } from './db';
+import type { PointRelie } from './relier';
 import { distance } from './geo';
 import { couperTrace } from './gpx';
 import { altitudeA, denivele, formaterDistance, formaterDuree, formaterHeure } from './temps';
@@ -20,14 +21,16 @@ export interface Journee {
   date: string;
   metres: number;
   plus: number;
-  /** Heures de marche, sans les pauses. */
+  /** Heures de marche ; pauses comprises si `pauses`. */
   heures: number;
+  /** Le GPS n'était allumé que de temps en temps : les pauses entre deux positions ne se voient pas. */
+  pauses?: true;
   debut: number;
   fin: number;
 }
 
-export function journees(points: PointJournal[], profil: PointProfil[]): Journee[] {
-  const parJour = new Map<string, PointJournal[]>();
+export function journees(points: PointRelie[], profil: PointProfil[]): Journee[] {
+  const parJour = new Map<string, PointRelie[]>();
   for (const p of points) {
     const jour = aujourdHui(new Date(p.date));
     const liste = parJour.get(jour);
@@ -37,16 +40,19 @@ export function journees(points: PointJournal[], profil: PointProfil[]): Journee
   return [...parJour].filter(([, l]) => l.length > 1).map(([date, liste]) => {
     let metres = 0;
     let ms = 0;
+    let deduits = 0;
     for (const m of couperTrace(liste)) {
       m.forEach((p, i) => {
         const avant = m[i - 1];
         if (!avant) return;
-        metres += distance(avant.position, p.position);
-        if (p.date - avant.date <= PAUSE_MS) ms += p.date - avant.date;
+        const pas = distance(avant.position, p.position);
+        metres += pas;
+        if (p.deduit) deduits += pas;
+        if (p.deduit || p.date - avant.date <= PAUSE_MS) ms += p.date - avant.date;
       });
     }
     return {
-      date, metres, heures: ms / 3_600_000,
+      date, metres, heures: ms / 3_600_000, ...(deduits > 0.1 * metres ? { pauses: true as const } : {}),
       plus: denivele(liste.map((p) => (p.d === undefined ? null : altitudeA(profil, p.d)))).plus,
       debut: liste[0]!.date, fin: liste.at(-1)!.date,
     };
@@ -54,7 +60,7 @@ export function journees(points: PointJournal[], profil: PointProfil[]): Journee
 }
 
 export const resumer = (j: Journee): string =>
-  `${formaterDistance(j.metres)} · + ${j.plus} m · ${formaterDuree(j.heures)} de marche, de ${formaterHeure(new Date(j.debut))} à ${formaterHeure(new Date(j.fin))}`;
+  `${formaterDistance(j.metres)} · + ${j.plus} m · ${formaterDuree(j.heures)} ${j.pauses ? 'pauses comprises' : 'de marche'}, de ${formaterHeure(new Date(j.debut))} à ${formaterHeure(new Date(j.fin))}`;
 
 export type PhotoSansImage = Omit<Photo, 'image'>;
 

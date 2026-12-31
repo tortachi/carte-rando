@@ -2,7 +2,7 @@
 import type { Transport } from '../types';
 import type { Fond } from './fonds';
 
-export type FondId = 'plan' | 'photos' | 'topo' | 'espagne' | 'ancienne';
+export type FondId = 'plan' | 'photos' | 'rando' | 'topo' | 'espagne' | 'ancienne';
 export type CalqueId = 'marche' | 'sentiers' | 'relief' | 'pentesIgn' | 'refuges' | 'commerces' | 'transports' | 'eau' | 'vue' | 'nature' | 'patrimoine' | 'passage' | 'sorties' | 'pentes' | 'delicats' | 'zones' | 'photos' | 'reperes';
 
 export interface ChoixCalques {
@@ -16,6 +16,8 @@ const ign = (couche: string, format: string, matrice = 'PM') =>
 /** Fonds qui demandent du réseau ; « plan » est celui de l'appli, gardé hors ligne. */
 export const FONDS_EN_LIGNE: Record<Exclude<FondId, 'plan'>, Omit<Fond, 'telechargeable'>> = {
   photos: { url: ign('ORTHOIMAGERY.ORTHOPHOTOS', 'jpeg'), attribution: '© IGN', zoomMax: 19 },
+  // Payé par des dons : son règlement interdit le téléchargement en masse et le préchargement, https://openmaps.fr/tile-usage-policy.html
+  rando: { url: 'https://tile.openmaps.fr/openhikingmap/{z}/{x}/{y}.png', attribution: '© OpenStreetMap · © <a href="https://openmaps.fr/donate" target="_blank" rel="noopener noreferrer">OpenHikingMap (dons)</a>', zoomMax: 17 },
   topo: { url: 'https://tile.opentopomap.org/{z}/{x}/{y}.png', attribution: '© OpenStreetMap, SRTM · © OpenTopoMap (CC BY-SA)', zoomMax: 17 },
   espagne: { url: 'https://www.ign.es/wmts/mapa-raster?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=MTN&STYLE=default&TILEMATRIXSET=GoogleMapsCompatible&FORMAT=image/jpeg&TILEMATRIX={z}&TILECOL={x}&TILEROW={y}', attribution: '© Instituto Geográfico Nacional (CC BY 4.0)', zoomMax: 18 },
   ancienne: { url: ign('GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN50.1950', 'jpeg', 'PM_3_15'), attribution: '© IGN, carte de 1950', zoomMin: 3, zoomMax: 15 },
@@ -24,6 +26,7 @@ export const FONDS_EN_LIGNE: Record<Exclude<FondId, 'plan'>, Omit<Fond, 'telecha
 export const NOMS_FONDS: Record<FondId, { nom: string; detail: string }> = {
   plan: { nom: 'Plan IGN', detail: 'OpenStreetMap à l’étranger ; hors ligne une fois téléchargé' },
   photos: { nom: 'Photos aériennes', detail: 'IGN, France' },
+  rando: { nom: 'OpenHikingMap', detail: 'sentiers balisés et refuges, monde entier' },
   topo: { nom: 'OpenTopoMap', detail: 'monde entier' },
   espagne: { nom: 'IGN espagnol', detail: 'Espagne, Andorre' },
   ancienne: { nom: 'Carte de 1950', detail: 'IGN, France' },

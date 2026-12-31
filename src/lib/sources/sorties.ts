@@ -4,6 +4,8 @@ import type { Position, Sortie } from '../../types';
 import { distance } from '../geo';
 import { Tas } from '../tas';
 import { denivele } from '../temps';
+import { compacter, type SentiersGardes } from '../reseau';
+import { lireTroncons } from './boucles';
 import { creerProche, emprises, lireCouche, parLots, type Entite } from './bdtopo';
 
 /** Au-delà, la quantité de sentiers à lire devient trop grande pour un téléphone. */
@@ -14,7 +16,7 @@ const ESPACEMENT = 750;
 const MAX_HEURES = 2.5;
 const ROUTES = ['Route à 1 chaussée', 'Route à 2 chaussées'];
 const FILTRE = "nature IN ('Sentier','Chemin','Escalier','Route empierrée','Route à 1 chaussée','Route à 2 chaussées')";
-const CHAMPS = 'cleabs,nature,etat_de_l_objet,acces_vehicule_leger,cpx_numero,nom_collaboratif_gauche,geometrie';
+const CHAMPS = 'cleabs,nature,importance,etat_de_l_objet,acces_pieton,acces_vehicule_leger,cpx_numero,nom_collaboratif_gauche,geometrie';
 
 interface Arete {
   a: number;
@@ -116,7 +118,9 @@ export function trouverSorties(entites: Entite[], ligne: Position[]): Sortie[] {
   return retenues.sort((a, b) => a.d - b.d).map(({ cout: _cout, ...s }) => s);
 }
 
-export async function sortiesLeLong(ligne: Position[]): Promise<Sortie[]> {
+/** Les échappatoires, et le réseau qui a servi à les trouver : gardé, il ramène au tracé sans réseau mobile. */
+export async function sortiesLeLong(ligne: Position[]): Promise<{ sorties: Sortie[]; sentiers: SentiersGardes }> {
   const lots = await parLots(emprises(ligne, MARGE), (e) => lireCouche('troncon_de_route', e, FILTRE, CHAMPS), 3);
-  return trouverSorties(lots.flat(), ligne);
+  const entites = lots.flat();
+  return { sorties: trouverSorties(entites, ligne), sentiers: compacter(lireTroncons(entites.filter((e) => e.properties.nature !== 'Route à 2 chaussées'))) };
 }

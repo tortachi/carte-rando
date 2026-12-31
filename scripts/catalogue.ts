@@ -193,7 +193,7 @@ async function preparer(id: string, nom: string): Promise<[string, FicheItinerai
   // Les routes ne servent qu'à la règle « à plus d'une heure » : on les lit seulement dans ces parcs.
   const sorties = (await Promise.all(zones.filter((z) => /^FR330000[356]$/.test(z.id)).flatMap((z) => z.passages).map(async (p) => {
     const [de, a] = [Math.max(0, p.de - 4000), Math.min(total, p.a + 4000)];
-    return (await garder(`sorties-${id}-${Math.round(de)}`, () => sortiesLeLong(extraire(ligne, de, a)))).map((s): Sortie => ({ ...s, d: s.d + de }));
+    return (await garder(`sorties-${id}-${Math.round(de)}`, async () => (await sortiesLeLong(extraire(ligne, de, a))).sorties)).map((s): Sortie => ({ ...s, d: s.d + de }));
   }))).flat();
   const transports = [...(await nommer(gares)), ...(SANS_CARS ? [] : await cars(id, ligne))];
   const rando = { id, nom, creeLe: 0, ligne, profil, pois: [], nuits: [], manques: [], zones, sorties };

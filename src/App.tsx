@@ -19,6 +19,8 @@ import { useCarnet } from './hooks/useCarnet';
 import { useDessin, type Brouillon } from './hooks/useDessin';
 import { useMiseAJour } from './hooks/useMiseAJour';
 import { useSuivi } from './hooks/useSuivi';
+import { recente } from './lib/etat';
+import { relier } from './lib/relier';
 import { CALQUES_PAR_DEFAUT, lireChoix, type CalqueId, type ChoixCalques } from './lib/calques';
 import * as db from './lib/db';
 import { useFigee } from './hooks/useFigee';
@@ -64,6 +66,12 @@ export default function App() {
   const [reglages, setReglages] = useState<Reglages>(REGLAGES_PAR_DEFAUT);
   const [calques, setCalques] = useState<ChoixCalques>(CALQUES_PAR_DEFAUT);
   const [comparees, setComparees] = useState<[Randonnee, Randonnee] | null>(null);
+  /** Chemin choisi pour retrouver le tracé. */
+  const [retour, setRetour] = useState<Position[] | null>(null);
+  const montrerRetour = useCallback((l: Position[] | null) => {
+    setRetour(l);
+    if (l) setSuivre(false); // tout le chemin d'abord ; « Recentrer » ramène à la position
+  }, []);
   const [avisFond, setAvisFond] = useState(false);
   /** Calques dont des images manquent à l'écran. */
   const [manques, setManques] = useState<('relief' | 'pentesIgn')[]>([]);
@@ -159,18 +167,15 @@ export default function App() {
     return () => clearTimeout(attente);
   }, [recharger, recu, partage]);
 
-  // Un lien touché alors que l'appli est déjà ouverte. Le tracé à la main est gardé ; le GPS, lui, s'arrêterait.
-  const enSuivi = suivi.actif;
+  // Un lien touché alors que l'appli est déjà ouverte. Le tracé à la main est gardé.
   useEffect(() => {
     if (recu) history.replaceState(null, '', location.pathname + location.search);
     const relire = () => {
-      if (!contientLien(location.hash)) return;
-      if (!enSuivi || confirm('Ouvrir le parcours reçu ? Le GPS va s’arrêter.')) location.reload();
-      else history.replaceState(null, '', location.pathname + location.search);
+      if (contientLien(location.hash)) location.reload();
     };
     addEventListener('hashchange', relire);
     return () => removeEventListener('hashchange', relire);
-  }, [recu, enSuivi]);
+  }, [recu]);
 
   const ouverte = useRef(rando);
   ouverte.current = rando;
@@ -195,7 +200,6 @@ export default function App() {
   const choisirMode = (m: Mode) => {
     setPose(null);
     if (m === 'preparer') {
-      if (suivi.actif && !confirm('Le GPS va s’arrêter : le tracé ne sera plus surveillé et la trace marchée ne s’enregistrera plus. Quitter « En rando » ?')) return;
       suivi.arreter();
     }
     setSuivre(true);
@@ -285,7 +289,7 @@ export default function App() {
     setCurseur(null);
     setMesure(null);
   }, [ligne, mode, dessin.actif]);
-  const marchee = useMemo(() => couperTrace(suivi.marchee).map((m) => m.map((p) => p.position)).filter((m) => m.length > 1), [suivi.marchee]);
+  const marchee = useMemo(() => couperTrace(ligne ? relier(suivi.marchee, ligne) : suivi.marchee).map((m) => m.map((p) => p.position)).filter((m) => m.length > 1), [suivi.marchee, ligne]);
   const connus = useMemo(() => [
     ...(rando?.lieux ?? []).map((l) => ({ nom: l.nom, detail: `${l.nature}, km ${(l.d / 1000).toFixed(1).replace('.', ',')}`, position: l.position })),
     ...(rando?.pois ?? []).map((p) => ({ nom: p.nom, detail: `${p.detail}, km ${(p.d / 1000).toFixed(1).replace('.', ',')}`, position: p.position })),
@@ -354,7 +358,8 @@ export default function App() {
             photos={carnet.photos}
             reperes={rando?.reperes ?? AUCUN_REPERE}
             marchee={marchee}
-            rejoindre={suivi.hors ? suivi.proche : null}
+            rejoindre={suivi.hors && !retour ? suivi.proche : null}
+            retour={retour}
             curseur={curseur}
             mesure={mesure ?? AUCUN_POINT}
             ensemble={rando || trace || comparees || dessin.actif ? null : ensemble}
@@ -364,6 +369,7 @@ export default function App() {
               else choisirRando(randos.find((r) => r.id === id) ?? null);
             }}
             releve={suivi.releve}
+            enDirect={suivi.actif}
             suivre={suivre || orientee}
             orientee={orientee}
             surNord={quitterOrientation}
@@ -390,7 +396,7 @@ export default function App() {
               <button type="button" className="btn" onClick={() => setRecherche(false)}>Fermer</button>
             </div>
           )}
-          {mesure && !pose && !orientee && <Mesure points={mesure} ligne={ligne} ici={suivi.releve?.position ?? suivi.touche?.position ?? null} surPoints={setMesure} />}
+          {mesure && !pose && !orientee && <Mesure points={mesure} ligne={ligne} ici={recente(suivi.releve)?.position ?? suivi.touche?.position ?? null} surPoints={setMesure} />}
           {avisBoussole && <p className="avisfond" role="status">{avisBoussole} <button type="button" className="btn" onClick={() => setAvisBoussole('')}>OK</button></p>}
           {avisFond && <p className="avisfond" role="status">Ce fond ne répond pas : retour au Plan IGN. <button type="button" className="btn" onClick={() => setAvisFond(false)}>OK</button></p>}
           {!avisFond && !avisBoussole && !mesure && manques.length > 0 && <p className="avisfond" role="status">⚠ {manques.includes('pentesIgn') ? 'Pentes IGN incomplètes ici : une zone sans couleur n’est pas forcément douce.' : 'Relief incomplet ici.'}</p>}
@@ -416,6 +422,7 @@ export default function App() {
               surPoser={surPoser}
               surCentrer={surCentrer}
               surProfil={surProfil}
+              surRetour={montrerRetour}
             />
             </Barriere>
           )}

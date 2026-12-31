@@ -21,7 +21,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Niveau des rivières mesurées à moins de 8 km (Hub'Eau) : débit, tendance sur 24 h, écart avec l'habitude du mois.
 - Corbeille : une rando retirée se reprend pendant 30 jours, avec sa trace et ses photos, sans ses cartes.
 - Exporter en GPX avec altitudes, refuges, eau et passages délicats, d'un bloc ou un fichier par étape.
-- Choisir ses calques : fond (Plan IGN, photos aériennes, OpenTopoMap, IGN espagnol, carte de 1950), sentiers balisés, relief LiDAR, pentes, lieux. Relief et pentes IGN téléchargeables avec les cartes.
+- Choisir ses calques : fond (Plan IGN, photos aériennes, OpenHikingMap, OpenTopoMap, IGN espagnol, carte de 1950), sentiers balisés, relief LiDAR, pentes, lieux. Relief et pentes IGN téléchargeables avec les cartes.
 - Photos aériennes et relief LiDAR à la finesse du téléphone (`src/lib/finesse.ts`), sauf en marche ou en économie de données : ils pèsent environ quatre fois plus.
 - Garder une portion (du km … au km …), dans un sens ou dans l'autre.
 - Voir le tracé sur le Plan IGN (courbes de niveau, relief) et son profil.
@@ -36,6 +36,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Voir, pour chaque étape, l'heure limite de départ pour arriver de jour, pauses comprises.
 - Voir les zones réglementées traversées (cœur de parc national, réserves, biotopes), avec les règles de bivouac et de chiens des parcs.
 - Repérer les pentes raides (30° environ et plus) sur le parcours ou au-dessus ; carte des pentes de l'IGN.
+- Temps de marche et difficulté (facile à très difficile) de chaque journée et de la rando, avec leur raison : effort et terrain, le pire des deux (`src/lib/cotation.ts`).
 - Connaître la difficulté du chemin (T1 à T6) et ses passages délicats : échelles, câbles, gués, sentiers exposés ou peu visibles, avec leur kilomètre.
 - Alertes du jour : vigilance de Météo-France pour les départements traversés, risque d'avalanche des massifs (novembre à mai), rappel des massifs fermés l'été dans le Sud. Gardées sans réseau, avec leur date.
 - Venir en voiture : parkings près des deux bouts et, si le parcours n'est pas une boucle, comment retrouver sa voiture.
@@ -64,35 +65,32 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 
 **En rando (sans réseau)**
 
-- Carte, position GPS et recentrage automatique.
+- « Me situer » : le GPS s’allume pour s’orienter, puis s’éteint seul après 2 min ou écran éteint. La dernière position reste, avec son âge.
 - L'essentiel en premier : état du GPS, temps jusqu'à la nuit, orage, vent, eau, montée, puis les secours. Toucher un repère mène au détail.
-- Alerte hors tracé (30 m par défaut, après deux relevés GPS de suite) : bandeau, son, vibration, direction du tracé (flèche avec la boussole, ligne sur la carte, voix).
+- Hors du tracé (30 m par défaut, après deux relevés GPS de suite) : bandeau, direction du tracé (flèche avec la boussole, ligne sur la carte).
+- Rejoindre le tracé par les sentiers, sans réseau : le plus rapide, et celui qui fait arriver le plus tôt à l’étape, avec distance, montée et temps (`src/lib/rejoindre.ts`).
 - Avant un gué : la rivière mesurée la plus proche, et si elle monte.
 - Dans le carnet, chaque journée face au temps prévu, pauses à part, et de quoi corriger ses réglages.
 - Chemin déjà parcouru dessiné sur la carte, pour revenir sur ses pas.
-- Alerte après 5 min sans position exploitable, et reprise du GPS si le téléphone a fermé l’appli en marche (moins de 3 h).
 - Temps restant jusqu'au prochain refuge, à l'étape du soir et à l'arrivée.
 - Secours : bouton SOS toujours à l'écran en marche, coordonnées à dicter, appel au 112, SMS prérempli (114 ou un proche), et l'abri le plus rapide à rejoindre,
   en continuant ou en faisant demi-tour.
 - Échappatoires : le chemin le plus rapide vers une route, par les sentiers, en pointillés violets sur la carte.
 - « Quels sont ces sommets ? » : panorama dessiné tout autour de soi, avec le nom des montagnes visibles à 20 km à la ronde. Au centre, la direction du chemin.
 - Boussole : la carte et le panorama tournent avec le téléphone.
-- Passages délicats dans les 3 km, avertissement à moins de 300 m, à l'écran et à la voix.
+- Passages délicats dans les 3 km, avertissement à moins de 300 m.
 - Carte plus grande : glisser la poignée sous la carte, ou la toucher ; la hauteur choisie est gardée.
-- Mes repères : poser un point avec une note (bivouac, eau, source à sec, danger), ici ou sur la carte. Annoncés à la voix, imprimés sur la fiche, exportés et relus en GPX ; jamais dans une rando partagée.
+- Mes repères : poser un point avec une note (bivouac, eau, source à sec, danger), ici ou sur la carte. Imprimés sur la fiche, exportés et relus en GPX ; jamais dans une rando partagée.
 - Montée en cours ou à venir : dénivelé, pente, durée, sommet. Lieux à voir dans les 3 km.
-- Allure du jour comparée aux temps prévus, hors pauses, pour corriger les réglages en un appui.
-- Trace réellement marchée, exportable en GPX avec les heures, coupée là où le suivi s'est interrompu.
+- Trace réellement marchée, exportable en GPX avec les heures, reliée par le tracé entre deux positions éloignées (`src/lib/relier.ts`).
 - Profil avec « vous êtes ici », fiches refuges et dernière météo enregistrée.
 - Carnet : photos placées sur le parcours, légendes, résumé de chaque journée, export en page web.
 - Prévoir des jours de repos : plusieurs nuits au même refuge.
 - Changer de plan : dire où l'on dort ce soir, comparer les suites possibles, et savoir quels refuges prévenir.
-- Annonces vocales, à activer : refuge, eau, montée, lieu à voir, sortie de tracé. Avec le mode poche, le téléphone reste rangé.
-- Dernière eau avant un long passage sec, annoncée 1 km avant avec les litres à prendre.
+- Dernière eau avant un long passage sec, signalée 1 km avant avec les litres à prendre.
 - Plein soleil : noir sur blanc, traits épais, carte plus contrastée.
 - Altitude GPS comparée à celle de la carte, signalée si elle est douteuse.
 - Sans réseau : endroits du parcours les plus dégagés à moins de 3 km, d'après le relief (`src/lib/degage.ts`).
-- Mode poche : écran noir et appuis bloqués, GPS actif ; maintenir puis relâcher pour sortir.
 
 ## Prérequis
 
@@ -144,11 +142,9 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 
 ## Limites connues
 
-- **Écran verrouillé, pas de suivi.** Une page web ne reçoit plus le GPS : l'appli garde l'écran
-  allumé, ce qui consomme de la batterie. Une alerte « dans la poche » demanderait une appli native.
-- **Pas de vibration sur iPhone.**
-- **Mode poche** : il économise surtout la batterie des écrans OLED, et une page web ne peut pas bloquer
-  les gestes du système ni les boutons du téléphone.
+- **Pas de suivi continu.** Le GPS ne sert qu'à s'orienter : téléphone rangé, l'appli ne prévient pas si l'on
+  quitte le tracé. Les chiffres du jour viennent des positions prises avec « Me situer », reliées par le tracé, pauses
+  comprises : à toucher au départ, de temps en temps et à l'arrivée.
 - **Météo** : prévision à 16 jours au plus, au point le plus haut de l'étape ; elle vieillit. Ce n'est pas
   un bulletin d'avalanche.
 - **Temps** : sans les pauses ; vitesse à plat plus temps de montée et ralentissement des descentes raides.
@@ -185,7 +181,9 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Boussole** (`src/lib/boussole.ts`) : précise à 10 ou 20° près, moins près du métal. L'iPhone demande une autorisation. Carte tournée, on ne la déplace pas au doigt :
   la toucher remet le nord en haut.
 - **Sac** : une aide-mémoire, pas un avis de sécurité.
-- **Voix** : celle du téléphone ; sans réseau, il faut une voix française installée. Le volume et le mode silencieux s'appliquent.
+- **Rejoindre le tracé** : par les sentiers IGN à moins de 2,5 km environ du parcours, gardés avec les données ; en France seulement. Neige, fermetures et passages exposés inconnus. Rien n’est proposé à plus de 300 m d’un sentier.
+- **Difficulté d'une journée** : effort en kilomètres à plat (100 m de montée = 1 km), seuils 12, 20 et 30 ; un T3, une échelle ou un câble la porte au moins à « difficile », un T4 ou une via ferrata à « très difficile ». Repère de l'appli, pas une cotation officielle.
+- **OpenHikingMap** : fond avec réseau seulement. Son [règlement](https://openmaps.fr/tile-usage-policy.html) interdit le téléchargement en masse et le préchargement ; service payé par des [dons](https://openmaps.fr/donate).
 - **Fiche à imprimer** : sur une très longue rando, les listes sont raccourcies ou passent sur une deuxième page.
 - **Soleil** : ombre du relief seulement, à 35 m près ; ni nuages, ni forêt, ni bâtiments.
 - **Panorama** : relief seul, à 150 m près au loin ; un sommet tout juste caché peut être nommé. Sommets de la BD TOPO, donc français : pas de noms suisses, italiens ou espagnols. Il tourne avec le téléphone si la boussole répond ; sinon, le chemin, le soleil et les points cardinaux servent de repères.
@@ -250,7 +248,7 @@ Copier `.env.example` en `.env`. Deux précautions :
 |---|---|
 | `src/App.tsx`, `src/main.tsx`, `src/types.ts` | Démarrage, écrans et types communs |
 | `src/components/` | Ce qui s'affiche : `Preparation.tsx` avant de partir, `Navigation.tsx` en marche, `Map.tsx` pour la carte, et un fichier par partie |
-| `src/hooks/` | Ce qui vit pendant l'affichage : suivi GPS (`useSuivi.ts`), annonces, alertes du jour, météo relue en marche, mises à jour |
+| `src/hooks/` | Ce qui vit pendant l'affichage : position GPS (`useSuivi.ts`), alertes du jour, météo relue en marche, mises à jour |
 | `src/lib/` | Calculs et stockage : tracés (`geo.ts`), temps (`temps.ts`), nuits (`etapes.ts`), GPS (`gps.ts`), base du téléphone (`db.ts`), cartes hors ligne (`tiles.ts`)… |
 | `src/lib/sources/` | Lecture des services extérieurs : IGN, OpenStreetMap, refuges.info, zones protégées… |
 | `src/lib/*.worker.ts` | Travaux longs, hors du fil principal |
@@ -285,4 +283,4 @@ Ses randos préparées ne sont pas reprises par la v2 : il faut les recréer.
 ## Licence
 
 Code sous licence [MIT](LICENSE). Les données gardent la licence de leur producteur, indiquée ci-dessus :
-Licence Ouverte pour l'IGN, ODbL pour OpenStreetMap, CC BY-SA pour refuges.info et OpenTopoMap, CC BY 4.0 pour l'IGN espagnol, CC BY 4.0 pour Open-Meteo.
+Licence Ouverte pour l'IGN, ODbL pour OpenStreetMap, CC BY-SA pour refuges.info et OpenTopoMap, OpenHikingMap (openmaps.fr), CC BY 4.0 pour l'IGN espagnol, CC BY 4.0 pour Open-Meteo.

@@ -69,7 +69,7 @@ export default function Secours({ rando, suivi, total, reglages }: Props) {
         {lieu.origine === 'ancienne' && `⚠ Dernière position GPS, il y a ${age(lieu.date!)} (${formaterInstant(lieu.date!)}, à ${Math.round(lieu.precision!)} m près). Avez-vous marché depuis ?`}
         {lieu.origine === 'indiquee' && `⚠ Position que vous avez indiquée sur la carte, sans GPS, il y a ${age(lieu.date!)}. Avez-vous marché depuis ?`}
         {lieu.origine === 'avancement' && '⚠ Position incertaine : déduite de votre avancement enregistré, sans GPS.'}
-        {lieu.origine === 'inconnue' && '⚠ Démarrez le GPS à ciel ouvert, ou touchez la carte là où vous êtes. Seul le départ du parcours est connu.'}
+        {lieu.origine === 'inconnue' && '⚠ Cherchez votre position GPS à ciel ouvert, ou touchez la carte là où vous êtes. Seul le départ du parcours est connu.'}
         {lieu.altitude !== null && ` · environ ${Math.round(lieu.altitude)} m d’altitude`}
       </p>
       {!suivi.actif && <button type="button" className="btn main" onClick={suivi.demarrer}>Trouver ma position GPS</button>}
