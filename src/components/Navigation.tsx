@@ -392,7 +392,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
           <label className="coche"><input type="checkbox" checked={reglages.son} onChange={(e) => surReglages({ ...reglages, son: e.target.checked })} />Son</label>
           <label className="coche"><input type="checkbox" checked={reglages.vibration} onChange={(e) => surReglages({ ...reglages, vibration: e.target.checked })} />Vibration (pas sur iPhone)</label>
           <button type="button" className="btn" onClick={() => void exporter()}>Exporter ma trace réelle</button>
-          {exportation && <p role="status">{exportation}</p>}
+          <p role="status">{exportation}</p>
           <button type="button" className="btn" onClick={() => confirm('Effacer l’avancement et la trace réelle de cette rando ?') && void suivi.recommencer().catch((e) => {
             noter('recommencer', e);
             setExportation('Effacement impossible. Réessayez.');

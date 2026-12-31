@@ -157,6 +157,39 @@ test('petit téléphone : le refus de créer une rando se lit à côté du bouto
   await expect(page.getByText('Choisissez une portion d’au moins 200 m.')).toBeInViewport({ ratio: 1 });
 });
 
+test('vus de loin, les repères ne se chevauchent plus ; de près, ils sont tous là', async ({ page }) => {
+  const ligne = Array.from({ length: 101 }, (_, i) => [6.8 + i * 0.001, 45.4]);
+  const lieux = Array.from({ length: 60 }, (_, i) => ({ id: `l${i}`, nom: `Lieu ${i}`, nature: 'Cascade', categorie: 'nature', position: [6.8 + i * 0.0016, 45.4005], d: i * 125, ecart: 40 }));
+  await importer(page, 'a.json', partage({ ligne, lieux }));
+  const reperes = page.locator('.repere:visible');
+  await expect(page.locator('.repere')).toHaveCount(60);
+  const loin = await reperes.count();
+  expect(loin).toBeGreaterThan(3);
+  expect(loin).toBeLessThan(20);
+  const x = (await reperes.evaluateAll((l) => l.map((e) => e.getBoundingClientRect().x))).sort((a, b) => a - b);
+  expect(x.every((v, i) => i === 0 || v - x[i - 1]! >= 28)).toBe(true);
+  await page.getByRole('button', { name: 'Agrandir la carte' }).click();
+  await expect.poll(() => reperes.count()).toBeGreaterThan(loin);
+});
+
+test('au clavier : passer la carte, et le titre du nouvel écran prend la suite', async ({ page }) => {
+  await importer(page, 'a.json', partage({}));
+  await expect(page.getByRole('heading', { name: 'Essai' })).toBeVisible();
+  // Le bouton est le tout premier de la page, juste avant le titre.
+  await page.getByRole('heading', { name: 'Carte rando' }).click();
+  await page.keyboard.press('Shift+Tab');
+  await expect(page.getByRole('button', { name: 'Passer la carte' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await page.keyboard.press('Tab');
+  await expect(page.getByRole('button', { name: '← Mes randos' })).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('heading', { name: 'Mes randos' })).toBeFocused();
+  await page.locator('.randos .choix').first().press('Enter');
+  await expect(page.getByRole('heading', { name: 'Essai' })).toBeFocused();
+  await page.getByRole('button', { name: /^Partir/ }).press('Enter');
+  await expect(page.getByRole('region', { name: 'Guidage' })).toBeFocused();
+});
+
 test('un repère se pose sur la carte, puis en marche à la position GPS, et survit à la fermeture', async ({ page, context }) => {
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ longitude: 6.81, latitude: 45.4, accuracy: 10 });

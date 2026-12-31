@@ -26,7 +26,7 @@ export default function PartagerLien({ rando }: { rando: Randonnee }) {
     <>
       <button type="button" className="btn" onClick={() => void partager()}>Partager par lien</button>
       <p className="note">Le lien contient le nom, le tracé à quelques mètres près et la date de départ : qui l’a voit où vous allez, et quand. Le fichier garde aussi vos nuits. Dans l’appli installée sur iPhone, il faut coller le lien dans la recherche.</p>
-      {etat && <p role="status">{etat}</p>}
+      <p role="status">{etat}</p>
     </>
   );
 }

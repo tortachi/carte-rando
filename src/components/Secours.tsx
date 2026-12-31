@@ -78,7 +78,7 @@ export default function Secours({ rando, suivi, total, reglages }: Props) {
         <a className="btn" href={lienSms('', pourUnProche)}>SMS à un proche</a>
         <button type="button" className="btn" onClick={() => void copier()}>Copier</button>
       </div>
-      {copie && <p role="status">{copie}</p>}
+      <p role="status">{copie}</p>
       <p className="note">
         Le 112 peut passer par un autre opérateur que le vôtre.{enFrance && ' Le 114 est le numéro d’urgence par SMS, en France, pour les personnes sourdes, malentendantes ou qui ne peuvent pas parler.'}
       </p>

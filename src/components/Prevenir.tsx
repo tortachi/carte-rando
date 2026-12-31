@@ -57,7 +57,7 @@ export default function Prevenir({ rando, reglages, surModifier }: Props) {
         {'share' in navigator && <button type="button" className="btn" onClick={() => void envoyer(true)}>Autre appli</button>}
         <button type="button" className="btn" onClick={() => void envoyer(false)}>Copier</button>
       </div>
-      {etat && <p role="status">{etat}</p>}
+      <p role="status">{etat}</p>
       <p className="note">Retour prévu plus {MARGE_H} h par défaut. L’appli n’envoie rien seule et n’alerte personne : c’est votre proche qui surveille l’heure. Prévenez-le dès que vous êtes en bas.</p>
     </>
   );

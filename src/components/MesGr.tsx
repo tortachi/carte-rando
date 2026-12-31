@@ -121,7 +121,7 @@ export function AvancementGr({ gr, ligne, total, reprendre, surChoisir }: Props)
         <label>jusqu’au km<input type="number" min="0" step="0.1" value={a} onChange={(e) => setA(e.target.value)} /></label>
         <button type="button" className="btn" onClick={ajouter}>Ajouter</button>
       </div>
-      {etat && <p role="status">{etat}</p>}
+      <p role="status">{etat}</p>
       <p className="note">Les traces GPS de vos randos sont comptées seules, à 150 m près. Le total reste, même si vous retirez une rando.</p>
     </details>
   );

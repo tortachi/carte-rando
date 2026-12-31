@@ -51,7 +51,7 @@ export default function LibererPlace({ randos, reglages, surChangement }: { rand
         ))}
       </ul>
       {liste.length > 1 && <button type="button" className="btn" disabled={occupe} onClick={() => void retirer(liste)}>Tout retirer</button>}
-      {etat && <p role="status">{etat}</p>}
+      <p role="status">{etat}</p>
     </details>
   );
 }

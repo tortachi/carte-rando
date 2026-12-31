@@ -96,7 +96,7 @@ function Contourner({ rando, reglages, surPoser, surVariante }: { rando: Randonn
         ))}
       </ul>
       <button type="button" className="btn" aria-pressed={attente} disabled={occupe} onClick={() => attendre(!attente)}>{attente ? 'Touchez le tronçon sur la carte… Annuler' : 'Un tronçon est fermé : le toucher sur la carte'}</button>
-      {etat && <p role="status">{etat}</p>}
+      <p role="status">{etat}</p>
       {detour && passage && (
         <div role="status">
           <p>

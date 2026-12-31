@@ -77,7 +77,7 @@ export default function CarnetRando({ rando, carnet, suivi, reglages, surReglage
         {champ('Ajouter des photos', false)}
         {liste.length > 0 && <button type="button" className="btn" onClick={() => void exporter()}>Exporter le carnet</button>}
       </div>
-      {etat && <p role="status">{etat}</p>}
+      <p role="status">{etat}</p>
       {liste.length === 0 && <p className="note">Vos photos se placent sur le parcours d’après leur position, ou leur heure et votre trace.</p>}
       {liste.map((p) => (
         <section key={p.date}>

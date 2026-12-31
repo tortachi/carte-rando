@@ -93,7 +93,7 @@ export default function Boucles({ reglages, boucles, surBoucles, surPoser, surCe
         <button type="button" className="btn" disabled={occupe} aria-pressed={attente} onClick={toucher}>{attente ? 'Touchez le départ sur la carte…' : 'D’un point sur la carte'}</button>
       </div>
       <ChercherLieu surChoix={(p) => void chercher(p)} />
-      {etat && <p role="status">{etat}</p>}
+      <p role="status">{etat}</p>
       {boucles.length > 0 && !occupe && (
         <>
           <ul className="liste randos">

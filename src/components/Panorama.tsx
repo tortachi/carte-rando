@@ -143,7 +143,7 @@ function Contenu({ rando, position, d }: { rando: Randonnee; position: Position 
         {position ? 'Vu de votre position.' : `Vu du km ${(d / 1000).toFixed(1).replace('.', ',')} du parcours.`} Au centre, la direction du chemin ; ☀️ : le soleil en ce moment, s’il n’est pas caché. Faites glisser pour tourner sur vous-même.
       </p>
       {boussolePossible() && <button type="button" className="btn" aria-pressed={tourner} onClick={suivreTelephone}><Icone nom="boussole" />{tourner ? 'Ne plus suivre le téléphone' : 'Tourner avec le téléphone'}</button>}
-      {avis && <p className="note" role="status">{avis}</p>}
+      <p className="note" role="status">{avis}</p>
       {tourner && <p className="note">Levez le téléphone devant vous. S’il se trompe, éloignez-le du métal et dessinez un 8 en l’air.</p>}
       <Dessin vue={vue} centre={versLaSuite(rando, d)} soleil={positionSoleil(ici, new Date())} tourner={tourner} surSilence={silence} />
       {!sommets && <p className="alerte">Noms des sommets pas encore lus : touchez « Actualiser » dans « Préparer », avec du réseau.</p>}

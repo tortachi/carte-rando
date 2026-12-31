@@ -150,6 +150,20 @@ function Preparation(p: Props) {
   /** Itinéraire ouvert : son identifiant, et le morceau conseillé par « Où partir ? ». */
   const [ouverte, setOuverte] = useState<Ouverte>({});
 
+  // « ← Mes randos », « Créer ma rando »… : le bouton touché disparaît avec son écran. Le clavier et le lecteur d'écran
+  // repartiraient du haut de la page : ils vont au titre du nouvel écran.
+  const volet = useRef<HTMLDivElement>(null);
+  const ecran = p.rando?.id ?? (p.trace ? 'trace' : 'liste');
+  const avant = useRef(ecran);
+  useEffect(() => {
+    if (avant.current === ecran) return;
+    avant.current = ecran;
+    const titre = volet.current?.querySelector('h2');
+    if (!titre || document.activeElement !== document.body) return;
+    titre.tabIndex = -1;
+    titre.focus({ preventScroll: true });
+  }, [ecran]);
+
   async function essayer(attente: string, echec: string, action: () => Promise<void>, reseau = true) {
     setEtat(attente);
     try {
@@ -323,7 +337,7 @@ function Preparation(p: Props) {
   );
 
   return (
-    <div className="volet">
+    <div className="volet" ref={volet}>
       {(p.rando || !p.trace) && <p role="status">{etat}</p>}
       {p.rando ? (
         <MaRando key={p.rando.id} {...p} rando={p.rando} />
@@ -843,7 +857,7 @@ function MaRando({ rando, randos, reglages, surDessiner, surReglages, surTrace, 
         <button type="button" className="btn main" onClick={surPartir}>Partir : passer en mode En rando</button>
         <button type="button" className="btn" onClick={() => { void rafraichir(); void lireOsm(); }} disabled={enCours || arret !== null}>Actualiser les données</button>
       </div>
-      {actu && <p role="status">{actu}</p>}
+      <p role="status">{actu}</p>
       <Changements rando={rando} etapes={etapes} alertes={alertes} />
       <AvantDepart passe={passe} rando={rando} reglages={reglages} alertes={alertes} manquantes={arret ? null : manquantes} tropGrand={tuiles.length > maxTuiles} message={[cartes, actu].filter(Boolean).join(' ')} occupe={enCours || arret !== null} surCartes={() => void telechargerCartes()} surActualiser={() => void rafraichir()} />
       <Partie rando={rando.id} id="prep-alertes" icone="alerte" titre="Alertes du jour" resume={resumerAlertes(suivi)}><Alertes {...suivi} /></Partie>
@@ -912,7 +926,7 @@ function MaRando({ rando, randos, reglages, surDessiner, surReglages, surTrace, 
           </div>
         )}
         {avance !== null && <><progress max={tuiles.length} value={avance} /><p>{avance} / {tuiles.length}</p></>}
-        {cartes && <p role="status">{cartes}</p>}
+        <p role="status">{cartes}</p>
         <CalquesHors rando={rando} occupe={arret !== null} surOccupe={setCalquesEnCours} />
       </Partie>
       <Partie rando={rando.id} id="prep-chemin" icone="chemin" titre="En chemin" resume={[rando.lieux && `${rando.lieux.length} lieux`, achats === 'lecture' ? 'lecture des commerces…' : rando.commerces ? `${rando.commerces.length} commerces` : achats === 'echec' && 'commerces non lus'].filter(Boolean).join(', ') || 'pas encore lu'}>

@@ -302,6 +302,7 @@ export default function App() {
 
   return (
     <div className={reglages.soleil ? 'appli soleil' : 'appli'}>
+      <button type="button" className="btn main sauter" onClick={() => document.querySelector<HTMLElement>('.panneau')?.focus()}>Passer la carte</button>
       <header>
         <h1><i className="balise" aria-hidden="true" />Carte rando</h1>
         <nav className="modes">
@@ -383,7 +384,7 @@ export default function App() {
           {avisFond && <p className="avisfond" role="status">Ce fond ne répond pas : retour au Plan IGN. <button type="button" className="btn" onClick={() => setAvisFond(false)}>OK</button></p>}
           {!avisFond && !avisBoussole && !mesure && manques.length > 0 && <p className="avisfond" role="status">⚠ {manques.includes('pentesIgn') ? 'Pentes IGN incomplètes ici : une zone sans couleur n’est pas forcément douce.' : 'Relief incomplet ici.'}</p>}
         </div>
-        <div className={`panneau${reglages.texte > 1.2 ? ' tres-grand' : reglages.texte > 1 ? ' grand' : ''}`}>
+        <div className={`panneau${reglages.texte > 1.2 ? ' tres-grand' : reglages.texte > 1 ? ' grand' : ''}`} tabIndex={-1} role="region" aria-label={mode === 'marche' ? 'Guidage' : 'Préparation'}>
           {mode === 'marche' && rando && (
             // Une erreur ailleurs dans l'écran ne doit emporter ni le suivi du tracé, ni la position à donner aux secours.
             <Barriere partie="le guidage" secours={<Barriere partie="le secours"><Secours rando={rando} suivi={suivi} total={longueur(rando.ligne)} reglages={reglages} /></Barriere>}>
@@ -450,7 +451,11 @@ export default function App() {
                 choisirRando(null);
                 await recharger();
               }}
-              surPartir={() => choisirMode('marche')}
+              surPartir={() => {
+                choisirMode('marche');
+                // Le bouton touché se cache : le clavier et le lecteur d'écran passent au guidage.
+                document.querySelector<HTMLElement>('.panneau')?.focus({ preventScroll: true });
+              }}
               surPoser={surPoser}
               surCentrer={surCentrer}
               surProfil={surProfil}
