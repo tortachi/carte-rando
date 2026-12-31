@@ -120,7 +120,6 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
   les gestes du système ni les boutons du téléphone.
 - **Météo** : prévision à 16 jours au plus, au point le plus haut de l'étape ; elle vieillit. Ce n'est pas
   un bulletin d'avalanche.
-- **Temps** : sans les pauses ; vitesse à plat plus temps de montée. La descente n'est pas comptée.
 - **Variantes** : deux sources peuvent suivre des chemins différents. Sur le GR 107, entre Mérens et L'Hospitalet, OpenStreetMap
   passe par la vallée et la trace de gr-infos.com par la montagne (2 330 m).
 - **Itinéraires** : la base IGN contient peu de GR ; ils viennent surtout d'OpenStreetMap.
@@ -143,22 +142,22 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Alpages** : pâtures de plus de 10 ha déclarées par les éleveurs. Ni la présence du troupeau ni celle des chiens ne sont connues.
 - **Parkings** : ceux d'OpenStreetMap ; prix et durée souvent absents.
 - **Pentes raides** : calculées à 35 m près, un couloir étroit peut manquer. « Au-dessus » : à moins de 600 m, vue à plus de 25°, sans crête entre les deux.
+  Ne tient compte ni de la neige, ni de la forêt : ce n'est pas un avis sur le risque d'avalanche.
 - **Difficulté et passages délicats** (`src/lib/sources/sentiers.ts`) : d'après OpenStreetMap, incomplet. La part non renseignée est toujours écrite :
   elle ne veut pas dire « facile ». L'état du jour (neige, câble arraché, crue) n'est pas connu.
 - **Réservations** (`src/lib/reservations.ts`) : l'appli ne réserve rien. Notes gardées sur le téléphone et dans la sauvegarde, jamais dans un partage.
 - **Mes GR en plusieurs fois** (`src/lib/mesGr.ts`) : traces reconnues à 150 m du tracé près ; le reste s'ajoute à la main. Itinéraires de plus de 40 km.
 - **Boussole** (`src/lib/boussole.ts`) : précise à 10 ou 20° près, moins près du métal. L'iPhone demande une autorisation. Carte tournée, on ne la déplace pas au doigt :
   la toucher remet le nord en haut.
-  Ne tient compte ni de la neige, ni de la forêt : ce n'est pas un avis sur le risque d'avalanche.
 - **Sac** : une aide-mémoire, pas un avis de sécurité.
 - **Voix** : celle du téléphone ; sans réseau, il faut une voix française installée. Le volume et le mode silencieux s'appliquent.
 - **Fiche à imprimer** : sur une très longue rando, les listes sont raccourcies ou passent sur une deuxième page.
 - **Soleil** : ombre du relief seulement, à 35 m près ; ni nuages, ni forêt, ni bâtiments.
-- **Panorama** : relief seul, à 150 m près au loin ; un sommet tout juste caché peut être nommé. Sommets de la BD TOPO, donc français : pas de noms suisses, italiens ou espagnols. Pas de boussole : le chemin, le soleil et les points cardinaux servent de repères.
+- **Panorama** : relief seul, à 150 m près au loin ; un sommet tout juste caché peut être nommé. Sommets de la BD TOPO, donc français : pas de noms suisses, italiens ou espagnols. Il tourne avec le téléphone si la boussole répond ; sinon, le chemin, le soleil et les points cardinaux servent de repères.
 - **Lieux IGN** : France seulement ; beaucoup de fiches datent de 2018-2019. La photo aérienne en 3D demande du réseau.
 - **Secours** : appels et SMS demandent du réseau mobile. L'appli dit toujours d'où vient la position : GPS, dernière position connue et son âge, indiquée sur la carte, ou inconnue. Elle ne donne jamais le départ pour la position.
 - **Aller-retour et boucles** : la position est cherchée à 1 km en avant et en arrière de la précédente. Faire demi-tour à moins de 30 m
-  du bout du parcours est pris pour l'arrivée au bout. Un refuge longé deux fois n'est compté qu'à un seul passage.
+  du bout du parcours est pris pour l'arrivée au bout.
 - **Refuges et eau** : refuges.info pour les refuges ; refuges.info, l'IGN et OpenStreetMap pour l'eau. Seul OpenStreetMap dit si elle se boit ; ouverture, débit et potabilité non garantis. Quantité à porter : un demi-litre par heure de marche, le double dès 25 °C annoncés (`src/lib/eau.ts`).
 - **Météo** : Open-Meteo, 16 jours au plus. Heures d'orage, nuit de 20 h à 8 h ramenée à l'altitude du lieu, vent et pluie au pire de l'étape. Relue d'office en marche quand le réseau revient (`src/hooks/useMeteoFraiche.ts`) ; l'appli dit si elle est vieille ou lointaine. Ne remplace ni la vigilance ni le bulletin d'avalanche de Météo-France.
 - **Temps de marche** : distance, plus montée, plus les descentes raides (500 m par heure pour 400 m en montée, `src/lib/temps.ts`), sans les pauses.
@@ -211,49 +210,20 @@ Copier `.env.example` en `.env`. Deux précautions :
 
 ## Organisation
 
-```
-index.html            public/manifest.json, public/icons/
-src/
-  App.tsx, main.tsx, styles.css, types.ts
-  sw.js               service worker (liste des fichiers injectée à la construction)
-  components/         Map, Preparation, Navigation, Profil, Etapes, FicheRefuge, LigneMeteo, LienGr, ModePoche, Secours, Barriere,
-                      Lieux, Soleil, PentesRaides, Zones, ChangerPlan, Sources, FichePapier, Sac, AvantDepart, Partie (repliable), CarnetRando, Sauvegarde, Vue3D (MapLibre, chargée à la demande)
-  hooks/              useSuivi (GPS, alerte, avancement, écran allumé), useAnnonces, useCarnet, useMiseAJour
-  lib/
-    calcul.ts, calcul.worker.ts   lieux et échappatoires calculés hors du fil principal
-    db.ts             IndexedDB (idb) et tuiles de leaflet.offline
-    tiles.ts, tiles.worker.ts   couloir de tuiles et téléchargement par lots
-    gps.ts            watchPosition et sortie de tracé (@turf/turf)
-    geo.ts            longueurs, assemblage des tracés, position sur le parcours
-    temps.ts          temps restant, soleil, heure limite de départ
-    secours.ts        repli et message aux secours
-    allure.ts         allure réelle
-    partage.ts        rando partagée par fichier
-    relief.ts, ensoleillement.ts   relief IGN gardé sur le téléphone, soleil et ombre
-    prevenir.ts, bilan.ts   message à un proche ; chiffres par année
-    reperes.ts        points posés par l'utilisateur
-    panorama.ts       crêtes et sommets visibles autour d'un point
-    annonces.ts, voix.ts  annonces vocales
-    plan.ts               suites possibles quand on dort ailleurs que prévu
-    reglementation.ts     règles des parcs nationaux
-    pentes.ts             pentes raides sur le parcours ou au-dessus
-    sac.ts                liste du sac
-    pret.ts               contrôle avant départ
-    sauvegarde.ts         fichier de sauvegarde et restauration
-    carnet.ts, exif.ts, image.ts   carnet, date et position des photos
-    montee.ts, lieux.ts   montées, présentation des lieux, eau et échappatoires
-    etat.ts, http.ts, demander.ts
-    etapes.ts         nuits proposées selon les heures de marche
-    meteo.ts          points hauts et prévision Open-Meteo
-    fiche.ts          résumé d'un itinéraire : relief par kilomètre, accès
-    dessin.ts         tracé à la main et variantes
-    ouPartir.ts       classement par mois et par durée, découpage
-    catalogue.ts      fiches préparées par scripts/catalogue.ts
-    actualiser.ts     refuges et météo relus avant le départ
-    elevation.ts, gpx.ts, alertes.ts, fonds.ts, dates.ts, gr.ts
-    sources/          ign.ts, waymarked.ts, refuges.ts, bdtopo.ts, lieux.ts (points d'intérêt), sorties.ts (échappatoires)
-tests/                Vitest et Testing Library
-```
+| Chemin | Rôle |
+|---|---|
+| `src/App.tsx`, `src/main.tsx`, `src/types.ts` | Démarrage, écrans et types communs |
+| `src/components/` | Ce qui s'affiche : `Preparation.tsx` avant de partir, `Navigation.tsx` en marche, `Map.tsx` pour la carte, et un fichier par partie |
+| `src/hooks/` | Ce qui vit pendant l'affichage : suivi GPS (`useSuivi.ts`), annonces, alertes du jour, météo relue en marche, mises à jour |
+| `src/lib/` | Calculs et stockage : tracés (`geo.ts`), temps (`temps.ts`), nuits (`etapes.ts`), GPS (`gps.ts`), base du téléphone (`db.ts`), cartes hors ligne (`tiles.ts`)… |
+| `src/lib/sources/` | Lecture des services extérieurs : IGN, OpenStreetMap, refuges.info, zones protégées… |
+| `src/lib/*.worker.ts` | Travaux longs, hors du fil principal |
+| `src/donnees/` | Données préparées à l'avance par `scripts/` |
+| `src/sw.js` | Service worker (liste des fichiers injectée à la construction) |
+| `scripts/` | Bulletins du jour, catalogue, gares, contours |
+| `tests/`, `e2e/` | Vitest et Testing Library ; Playwright sur le site construit |
+
+Pour voir le rôle de chaque fichier : `head -1 src/lib/*.ts src/components/*.tsx`.
 
 **Règles** : `src/lib/` ne dépend ni de React, ni des hooks, ni des composants (vérifié par un test). Les hooks orchestrent,
 les composants affichent. Chaque fichier commence par un commentaire qui dit à quoi il sert.
