@@ -70,7 +70,7 @@ export default function Sauvegarde({ vide, surRestaure }: { vide: boolean; surRe
           }} />
         </label>
       </div>
-      {etat && <p role="status">{etat}</p>}
+      <p role="status">{etat}</p>
       <p className="note">
         {derniere ? `Dernière sauvegarde le ${new Date(derniere).toLocaleDateString('fr-FR')}. ` : ''}
         Restaurer ajoute ce qui manque et ne remplace rien. Le fichier contient vos positions et vos photos : ne le partagez pas.

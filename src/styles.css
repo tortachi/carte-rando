@@ -19,6 +19,10 @@ h3 { font-size: 16px; margin: 18px 0 6px; }
 .modes button:disabled { opacity: 0.6; cursor: default; }
 /* Balise des GR : un trait blanc au-dessus d'un trait rouge. */
 .balise { width: 26px; height: 18px; border-radius: 2px; background: linear-gradient(#fff 0 44%, transparent 44% 56%, var(--rouge-gr) 56%); }
+/* Au clavier : passe les boutons et les repères de la carte. */
+.sauter { position: fixed; left: 8px; top: 8px; z-index: 3000; transform: translateY(-200%); }
+.sauter:focus { transform: none; }
+.panneau:focus, .volet h2:focus { outline: none; }
 main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .zone { container-type: size; position: relative; flex: 1 1 50%; min-height: 0; }
 .carte { position: absolute; inset: 0; }
@@ -146,6 +150,7 @@ input[type='date'], input[type='time'], input[type='datetime-local'] { display: 
 .journal-erreurs { white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; -webkit-user-select: text; }
 @media (prefers-color-scheme: dark) { .trop, .idees small.trop { color: #ff9b66; } }
 .repere { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid #1f5c45; border-radius: 50%; background: #fff; font-size: 15px; line-height: 1; cursor: pointer; }
+.repere[hidden] { display: none; }
 .repere.mien { width: 32px; height: 32px; border: 3px solid #b4235a; font-size: 16px; }
 .leaflet-popup-content small { display: block; color: #55655d; }
 .surcarte { position: absolute; left: 10px; right: 64px; top: 10px; z-index: 1001; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; }

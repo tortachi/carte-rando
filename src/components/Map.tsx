@@ -12,6 +12,7 @@ import { imageSuisse } from '../lib/suisse';
 import type { PhotoAffichee } from '../hooks/useCarnet';
 import { CALQUE_PENTES, CALQUE_RELIEF, type Fond } from '../lib/fonds';
 import { agrandirParent, grain } from '../lib/finesse';
+import { eclaircir } from '../lib/eclaircir';
 import { extraire } from '../lib/geo';
 import { cleTuile } from '../lib/tiles';
 import type { Dessin } from '../lib/dessin';
@@ -86,6 +87,30 @@ L.Popup.mergeOptions({ maxWidth: 250, autoPanPaddingTopLeft: [10, 60], autoPanPa
 /** Le signe reste droit quand la carte tourne avec le téléphone (styles.css). */
 const droit = (signe: string): string => `<span class="droit">${signe}</span>`;
 
+/** Qui passe devant quand les repères se chevauchent. Les vôtres se montrent toujours ; un danger ou l'eau ne se cache pas derrière un point de vue. */
+const RANGS = { mien: 0, danger: 1, eau: 2, zone: 3, service: 4, remarquable: 5, autre: 6 } as const;
+/** Un peu plus que leur largeur : deux repères montrés ne se touchent pas. */
+const ECART_REPERES_PX = 32;
+/** De près, tout se montre : deux repères au même endroit ne se sépareraient jamais. */
+const ZOOM_TOUS = 17;
+const rangs = new WeakMap<L.Layer, number>();
+
+function poser(ou: L.LatLngTuple, signe: string, nom: string, rang: number, classe = ''): L.Marker {
+  const cote = classe === 'mien' ? 32 : 28;
+  const m = L.marker(ou, { icon: L.divIcon({ className: `repere ${classe}`.trim(), html: droit(signe), iconSize: [cote, cote] }), title: nom, alt: nom, ...(classe === 'mien' ? { zIndexOffset: 500 } : {}) });
+  rangs.set(m, rang);
+  return m;
+}
+
+/** Cachés plutôt que retirés : ils ne se touchent plus et le clavier les saute, mais leur calque reste entier. */
+function desserrer(m: L.Map) {
+  const tous = m.getZoom() >= ZOOM_TOUS;
+  const reperes: L.Marker[] = [];
+  m.eachLayer((l) => { if (l instanceof L.Marker && rangs.has(l)) reperes.push(l); });
+  const montres = eclaircir(reperes.map((r) => ({ ...m.project(r.getLatLng()), rang: rangs.get(r)! })), ECART_REPERES_PX);
+  reperes.forEach((r, i) => { r.getElement()!.hidden = !tous && !montres[i]; });
+}
+
 /** leaflet.offline cherche l'image au niveau de la carte : pour des images fines, elle est rangée au niveau suivant. */
 function reliefGarde(url: string, options: L.TileLayerOptions) {
   const couche = tileLayerOffline(url, options);
@@ -135,7 +160,7 @@ export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, sur
   useEffect(() => {
     const m = L.map(conteneur.current!, { zoomControl: false }).setView([45.6, 3.5], 6);
     m.createPane('pentes').style.zIndex = '390'; // sous le tracé, au-dessus du fond
-    L.control.zoom({ position: 'topright' }).addTo(m);
+    L.control.zoom({ position: 'topright', zoomInTitle: 'Agrandir la carte', zoomOutTitle: 'Réduire la carte' }).addTo(m);
     calques.current.trace.addTo(m);
     calques.current.position.addTo(m);
     for (const g of ['dessin', 'rejoindre', 'curseur', 'mesure', 'ensemble'] as const) calques.current[g].addTo(m);
@@ -154,6 +179,7 @@ export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, sur
       boite.append(bouton);
       popup.update();
     });
+    m.on('zoomend', () => desserrer(m));
     m.on('dragstart', () => actions.current.surDeplacement());
     m.on('click', (e: L.LeafletMouseEvent) => actions.current.surAppui?.([e.latlng.lng, e.latlng.lat]));
     carte.current = m;
@@ -327,21 +353,17 @@ export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, sur
     const groupes = categories.current;
     Object.values(groupes).forEach((g) => g.clearLayers());
     for (const l of lieux.filter((x) => !estRetour(x))) {
-      L.marker(latlng(l.position), {
-        icon: L.divIcon({ className: 'repere', html: droit(CATEGORIES[l.categorie].signe), iconSize: [28, 28] }),
-        title: l.nom,
-        alt: l.nom,
-      })
+      poser(latlng(l.position), CATEGORIES[l.categorie].signe, l.nom, l.categorie === 'eau' ? RANGS.eau : l.remarquable ? RANGS.remarquable : RANGS.autre)
         .bindPopup(bulle({ nom: `${l.remarquable ? '⭐ ' : ''}${l.nom}`, detail: `${l.nature} · à ${Math.round(l.ecart)} m du tracé`, note: provenance(l) }))
         .addTo(groupes[l.categorie]);
     }
     for (const c of new Map(commerces?.map((x) => [x.id, x])).values()) {
-      L.marker(latlng(c.position), { icon: L.divIcon({ className: 'repere', html: droit(SIGNES[c.type]), iconSize: [28, 28] }), title: c.nom, alt: c.nom })
+      poser(latlng(c.position), SIGNES[c.type], c.nom, RANGS.service)
         .bindPopup(bulle({ nom: c.nom, detail: `${c.nature} · à ${Math.round(c.ecart / 10) * 10} m du parcours`, note: `${c.horaires ? direHoraires(c.horaires) : 'Horaires inconnus'}${c.tel ? ` · ${c.tel}` : ''} · OpenStreetMap` }))
         .addTo(groupes.commerces);
     }
     for (const t of transports ?? []) {
-      L.marker(latlng(t.position), { icon: L.divIcon({ className: 'repere', html: droit(SIGNES_TRANSPORT[t.type]), iconSize: [28, 28] }), title: t.nom, alt: t.nom })
+      poser(latlng(t.position), SIGNES_TRANSPORT[t.type], t.nom, RANGS.service)
         .bindPopup(bulle({ nom: t.nom, detail: `${{ train: 'gare', car: 'car', bateau: 'embarcadère' }[t.type]} · à ${formaterDistance(t.ecart)} du parcours`, note: `Horaires à vérifier · ${t.id.startsWith('osm-') ? 'OpenStreetMap' : 'IGN'}` }))
         .addTo(groupes.transports);
     }
@@ -360,11 +382,11 @@ export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, sur
       const nom = nomDelicat(p);
       const texte = () => bulle({ nom, detail: `${p.niveau ? `${NIVEAUX[p.niveau]!.detail}. ` : ''}Km ${(p.de / 1000).toFixed(1).replace('.', ',')}${p.a - p.de > 50 ? `, sur ${formaterDistance(p.a - p.de)}` : ''}.`, note: 'D’après OpenStreetMap : l’état du jour n’est pas connu.' });
       if (p.a - p.de > 20) L.polyline(extraire(morceaux[0]!, p.de, p.a).map(latlng), { pane: 'pentes', color: '#ffd500', weight: 14, opacity: 0.85, lineCap: 'butt' }).bindPopup(texte()).addTo(groupes.delicats);
-      L.marker(latlng(p.position), { icon: L.divIcon({ className: 'repere delicat', html: droit(TYPES_DELICAT[p.type].signe), iconSize: [28, 28] }), title: nom, alt: nom }).bindPopup(texte()).addTo(groupes.delicats);
+      poser(latlng(p.position), TYPES_DELICAT[p.type].signe, nom, RANGS.danger, 'delicat').bindPopup(texte()).addTo(groupes.delicats);
     }
     for (const z of zones ?? []) {
       for (const p of z.passages) {
-        L.marker(latlng(p.entree), { icon: L.divIcon({ className: 'repere', html: droit('🛡️'), iconSize: [28, 28] }), title: titreZone(z), alt: titreZone(z) })
+        poser(latlng(p.entree), '🛡️', titreZone(z), RANGS.zone)
           .bindPopup(bulle({ nom: titreZone(z), detail: direRegles(z).join(' '), note: `Du km ${(p.de / 1000).toFixed(1).replace('.', ',')} au km ${(p.a / 1000).toFixed(1).replace('.', ',')}. `, lien: reglesDe(z).lien, titreLien: 'Page officielle' }))
           .addTo(groupes.zones);
       }
@@ -377,7 +399,7 @@ export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, sur
       if (!p.position) continue;
       const boite = bulle({ nom: p.legende || 'Photo', detail: new Date(p.date).toLocaleString('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }) });
       boite.prepend(Object.assign(document.createElement('img'), { src: p.adresse, alt: p.legende || 'Photo de la rando', className: 'apercu' }));
-      L.marker(latlng(p.position), { icon: L.divIcon({ className: 'repere', html: droit('📷'), iconSize: [28, 28] }), title: p.legende || 'Photo', alt: p.legende || 'Photo' })
+      poser(latlng(p.position), '📷', p.legende || 'Photo', RANGS.autre)
         .bindPopup(boite, { minWidth: 200 })
         .addTo(groupe);
     }
@@ -387,11 +409,14 @@ export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, sur
     const groupe = calques.current.reperes.clearLayers();
     for (const r of reperes) {
       const { signe, nom } = TYPES_REPERE[r.type];
-      L.marker(latlng(r.position), { icon: L.divIcon({ className: 'repere mien', html: droit(signe), iconSize: [32, 32] }), title: nomRepere(r), alt: nomRepere(r), zIndexOffset: 500 })
+      poser(latlng(r.position), signe, nomRepere(r), RANGS.mien, 'mien')
         .bindPopup(bulle({ nom: nomRepere(r), detail: `${r.note ? `${nom} · ` : ''}km ${(r.d / 1000).toFixed(1).replace('.', ',')}${r.ecart > 50 ? ` · à ${formaterDistance(r.ecart)} du parcours` : ''}`, note: `Votre repère du ${new Date(r.le).toLocaleDateString('fr-FR', { dateStyle: 'medium' })}` }))
         .addTo(groupe);
     }
   }, [reperes]);
+
+  // Après tout ce qui pose, montre ou cache des repères ; le zoom s'en charge ensuite.
+  useEffect(() => desserrer(carte.current!), [lieux, commerces, transports, sorties, plansB, pentes, delicats, zones, morceaux, photos, reperes, choix.actifs]);
 
   useEffect(() => {
     const groupe = calques.current.pois.clearLayers();

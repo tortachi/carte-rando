@@ -95,7 +95,7 @@ export default function Reperes({ rando, surModifier, surPoser, surCentrer, rele
           {releve !== undefined && !ici && !attente && <p className="note">« Poser ici » demande une position GPS à {PRECISION_MAX_M} m près.</p>}
         </>
       )}
-      {etat && <p role="status">{etat}</p>}
+      <p role="status">{etat}</p>
       <p className="note">Gardés sur ce téléphone et dans votre sauvegarde. Ils partent dans le fichier GPX, jamais dans une rando partagée ni dans un lien.</p>
     </div>
   );

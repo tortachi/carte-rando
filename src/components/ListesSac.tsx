@@ -41,7 +41,7 @@ export default function ListesSac({ rando, affaires, prets, surModifier }: Props
         <input type="text" value={nom} maxLength={60} placeholder="Été, 3 jours" aria-label="Nom de la liste" onChange={(e) => setNom(e.target.value)} />
         <button type="button" className="btn" disabled={!prets.length || !divers} onClick={() => void garder()}>Garder ce sac</button>
       </div>
-      {avis && <p role="status">{avis}</p>}
+      <p role="status">{avis}</p>
     </details>
   );
 }

@@ -26,7 +26,7 @@ export default function OuCapter({ rando, d, reglages }: { rando: Randonnee; d: 
   return (
     <>
       <button type="button" className="btn" onClick={() => void chercher()}>Pas de réseau : où essayer ?</button>
-      {etat && <p role="status">{etat}</p>}
+      <p role="status">{etat}</p>
       {mieux.length > 0 && (
         <>
           <ol className="replis">

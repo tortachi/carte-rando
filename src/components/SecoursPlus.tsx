@@ -102,7 +102,7 @@ export default function SecoursPlus({ position }: { position: Position | null })
                 }} />
               </label>
             ))}
-            {avis && <p role="status">{avis}</p>}
+            <p role="status">{avis}</p>
           </details>
         )}
         <p className="note">Sur ce téléphone et dans la sauvegarde, jamais dans une rando partagée. Lisible sans code par qui vous porte secours, appli ouverte.</p>

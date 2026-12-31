@@ -50,7 +50,7 @@ export default function GareAGare({ rando, surCreer }: { rando: Randonnee; surCr
       {choix('Au départ', gares.depart, depart, setDepart)}
       {choix('À l’arrivée', gares.arrivee, arrivee, setArrivee)}
       <button type="button" className="btn" disabled={occupe || (!depart && !arrivee)} onClick={() => void creer()}>Créer la rando avec ces chemins</button>
-      {etat && <p role="status">{etat}</p>}
+      <p role="status">{etat}</p>
       <p className="note">Une nouvelle rando est créée, celle-ci reste. Ce chemin est le plus court d’après l’IGN, souvent au bord d’une route et sans balisage : regardez-le sur la carte. Il faudra télécharger ses cartes et revoir vos nuits.</p>
     </div>
   );

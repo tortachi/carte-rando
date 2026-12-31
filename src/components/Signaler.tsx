@@ -48,7 +48,7 @@ export function AEnvoyer({ signalements, surChange }: { signalements: Signalemen
           </li>
         ))}
       </ul>
-      {etat && <p role="status">{etat}</p>}
+      <p role="status">{etat}</p>
       <p className="note">Le message est public et reste en ligne : n’y mettez rien de personnel. Un compte OpenStreetMap, gratuit, peut être demandé. Un bénévole le lira et corrigera la carte.</p>
     </details>
   );

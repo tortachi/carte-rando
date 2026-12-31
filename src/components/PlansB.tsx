@@ -57,10 +57,10 @@ function Un({ rando, e, reglages, surPlans, surVariante }: Omit<Props, 'etapes'>
       <span>{court ? `Plus court : s’arrêter à ${court.poi.nom}, ${formaterDuree(court.heures)} au lieu de ${formaterDuree(e.temps.heures)}. ${court.poi.detail}.` : 'Aucun abri connu en chemin.'}</span>
       <span>{route ? `Quitter : après ${formaterDistance(route.avant)}, ${nomRoute(route.sortie)} à ${formaterDuree(route.heures)} par les sentiers.` : rando.sorties ? 'Aucune route facile à rejoindre en chemin.' : 'Échappatoires pas encore lues.'}</span>
       {bas && <span>Par le bas : {formaterDistance(bas.metres)}, + {bas.plus} m, {formaterDuree(bas.heures)}, sans dépasser {bas.haut} m au lieu de {bas.hautPrevu} m. En pointillés verts sur la carte.</span>}
-      {etat && <span role="status">{etat}</span>}
+      <span role="status">{etat}</span>
       {surPlans && !loinDeFrance(rando.ligne) && (
         <div className="ligne">
-          {!bas && <button type="button" className="btn" disabled={occupe} aria-label={`Chercher un chemin plus bas, ${formaterJour(e.date)}`} onClick={() => void chercher()}>Chercher par le bas</button>}
+          {!bas && <button type="button" className="btn" disabled={occupe} aria-label={`Chercher par le bas, ${formaterJour(e.date)}`} onClick={() => void chercher()}>Chercher par le bas</button>}
           {bas && surVariante && <button type="button" className="btn" onClick={() => surVariante(versTrace(`${rando.nom.replace(/ \([\d\s,.]+ k?m\)$/, '')} (par le bas)`, appliquerDetour(rando.ligne, bas)))}>En faire une rando</button>}
           {bas && <button type="button" className="btn" onClick={() => surPlans((rando.plansB ?? []).filter((p) => p !== bas))}>Retirer</button>}
         </div>

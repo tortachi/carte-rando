@@ -17,7 +17,7 @@ export default function JournalErreurs() {
   return (
     <>
       <button type="button" className="btn" onClick={() => void copier()}>Copier le journal d’erreurs ({nombre})</button>
-      {etat && <p role="status" className="note journal-erreurs">{etat}</p>}
+      <p role="status" className="note journal-erreurs">{etat}</p>
     </>
   );
 }

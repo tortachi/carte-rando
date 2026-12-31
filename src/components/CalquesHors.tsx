@@ -71,7 +71,7 @@ function Ligne({ lot: { id, nom, detail, octets, gabarit, tuiles }, rando, occup
         </div>
       )}
       {arret && <progress max={tuiles.length} value={avance} aria-label={`Téléchargement, ${nom}`} />}
-      {message && <p role="status">{message}</p>}
+      <p role="status">{message}</p>
     </li>
   );
 }

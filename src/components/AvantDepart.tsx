@@ -111,7 +111,7 @@ export default function AvantDepart({ rando, reglages, alertes: { bulletins, ter
         {(['manque', 'attention', 'attente', 'bon'] as const).flatMap((e) => points.filter((p) => p.etat === e).map(ligne))}
       </ul>
       {occupe ? <p className="note">Lecture ou téléchargement en cours…</p> : message && <p>{message}</p>}
-      {etat && <p role="status">{etat}</p>}
+      <p role="status">{etat}</p>
       <p className="note">L’appli ne voit pas tout : confirmez l’état des sentiers.</p>
       <button type="button" className="btn" onClick={() => allerA('prep-prevenir')}>Prévenir un proche</button>
     </details>
