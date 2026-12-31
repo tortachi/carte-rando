@@ -16,7 +16,7 @@ h3 { font-size: 16px; margin: 18px 0 6px; }
 .modes { display: flex; padding: 3px; border-radius: 10px; background: #0003; }
 .modes button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 8px; background: none; color: #fff; font: 700 15px var(--police); cursor: pointer; }
 .modes button[aria-pressed='true'] { background: #fff; color: #1f5c45; }
-.modes button:disabled { opacity: 0.6; cursor: default; }
+.modes button[aria-disabled='true'] { opacity: 0.7; }
 /* Balise des GR : un trait blanc au-dessus d'un trait rouge. */
 .balise { width: 26px; height: 18px; border-radius: 2px; background: linear-gradient(#fff 0 44%, transparent 44% 56%, var(--rouge-gr) 56%); }
 /* Au clavier : passe les boutons et les repères de la carte. */
@@ -27,7 +27,10 @@ main { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .zone { container-type: size; position: relative; flex: 1 1 50%; min-height: 0; }
 .carte { position: absolute; inset: 0; }
 .panneau { position: relative; flex: 1 1 50%; overflow: auto; background: var(--panneau); padding: 8px 14px max(14px, env(safe-area-inset-bottom)); }
-@media (min-width: 760px) { main { flex-direction: row-reverse; } .panneau { flex: 0 0 400px; } .zone { flex: 1; } }
+/* Côte à côte : grand écran, ou téléphone couché, trop bas pour empiler carte et panneau. */
+@media (min-width: 760px), (min-width: 560px) and (max-height: 500px) { main { flex-direction: row-reverse; } .panneau { flex: 0 0 min(400px, 50%); } .zone { flex: 1; } }
+/* Téléphone couché : l'encoche est sur un côté. */
+@media (max-height: 500px) { main { padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); background: var(--panneau); } header { padding: 4px max(14px, env(safe-area-inset-right)) 4px max(14px, env(safe-area-inset-left)); } }
 .btn { gap: 8px; display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 14px; border: 1px solid var(--foret); border-radius: 8px; background: var(--panneau); color: var(--foret); font: 600 15px var(--police); cursor: pointer; }
 .btn.main { background: var(--foret); color: var(--sur-foret); }
 .btn:disabled { opacity: 0.5; }
@@ -75,7 +78,7 @@ progress { width: 100%; }
 .but.principal.tard { padding: 6px 10px; margin-top: 6px; }
 .but.principal p { margin: 0; }
 /* Petit téléphone : le but, les dangers et les secours passent avant la carte. */
-@media (max-height: 700px) and (max-width: 759px) { .marche .panneau { flex-basis: 78%; } .but.principal > small, .but.principal > strong { display: inline; margin-right: 8px; } }
+@media (max-height: 700px) and (max-width: 559px) { .marche .panneau { flex-basis: 78%; } .but.principal > small, .but.principal > strong { display: inline; margin-right: 8px; } }
 .but.principal small, .but.principal p:not(.temps) { font-size: 16px; }
 .but.principal strong { font-size: 20px; }
 .but.principal .temps { font-size: 38px; line-height: 1.15; }

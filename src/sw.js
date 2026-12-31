@@ -11,10 +11,25 @@ const RECUS = 'carte-rando-recus'; // le même nom que dans src/lib/recus.ts
 
 self.addEventListener('install', (e) => {
   // « reload » : ne pas reprendre dans le cache HTTP du navigateur une page de la version précédente.
-  e.waitUntil(
-    caches.open(APPLI).then((c) => c.addAll(FICHIERS.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()),
-  );
+  e.waitUntil(installer().then(() => self.skipWaiting()));
 });
+
+/** Ce qui n'a pas changé se recopie de la version précédente : une mise à jour ne retélécharge que le reste. */
+async function installer() {
+  try {
+    const cache = await caches.open(APPLI);
+    await Promise.all(FICHIERS.map(async (f) => {
+      const requete = new Request(f, { cache: 'reload' });
+      const reponse = (await dejaGarde(requete)) ?? (await fetch(requete));
+      if (!reponse.ok) throw new Error(`${f} : ${reponse.status}`);
+      await cache.put(requete, reponse);
+    }));
+  } catch (e) {
+    // À moitié installée, elle passerait pour la version précédente et chasserait la bonne.
+    await caches.delete(APPLI);
+    throw e;
+  }
+}
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
@@ -48,17 +63,22 @@ async function tuile(requete) {
 }
 
 const OPTIONS = { ignoreSearch: true, ignoreVary: true };
+/** Le nom des fichiers de « assets » contient leur empreinte : celui d'une version précédente ne peut pas être confondu. */
+async function dejaGarde(requete) {
+  if (!requete.url.includes('/assets/')) return undefined;
+  for (const n of await caches.keys()) {
+    const garde = n.startsWith(PREFIXE) && (await (await caches.open(n)).match(requete, OPTIONS));
+    if (garde) return garde;
+  }
+  return undefined;
+}
+
 async function fichier(requete) {
   try {
     const garde = await (await caches.open(APPLI)).match(requete, OPTIONS);
     if (garde) return garde;
-    // Le nom des fichiers de « assets » contient leur empreinte : celui d'une version précédente ne peut pas être confondu.
-    if (requete.url.includes('/assets/')) {
-      for (const n of await caches.keys()) {
-        const ancien = n.startsWith(PREFIXE) && (await (await caches.open(n)).match(requete, OPTIONS));
-        if (ancien) return ancien;
-      }
-    }
+    const ancien = await dejaGarde(requete);
+    if (ancien) return ancien;
   } catch { /* cache illisible : le réseau reste */ }
   return fetch(requete);
 }

@@ -187,6 +187,10 @@ export default function App() {
     return () => clearTimeout(attente);
   }, [rando?.id, rando?.cartes, mode, recharger]);
 
+  // « En rando » touché sans rando ouverte : dire quoi faire, jusqu'à ce que l'écran change.
+  const [avisRando, setAvisRando] = useState(false);
+  useEffect(() => setAvisRando(false), [rando?.id, trace, dessin.actif]);
+
   const choisirMode = (m: Mode) => {
     setPose(null);
     if (m === 'preparer') {
@@ -307,13 +311,19 @@ export default function App() {
         <h1><i className="balise" aria-hidden="true" />Carte rando</h1>
         <nav className="modes">
           <button type="button" aria-pressed={mode === 'preparer'} onClick={() => choisirMode('preparer')}>Préparer</button>
-          <button type="button" aria-pressed={mode === 'marche'} disabled={!rando || dessin.actif} onClick={() => choisirMode('marche')}>En rando</button>
+          <button type="button" aria-pressed={mode === 'marche'} aria-disabled={!rando || dessin.actif} onClick={() => (!rando || dessin.actif ? setAvisRando(true) : choisirMode('marche'))}>En rando</button>
         </nav>
       </header>
       {miseAJour && (
         <p className="maj" role="status">
           Nouvelle version prête.
           <button type="button" className="btn" onClick={() => location.reload()}>Recharger</button>
+        </p>
+      )}
+      {avisRando && (
+        <p className="maj" role="alert">
+          {dessin.actif ? 'Terminez ou quittez d’abord votre tracé.' : trace ? 'Touchez d’abord « Créer ma rando », en bas de cet écran.' : 'Ouvrez d’abord une rando : la vôtre, ou un parcours cherché ou importé.'}
+          <button type="button" className="btn" onClick={() => setAvisRando(false)}>OK</button>
         </p>
       )}
       {avisLien && <p className="maj" role="alert">{LIEN_ABIME} <button type="button" className="btn" onClick={() => setAvisLien(false)}>OK</button></p>}

@@ -174,7 +174,7 @@ function Preparation(p: Props) {
     }
   }
 
-  const chercher = (e: FormEvent) => {
+  const chercher = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (!texte.trim()) return;
     if (contientLien(texte)) {
@@ -189,6 +189,8 @@ function Preparation(p: Props) {
       return;
     }
     setGrCherche(numeroGr(normaliser(texte)));
+    // Le clavier du téléphone se ferme : il cacherait les résultats.
+    e.currentTarget.querySelector('button')?.focus();
     void essayer('Recherche…', 'La recherche n’a pas répondu. Réessayez.', async () => {
       const { resultats: trouves, enPanne } = await chercherPartout(texte);
       // Le massif nommé d'abord ; ses itinéraires ne sont pas montrés deux fois.
@@ -359,6 +361,14 @@ function Preparation(p: Props) {
               </label>
             ))}
           </fieldset>
+          {enFrance.length > 0 && <ul className="liste">{enFrance.map(ligneResultat)}</ul>}
+          {aLetranger.length > 0 && (
+            <details className="etranger" key={resultats[0]?.id} open={enFrance.length === 0}>
+              <summary>Même recherche à l’étranger ({aLetranger.length})</summary>
+              <ul className="liste">{aLetranger.map(ligneResultat)}</ul>
+            </details>
+          )}
+          {caches > 0 && <p className="note">{caches} autre{caches > 1 ? 's' : ''} masqué{caches > 1 ? 's' : ''} par le choix de durée, d’après leur balisage. <button type="button" className="btn" onClick={() => p.surReglages({ ...p.reglages, duree: 'toutes' })}>Tout montrer</button></p>}
           <div className="entrees">
             <label className="entree">
               <Icone nom="importer" />
@@ -388,14 +398,6 @@ function Preparation(p: Props) {
               <button type="button" className="btn" onClick={p.surReprendre}>Reprendre mon tracé</button>
             </div>
           )}
-          {enFrance.length > 0 && <ul className="liste">{enFrance.map(ligneResultat)}</ul>}
-          {aLetranger.length > 0 && (
-            <details className="etranger" key={resultats[0]?.id} open={enFrance.length === 0}>
-              <summary>Même recherche à l’étranger ({aLetranger.length})</summary>
-              <ul className="liste">{aLetranger.map(ligneResultat)}</ul>
-            </details>
-          )}
-          {caches > 0 && <p className="note">{caches} autre{caches > 1 ? 's' : ''} masqué{caches > 1 ? 's' : ''} par le choix de durée, d’après leur balisage. <button type="button" className="btn" onClick={() => p.surReglages({ ...p.reglages, duree: 'toutes' })}>Tout montrer</button></p>}
           {grCherche && (
             <div className="note">
               <LienGr numero={grCherche} />
