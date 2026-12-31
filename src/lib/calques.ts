@@ -17,7 +17,7 @@ const ign = (couche: string, format: string, matrice = 'PM') =>
 export const FONDS_EN_LIGNE: Record<Exclude<FondId, 'plan'>, Omit<Fond, 'telechargeable'>> = {
   photos: { url: ign('ORTHOIMAGERY.ORTHOPHOTOS', 'jpeg'), attribution: '© IGN', zoomMax: 19 },
   // Payé par des dons : son règlement interdit le téléchargement en masse et le préchargement, https://openmaps.fr/tile-usage-policy.html
-  rando: { url: 'https://tile.openmaps.fr/openhikingmap/{z}/{x}/{y}.png', attribution: '© OpenStreetMap · © <a href="https://openmaps.fr/donate" target="_blank" rel="noopener noreferrer">OpenHikingMap (dons)</a>', zoomMax: 17 },
+  rando: { url: 'https://tile.openmaps.fr/openhikingmap/{z}/{x}/{y}.png', attribution: '© OpenStreetMap · © <a href="https://openmaps.fr/donate" target="_blank" rel="noopener noreferrer">OpenHikingMap (dons)</a>', zoomMax: 18 },
   topo: { url: 'https://tile.opentopomap.org/{z}/{x}/{y}.png', attribution: '© OpenStreetMap, SRTM · © OpenTopoMap (CC BY-SA)', zoomMax: 17 },
   espagne: { url: 'https://www.ign.es/wmts/mapa-raster?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=MTN&STYLE=default&TILEMATRIXSET=GoogleMapsCompatible&FORMAT=image/jpeg&TILEMATRIX={z}&TILECOL={x}&TILEROW={y}', attribution: '© Instituto Geográfico Nacional (CC BY 4.0)', zoomMax: 18 },
   ancienne: { url: ign('GEOGRAPHICALGRIDSYSTEMS.MAPS.SCAN50.1950', 'jpeg', 'PM_3_15'), attribution: '© IGN, carte de 1950', zoomMin: 3, zoomMax: 15 },
