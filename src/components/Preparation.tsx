@@ -60,13 +60,10 @@ import Nourriture from './Nourriture';
 import CalquesHors from './CalquesHors';
 import Comparer from './Comparer';
 import AlluresTypes from './AlluresTypes';
-import ApresRando from './ApresRando';
-import BudgetRando from './BudgetRando';
-import { Lumieres, QuelJour } from './MeilleurJour';
+import { DepartAuFrais, QuelJour } from './MeilleurJour';
 import TailleTexte from './TailleTexte';
 import { ecrireAgenda } from '../lib/agenda';
 import { dupliquer } from '../lib/dupliquer';
-import { budget, euros } from '../lib/perso';
 import Decoupage from './Decoupage';
 import Etapes from './Etapes';
 import ExportGpx from './ExportGpx';
@@ -868,8 +865,9 @@ function MaRando({ rando, randos, reglages, surDessiner, surReglages, surRando, 
         </div>
         <QuelJour rando={rando} reglages={reglages} surChoisir={(depart) => modifier({ depart })} />
         <Etapes rando={rando} reglages={reglages} relief={relief} />
-        <Lumieres rando={rando} etapes={etapes} />
+        <DepartAuFrais rando={rando} etapes={etapes} />
         <details className="fiche"><summary>Allure du groupe</summary><AlluresTypes reglages={reglages} surReglages={surReglages} /><p className="note">Change les temps de toutes vos randos.</p></details>
+        <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.ics`, ecrireAgenda(rando, etapes), 'text/calendar')}>Ajouter les étapes à mon agenda</button>
       </Partie>
       <Partie rando={rando.id} id="prep-cartes" icone="carte" titre="Cartes hors ligne" resume={avance !== null ? `téléchargement, ${Math.floor((100 * avance) / tuiles.length)} %` : manquantes === null ? undefined : manquantes === 0 ? '✓ sur le téléphone' : `${presentes ? 'incomplètes' : 'pas téléchargées'}, ${direPoids(manquantes * octets)}`} alerte={!arret && presentes > 0 && !!manquantes}>
         <p>{tuiles.length} images, environ {Math.ceil((tuiles.length * octets) / 1e6)} Mo.{!arret && manquantes === 0 && ' ✓ Toutes sur le téléphone.'}{place && <small className="note"> {place}</small>}</p>
@@ -932,13 +930,6 @@ function MaRando({ rando, randos, reglages, surDessiner, surReglages, surRando, 
       </Partie>
       <div id="prep-acces"><Acces rando={rando} reglages={reglages} total={total} surCreer={ouvrirNouvelle} /><Voiture rando={rando} etat={garer} surLire={() => void lireParkings()} /></div>
       <div id="prep-sac"><Sac rando={rando} reglages={reglages} surModifier={modifier} /></div>
-      <Partie rando={rando.id} id="prep-budget" icone="fichier" titre="Budget et agenda" resume={`${budget(reserves.prix, rando.perso).total ? euros(budget(reserves.prix, rando.perso).total) : 'frais, part de chacun'}, calendrier`}>
-        <BudgetRando rando={rando} nuits={reserves.prix} surPerso={(perso) => modifier({ perso })} />
-        <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.ics`, ecrireAgenda(rando, etapes), 'text/calendar')}>Ajouter les étapes à mon agenda</button>
-      </Partie>
-      <Partie rando={rando.id} id="prep-apres" icone="etapes" titre="Après la rando" resume={rando.perso?.avis?.note ? '★'.repeat(rando.perso.avis.note) : 'note, mot, image à partager'}>
-        <ApresRando rando={rando} reglages={reglages} surPerso={(perso) => modifier({ perso })} />
-      </Partie>
       <Partie rando={rando.id} id="prep-fichiers" icone="fichier" titre="Fichiers et sources" resume="variante, GPX, imprimer, partager, retirer">
         <button type="button" className="btn" disabled={arret !== null || calquesEnCours} onClick={() => surDessiner({ nom: rando.nom.replace(/ \([\d\s,.]+ k?m\)$/, ''), source: rando.origine?.source ?? 'gpx', morceaux: [rando.ligne], ...(rando.gr ? { ref: `GR ${rando.gr}` } : {}) })}><Icone nom="tracer" />Faire une variante</button>
         <LienGr numero={rando.gr ?? numeroGr(rando.nom)} />

@@ -275,17 +275,6 @@ export interface Tuile {
   z: number;
 }
 
-/** Ce qu'on ajoute à une rando pour soi. */
-export interface Perso {
-  personnes?: number;
-  /** Autres frais que les nuits, pour tout le groupe, en euros. */
-  frais?: { nom: string; prix: number }[];
-  /** Grammes, et porteur, par affaire du sac. */
-  poids?: Record<string, number>;
-  porteurs?: Record<string, string>;
-  /** Note de 1 à 5 (0 : sans note) et mot, après la rando. */
-  avis?: { note: number; texte: string };
-}
 export interface Randonnee {
   id: string;
   nom: string;
@@ -338,8 +327,8 @@ export interface Randonnee {
   /** Affaires déjà dans le sac, et celles ajoutées à la main. */
   sac?: string[];
   sacPerso?: string[];
-  /** Pour soi seul : jamais dans un partage. */
-  perso?: Perso;
+  /** Budget, poids et note d'une version précédente : gardés tels quels, jamais dans un partage. */
+  perso?: unknown;
 }
 
 /** Passage où le sentier demande plus que de marcher. */
@@ -465,10 +454,6 @@ export interface Reglages {
   repasRefuge: boolean;
   /** Randos montrées par la recherche. */
   duree: DureeCherchee;
-  /** Rappeler de boire et de manger. */
-  rappels: boolean;
-  /** Minutes sans bouger avant l'alerte ; 0 : jamais. */
-  immobileMin: number;
   /** Taille du texte : 1, 1,15 ou 1,3. */
   texte: number;
 }
@@ -485,8 +470,6 @@ export const REGLAGES_PAR_DEFAUT: Reglages = {
   nourritureG: 700,
   repasRefuge: true,
   duree: 'longue',
-  rappels: false,
-  immobileMin: 0,
   texte: 1,
 };
 

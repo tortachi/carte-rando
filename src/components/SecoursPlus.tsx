@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useDivers } from '../hooks/useDivers';
 import { useEcranAllume } from '../hooks/useEcranAllume';
-import { CHAMPS_FICHE } from '../lib/perso';
+import { CHAMPS_FICHE } from '../lib/divers';
 import { qrSvg } from '../lib/qr';
 import { direUtm } from '../lib/utm';
 import type { Position } from '../types';

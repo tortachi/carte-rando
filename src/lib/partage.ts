@@ -1,5 +1,5 @@
 // Partage d'une rando préparée, par fichier : tout sauf les cartes, trop lourdes, à retélécharger.
-import type { Perso, Commerce, ContactOsm, CategorieLieu, Delicat, Desserte, Difficulte, Motif, Parking, Signalement, Fiche, Lieu, Meteo, MeteoHeures, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Repere, Rivieres, Reservation, Sommet, Sortie, Trace, Transport, Zone } from '../types';
+import type { Commerce, ContactOsm, CategorieLieu, Delicat, Desserte, Difficulte, Motif, Parking, Signalement, Fiche, Lieu, Meteo, MeteoHeures, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Repere, Rivieres, Reservation, Sommet, Sortie, Trace, Transport, Zone } from '../types';
 import type { Brouillon } from './dessin';
 import { noter } from './erreurs';
 import { longueur } from './geo';
@@ -283,16 +283,6 @@ export const essayer = <T>(lire: () => T): T | undefined => {
 };
 
 /** Avec ce qui reste personnel : sac, signalements, repères, réservations et proche prévenu. */
-const table = <T>(v: unknown, lire: (x: unknown) => T): Record<string, T> => Object.fromEntries(Object.entries(objet(v)).map(([k, x]) => [k, lire(x)]));
-const perso = (v: unknown): Perso => {
-  const p = objet(v);
-  return {
-    ...option('personnes', p.personnes, nombre),
-    ...option('frais', p.frais, (l) => liste(l, 100).map((x) => ({ nom: chaine(objet(x).nom), prix: nombre(objet(x).prix) }))),
-    ...option('poids', p.poids, (x) => table(x, nombre)), ...option('porteurs', p.porteurs, (x) => table(x, chaine)),
-    ...option('avis', p.avis, (x) => ({ note: nombre(objet(x).note), texte: chaine(objet(x).texte) })),
-  };
-};
 export const lireFiche = (r: Objet, id: string): Randonnee => ({
   ...lireRando(r, id, nombre(r.creeLe)),
   ...option('sac', r.sac, (s) => liste(s).map(chaine)),
@@ -303,7 +293,7 @@ export const lireFiche = (r: Objet, id: string): Randonnee => ({
   ...option('prevenu', r.prevenu, nombre),
   ...option('reservations', r.reservations, (s) => liste(s).map(reservation)),
   ...option('reperes', r.reperes, (s) => liste(s).map(repere)),
-  ...option('perso', r.perso, perso),
+  ...option('perso', r.perso, objet),
 });
 
 const TEMOIN: Position[] = [[0, 0], [0.01, 0]];

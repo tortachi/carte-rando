@@ -662,29 +662,16 @@ test.describe('écran fin', () => {
   });
 });
 
-test('budget, sac pesé, note, copie et signal de détresse', async ({ page, context }) => {
+test('étapes dans l’agenda, position en QR code et signal de détresse', async ({ page, context }) => {
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ latitude: 45.4, longitude: 6.8, accuracy: 5 });
   await importer(page, 'a.json', partage({}));
   const photo = async (nom: string) => { if (process.env.PHOTOS) await page.screenshot({ path: `${process.env.PHOTOS}/${nom}.png` }); };
   const ouvrir = async (id: string) => { await page.locator(`#${id} > summary`).click(); await page.locator(`#${id}`).scrollIntoViewIfNeeded(); };
   await ouvrir('prep-etapes');
-  await page.getByText('Lever, coucher, lumière et lune').click();
-  await expect(page.getByText(/^Lune : /).first()).toBeVisible();
+  const [agenda] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Ajouter les étapes à mon agenda' }).click()]);
+  expect(agenda.suggestedFilename()).toMatch(/\.ics$/);
   await photo('p-etapes');
-  await ouvrir('prep-budget');
-  await page.getByLabel('Personnes', { exact: true }).fill('2');
-  await page.getByLabel('Dépense').fill('Train');
-  await page.getByLabel('Prix en euros').fill('50');
-  await page.locator('#prep-budget').getByRole('button', { name: 'Ajouter', exact: true }).click();
-  await expect(page.getByText(/soit 25 € par personne/)).toBeVisible();
-  await photo('p-budget');
-  await ouvrir('prep-apres');
-  await page.getByRole('button', { name: '4 étoiles' }).click();
-  await expect(page.getByRole('button', { name: '4 étoiles' })).toHaveAttribute('aria-pressed', 'true');
-  const [image] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Image à partager' }).click()]);
-  if (process.env.PHOTOS) await image.saveAs(`${process.env.PHOTOS}/p-affiche.png`);
-  await photo('p-apres');
   await page.getByRole('button', { name: 'En rando', exact: true }).click();
   await page.getByRole('button', { name: 'Démarrer le GPS' }).click();
   await page.locator('details.secours > summary').first().click();

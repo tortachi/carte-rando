@@ -1,8 +1,8 @@
-// Fiche médicale, modèles de sac et objectif de l'année : lus et écrits pour toutes les randos.
+// Fiche médicale et listes de sac : lus et écrits pour toutes les randos.
 import { useCallback, useEffect, useState } from 'react';
 import { ecrireValeur, lireValeur } from '../lib/db';
 import { noter } from '../lib/erreurs';
-import { lireDivers, type Divers } from '../lib/perso';
+import { lireDivers, type Divers } from '../lib/divers';
 
 /** null tant que ce n'est pas lu : écrire avant effacerait ce qui est gardé. `changer` : faux si rien n'a été enregistré. */
 export function useDivers(): { divers: Divers | null; changer: (c: Partial<Divers>) => Promise<boolean> } {
