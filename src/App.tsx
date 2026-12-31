@@ -2,6 +2,9 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Barriere from './components/Barriere';
 import Calques from './components/Calques';
+import { useEnLigne } from './hooks/useEnLigne';
+import { reliefFinGarde } from './lib/cartes';
+import { finesseUtile } from './lib/finesse';
 import ChercherLieu from './components/ChercherLieu';
 import Icone from './components/Icone';
 import Mesure from './components/Mesure';
@@ -283,6 +286,18 @@ export default function App() {
     ...(rando?.pois ?? []).map((p) => ({ nom: p.nom, detail: `${p.detail}, km ${(p.d / 1000).toFixed(1).replace('.', ',')}`, position: p.position })),
     ...(rando?.sommets ?? []).map((x) => ({ nom: x.nom, detail: 'sommet', position: x.position })),
   ], [rando?.lieux, rando?.pois, rando?.sommets]);
+  // En marche, images légères : le réseau y est faible, et la batterie compte.
+  const fin = useEnLigne() && mode !== 'marche' && finesseUtile();
+  const [reliefFin, setReliefFin] = useState(false);
+  const ligneOuverte = rando?.ligne;
+  useEffect(() => {
+    let abandonne = false;
+    setReliefFin(false);
+    if (ligneOuverte && calques.actifs.relief && !fin) void reliefFinGarde(ligneOuverte).then((oui) => !abandonne && setReliefFin(oui)).catch(noterDans('relief fin'));
+    return () => {
+      abandonne = true;
+    };
+  }, [ligneOuverte, calques.actifs.relief, fin]);
   const mesurer = useCallback((p: Position) => setMesure((m) => m && [...m, p]), []);
 
   return (
@@ -309,6 +324,8 @@ export default function App() {
           <Carte
             fond={fondPour(mode === 'marche' ? FOND_MARCHE : FOND_EN_LIGNE, morceaux[0])}
             choix={calques}
+            fin={fin}
+            reliefFin={reliefFin}
             surFondEnPanne={fondEnPanne}
             surManque={surManque}
             morceaux={morceaux}
@@ -446,7 +463,7 @@ export default function App() {
       {en3D && rando && (
         <Suspense fallback={<div className="vue3d"><p className="etat3d" role="status">Chargement…</p></div>}>
           <Barriere partie="la vue 3D" secours={<button type="button" className="btn" onClick={() => setEn3D(false)}>Fermer</button>}>
-            <Vue3D rando={rando} position={suivi.releve?.position ?? null} surFermer={() => setEn3D(false)} />
+            <Vue3D rando={rando} leger={mode === 'marche'} position={suivi.releve?.position ?? null} surFermer={() => setEn3D(false)} />
           </Barriere>
         </Suspense>
       )}

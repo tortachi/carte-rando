@@ -8,6 +8,8 @@ import { ignPossible } from './territoires';
 
 /** Fin près du tracé (environ 35 m par point), large au loin (150 m) pour l'horizon. */
 const NIVEAUX = [{ z: 11, marge: 3000 }, { z: 9, marge: 20_000 }];
+/** Pour la vue 3D seulement : 10 m par point au bord du tracé. Les calculs de pente et de soleil sont réglés sur les niveaux ci-dessus. */
+const FIN = { z: 13, marge: 500 };
 const COTE = 256;
 const INCONNU = 0xffff;
 
@@ -15,11 +17,14 @@ const INCONNU = 0xffff;
 const degres = (z: number): number => 180 / 2 ** z;
 const cle = (z: number, x: number, y: number): string => `${z}/${x}/${y}`;
 
-export function tuilesRelief(ligne: Position[]): string[] {
+export const tuilesRelief = (ligne: Position[]): string[] => tuilesAux(NIVEAUX, ligne);
+export const tuilesReliefFin = (ligne: Position[]): string[] => tuilesAux([FIN], ligne);
+
+function tuilesAux(niveaux: { z: number; marge: number }[], ligne: Position[]): string[] {
   const vues = new Set<string>();
-  for (const { z, marge } of NIVEAUX) {
+  for (const { z, marge } of niveaux) {
     const t = degres(z);
-    for (const [lon, lat] of echantillonner(ligne, 1000)) {
+    for (const [lon, lat] of echantillonner(ligne, Math.min(1000, marge))) {
       const dx = degresLon(marge, lat);
       const dy = degresLat(marge);
       for (let x = Math.floor((lon - dx + 180) / t); x <= Math.floor((lon + dx + 180) / t); x++)
@@ -84,7 +89,14 @@ export async function telechargerRelief(
 }
 
 export class Relief {
+  private niveaux = NIVEAUX;
   constructor(private tuiles: Map<string, Uint16Array>) {}
+
+  /** Ajoute un morceau de relief fin, qui passe alors avant les autres. */
+  affiner(k: string, t: Uint16Array): void {
+    this.tuiles.set(k, t);
+    this.niveaux = [FIN, ...NIVEAUX];
+  }
 
   private pixel(z: number, i: number, j: number): number | null {
     const v = this.tuiles.get(cle(z, Math.floor(i / COTE), Math.floor(j / COTE)))?.[(j % COTE) * COTE + (i % COTE)];
@@ -93,7 +105,7 @@ export class Relief {
 
   /** Altitude interpolée entre quatre points, au niveau le plus fin disponible. */
   altitude([lon, lat]: Position): number | null {
-    for (const { z } of NIVEAUX) {
+    for (const { z } of this.niveaux) {
       const parDegre = COTE / degres(z);
       const x = (lon + 180) * parDegre - 0.5;
       const y = (90 - lat) * parDegre - 0.5;
@@ -106,4 +118,15 @@ export class Relief {
     }
     return null;
   }
+}
+
+/** Morceaux de relief fin que touche une image de la carte (projection Mercator). */
+export function finsSous({ z, x, y }: { z: number; x: number; y: number }): string[] {
+  const n = 2 ** z;
+  const t = degres(FIN.z);
+  const lat = (r: number) => (Math.atan(Math.sinh(Math.PI * (1 - (2 * r) / n))) * 180) / Math.PI;
+  const cles: string[] = [];
+  for (let i = Math.floor(((x / n) * 360) / t); i <= Math.floor((((x + 1) / n) * 360) / t); i++)
+    for (let j = Math.floor((90 - lat(y)) / t); j <= Math.floor((90 - lat(y + 1)) / t); j++) cles.push(cle(FIN.z, i, j));
+  return cles;
 }
