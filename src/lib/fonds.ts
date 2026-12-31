@@ -43,10 +43,12 @@ export const FOND_MARCHE: Fond = {
   zoomMax: Math.min(FOND_HORS_LIGNE.zoomMax, ZOOMS.at(-1)!),
 };
 
-/** Relief ombré de l'IGN d'après le LiDAR : barres, ravins et vieux chemins, sans la végétation. Niveau 16 : 1,7 m par point. */
+/** Relief ombré de l'IGN d'après le LiDAR : barres, ravins et vieux chemins, sans la végétation. Niveau 16 : 1,7 m par point ; le plus fin, 18, à 40 cm. */
 export const CALQUE_RELIEF = {
   url: 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM_0_18&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',
   zoomMax: 16,
+  zoomFin: 17,
+  zoomEnLigne: 18,
 };
 
 /** Carte officielle des pentes, à voir par-dessus le fond. Au niveau 15, un point tous les 3,3 m : plus fin que le relief dont elle vient. */

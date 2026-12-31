@@ -10,7 +10,9 @@ import { dessinerPour } from '../lib/demander';
 import { relaisEspagnol } from '../lib/espagne';
 import type { PhotoAffichee } from '../hooks/useCarnet';
 import { CALQUE_PENTES, CALQUE_RELIEF, type Fond } from '../lib/fonds';
+import { agrandirParent, grain } from '../lib/finesse';
 import { extraire } from '../lib/geo';
+import { cleTuile } from '../lib/tiles';
 import type { Dessin } from '../lib/dessin';
 import type { Vue } from '../lib/ensemble';
 import type { Releve } from '../lib/gps';
@@ -29,6 +31,10 @@ interface Props {
   /** Plan de l'appli, le seul gardé hors ligne. */
   fond: Fond;
   choix: ChoixCalques;
+  /** Photos et relief à la finesse de l'écran : quatre fois plus de données. */
+  fin: boolean;
+  /** Relief très fin gardé sur le téléphone pour cette rando. */
+  reliefFin: boolean;
   /** Des images du relief ou des pentes manquent (ou plus) à l'écran. */
   surManque: (id: 'relief' | 'pentesIgn', oui: boolean) => void;
   /** Le fond choisi ne se charge pas : revenir au plan. */
@@ -78,6 +84,13 @@ L.Popup.mergeOptions({ maxWidth: 250, autoPanPaddingTopLeft: [10, 60], autoPanPa
 /** Le signe reste droit quand la carte tourne avec le téléphone (styles.css). */
 const droit = (signe: string): string => `<span class="droit">${signe}</span>`;
 
+/** leaflet.offline cherche l'image au niveau de la carte : pour des images fines, elle est rangée au niveau suivant. */
+function reliefGarde(url: string, options: L.TileLayerOptions) {
+  const couche = tileLayerOffline(url, options);
+  couche._getStorageKey = ({ x, y, z }) => cleTuile(url, { x, y, z: z + (couche.options.zoomOffset ?? 0) });
+  return couche;
+}
+
 const latlng = ([lon, lat]: Position): L.LatLngTuple => [lat, lon];
 
 function bulle(p: { nom: string; detail: string; note?: string; lien?: string; titreLien?: string }): HTMLElement {
@@ -101,7 +114,7 @@ const liberer = (e: L.TileEvent) => {
   if (src.startsWith('blob:')) URL.revokeObjectURL(src);
 };
 
-export default function Carte({ fond, choix, surFondEnPanne, surManque, morceaux, deuxCouleurs = false, pois, lieux, commerces, transports, sorties, pentes, delicats, zones, photos, reperes, marchee, rejoindre, curseur, mesure, ensemble, surOuvrir, releve, suivre, orientee = false, surNord, surDeplacement, surAppui, dessin, surPointDeplace, centre: cible }: Props) {
+export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, surManque, morceaux, deuxCouleurs = false, pois, lieux, commerces, transports, sorties, pentes, delicats, zones, photos, reperes, marchee, rejoindre, curseur, mesure, ensemble, surOuvrir, releve, suivre, orientee = false, surNord, surDeplacement, surAppui, dessin, surPointDeplace, centre: cible }: Props) {
   const conteneur = useRef<HTMLDivElement>(null);
   const carte = useRef<L.Map | null>(null);
   const calques = useRef({ trace: L.layerGroup(), pois: L.layerGroup(), position: L.layerGroup(), photos: L.layerGroup(), reperes: L.layerGroup(), dessin: L.layerGroup(), marche: L.layerGroup(), rejoindre: L.layerGroup(), curseur: L.layerGroup(), mesure: L.layerGroup(), ensemble: L.layerGroup() });
@@ -110,7 +123,7 @@ export default function Carte({ fond, choix, surFondEnPanne, surManque, morceaux
   });
   const enLigne = useRef({
     // Lus d'abord sur le téléphone, comme la carte.
-    relief: tileLayerOffline(CALQUE_RELIEF.url, { className: 'calque-relief', crossOrigin: true, opacity: 0.55, maxZoom: 19, maxNativeZoom: CALQUE_RELIEF.zoomMax, zIndex: 4, attribution: 'Relief © IGN' }),
+    relief: reliefGarde(CALQUE_RELIEF.url, { className: 'calque-relief', crossOrigin: true, opacity: 0.55, maxZoom: 19, ...grain(CALQUE_RELIEF.zoomMax, false), zIndex: 4, attribution: 'Relief © IGN' }),
     pentesIgn: tileLayerOffline(CALQUE_PENTES.url, { crossOrigin: true, opacity: 0.55, maxZoom: 19, maxNativeZoom: CALQUE_PENTES.zoomMax, zIndex: 5, attribution: 'Pentes © IGN' }),
     sentiers: L.tileLayer(SENTIERS.url, { maxZoom: 19, maxNativeZoom: SENTIERS.zoomMax, zIndex: 6, attribution: SENTIERS.attribution }),
   });
@@ -152,10 +165,11 @@ export default function Carte({ fond, choix, surFondEnPanne, surManque, morceaux
   }, []);
 
   const autre = choix.fond === 'plan' ? null : choix.fond;
+  const photosFines = fin && autre === 'photos';
   useEffect(() => {
     if (!autre) return;
     const f = FONDS_EN_LIGNE[autre];
-    const couche = L.tileLayer(f.url, { attribution: f.attribution, maxZoom: 19, maxNativeZoom: f.zoomMax, ...(f.zoomMin ? { minNativeZoom: f.zoomMin } : {}) });
+    const couche = L.tileLayer(f.url, { attribution: f.attribution, maxZoom: 19, ...grain(f.zoomMax, photosFines), ...(f.zoomMin ? { minNativeZoom: f.zoomMin } : {}) });
     // Réseau perdu : une carte grise serait dangereuse, on revient au plan gardé sur le téléphone.
     let chargees = 0;
     let echecs = 0;
@@ -171,7 +185,7 @@ export default function Carte({ fond, choix, surFondEnPanne, surManque, morceaux
       window.removeEventListener('offline', coupure);
       couche.remove();
     };
-  }, [autre]);
+  }, [autre, photosFines]);
 
   useEffect(() => {
     if (autre) return;
@@ -214,12 +228,33 @@ export default function Carte({ fond, choix, surFondEnPanne, surManque, morceaux
       const couche = enLigne.current[id];
       let rates = 0;
       couche.on('loading', () => { rates = 0; });
-      couche.on('tileerror', () => { rates++; });
+      couche.on('tileerror', (e: L.TileErrorEvent) => {
+        const image = e.tile as HTMLImageElement;
+        const manque = () => {
+          rates++;
+          if (carte.current?.hasLayer(couche)) actions.current.surManque(id, true);
+        };
+        if (id !== 'relief' || image.dataset.agrandi) return manque();
+        image.dataset.agrandi = 'oui';
+        void agrandirParent(image.src).then((b) => {
+          if (!b) manque();
+          else if (image.isConnected) image.src = URL.createObjectURL(b);
+        }, manque);
+      });
       couche.on('load', () => actions.current.surManque(id, rates > 0));
       couche.on('remove', () => actions.current.surManque(id, false));
       couche.on('tileunload', liberer);
     }
   }, []);
+
+  // Relief : au plus fin avec du réseau ; sinon, ce qui est gardé sur le téléphone.
+  useEffect(() => {
+    const couche = enLigne.current.relief;
+    const affichee = carte.current!.hasLayer(couche);
+    couche.remove(); // Leaflet ne relit la taille des images qu'en remettant la couche
+    Object.assign(couche.options, grain(fin ? CALQUE_RELIEF.zoomEnLigne : reliefFin ? CALQUE_RELIEF.zoomFin : CALQUE_RELIEF.zoomMax, fin));
+    if (affichee) couche.addTo(carte.current!);
+  }, [fin, reliefFin]);
 
   // Ajoute ou retire chaque calque selon les cases cochées.
   useEffect(() => {

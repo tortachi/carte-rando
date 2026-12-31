@@ -4,7 +4,7 @@ import { openDB, type DBSchema, type IDBPDatabase } from 'idb';
 import { getStorageLength, hasTile, removeTile, saveTile } from 'leaflet.offline';
 import { longueur } from './geo';
 import { assainir, invalide, LONGUEUR_MAX_M } from './partage';
-import { Relief, tuilesRelief } from './relief';
+import { Relief, tuilesRelief, tuilesReliefFin } from './relief';
 import { REGLAGES_PAR_DEFAUT, type Position, type Randonnee, type Reglages, type Tuile } from '../types';
 
 export interface PointJournal {
@@ -106,7 +106,7 @@ export async function supprimerCartes(id: string): Promise<void> {
 }
 
 /** Un tracé démesuré, d'une version qui les acceptait, n'a jamais pu avoir de relief : le calculer figerait l'appli. */
-const reliefDe = (r: Pick<Randonnee, 'ligne'>): string[] => (longueur(r.ligne) > LONGUEUR_MAX_M ? [] : tuilesRelief(r.ligne));
+const reliefDe = (r: Pick<Randonnee, 'ligne'>): string[] => (longueur(r.ligne) > LONGUEUR_MAX_M ? [] : [...tuilesRelief(r.ligne), ...tuilesReliefFin(r.ligne)]);
 
 /** Tuiles et relief qu'aucune autre rando n'utilise. */
 async function libererCartes({ id, ...reste }: Pick<Randonnee, 'id' | 'ligne'>): Promise<void> {
@@ -243,6 +243,8 @@ export async function completer(randos: { rando: Randonnee; avancement?: number;
 }
 
 export const reliefPresent = async (k: string): Promise<boolean> => (await (await ouvrir()).getKey('relief', k)) !== undefined;
+
+export const lireTuileRelief = async (k: string): Promise<Uint16Array | undefined> => (await ouvrir()).get('relief', k);
 
 export async function enregistrerRelief(k: string, t: Uint16Array): Promise<void> {
   await (await ouvrir()).put('relief', t, k);

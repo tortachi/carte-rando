@@ -22,6 +22,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Corbeille : une rando retirée se reprend pendant 30 jours, avec sa trace et ses photos, sans ses cartes.
 - Exporter en GPX avec altitudes, refuges, eau et passages délicats, d'un bloc ou un fichier par étape.
 - Choisir ses calques : fond (Plan IGN, photos aériennes, OpenTopoMap, IGN espagnol, carte de 1950), sentiers balisés, relief LiDAR, pentes, lieux. Relief et pentes IGN téléchargeables avec les cartes.
+- Photos aériennes et relief LiDAR à la finesse du téléphone (`src/lib/finesse.ts`), sauf en marche ou en économie de données : ils pèsent environ quatre fois plus.
 - Garder une portion (du km … au km …), dans un sens ou dans l'autre.
 - Voir le tracé sur le Plan IGN (courbes de niveau, relief) et son profil.
 - Choisir ses nuits parmi les refuges à moins de 500 m, ou les faire proposer selon ses heures de marche par jour,
@@ -181,6 +182,7 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Soleil** : ombre du relief seulement, à 35 m près ; ni nuages, ni forêt, ni bâtiments.
 - **Panorama** : relief seul, à 150 m près au loin ; un sommet tout juste caché peut être nommé. Sommets de la BD TOPO, donc français : pas de noms suisses, italiens ou espagnols. Il tourne avec le téléphone si la boussole répond ; sinon, le chemin, le soleil et les points cardinaux servent de repères.
 - **Lieux IGN** : France seulement ; beaucoup de fiches datent de 2018-2019. La photo aérienne en 3D demande du réseau.
+- **Relief fin de la 3D** : 10 m par point à moins de 500 m du tracé, en France ; lu à la première ouverture de la vue 3D avec du réseau, hors du mode « En rando », puis gardé. Ailleurs, 35 m.
 - **Secours** : appels et SMS demandent du réseau mobile. L'appli dit toujours d'où vient la position : GPS, dernière position connue et son âge, indiquée sur la carte, ou inconnue. Elle ne donne jamais le départ pour la position.
 - **Aller-retour et boucles** : la position est cherchée à 1 km en avant et en arrière de la précédente. Faire demi-tour à moins de 30 m
   du bout du parcours est pris pour l'arrivée au bout.

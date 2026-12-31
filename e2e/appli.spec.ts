@@ -615,3 +615,49 @@ test('météo heure par heure et rivières, là où l’on sera', async ({ page,
   await page.locator('.heures table').scrollIntoViewIfNeeded();
   await photo(page, 'heures');
 });
+
+test.describe('écran fin', () => {
+  test.use({ deviceScaleFactor: 3 });
+  const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+  const largeur = (page: Page, couche: string) => page.locator(`.leaflet-tile[src*="${couche}"]`).first().evaluate((e) => (e as HTMLElement).style.width);
+
+  test('photos et relief à la finesse du téléphone en préparant, légers en marche', async ({ page, context }) => {
+    await context.route((u) => u.hostname === 'data.geopf.fr' && /GetTile/i.test(u.search), (r) => r.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: image }));
+    await importer(page, 'a.json', partage({}));
+    await page.getByRole('button', { name: 'Calques', exact: true }).click();
+    await page.getByRole('radio', { name: /Photos aériennes/ }).check();
+    await page.getByRole('checkbox', { name: /Relief LiDAR/ }).check();
+    await expect.poll(() => largeur(page, 'ORTHOPHOTOS')).toBe('128px');
+    await expect.poll(() => largeur(page, 'LIDAR')).toBe('128px');
+    await page.getByRole('button', { name: 'En rando', exact: true }).click();
+    await expect.poll(() => largeur(page, 'ORTHOPHOTOS')).toBe('256px');
+    await expect.poll(() => largeur(page, 'LIDAR')).toBe('256px');
+  });
+
+  test('le relief très fin gardé s’affiche sans réseau ; au bord, l’image d’avant est agrandie', async ({ page, context }) => {
+    await context.route((u) => u.hostname === 'data.geopf.fr' && /GetTile/i.test(u.search), (r) => r.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: image }));
+    await importer(page, 'a.json', partage({ ligne: [[6.8, 45.4], [6.803, 45.402]] }));
+    await page.locator('#prep-cartes').evaluate((b) => (b.closest('details') ?? b.querySelector('details'))!.setAttribute('open', ''));
+    for (const nom of ['Relief LiDAR', 'Relief LiDAR très fin']) {
+      await page.getByRole('button', { name: `Télécharger ${nom}`, exact: true }).click();
+      await expect(page.getByRole('button', { name: `Supprimer ${nom}`, exact: true })).toBeVisible({ timeout: 15_000 });
+    }
+    await context.route((u) => u.hostname === 'data.geopf.fr', (r) => r.abort());
+    await context.setOffline(true);
+    await page.getByRole('button', { name: 'Calques', exact: true }).click();
+    await page.getByRole('checkbox', { name: /Relief LiDAR/ }).check();
+    // 17 : le plus fin des niveaux gardés. Les images gardées font 1 point ; une image agrandie, 256.
+    const cotes = () => page.locator('.calque-relief .leaflet-tile[src^="blob:"]').evaluateAll((t) => t.map((e) => (e as HTMLImageElement).naturalWidth));
+    await expect.poll(cotes).toContain(1);
+    await page.getByRole('button', { name: 'Fermer', exact: true }).first().click();
+    // À plus de 200 m du tracé, l'image très fine n'est pas gardée.
+    for (let i = 0; i < 2; i++) {
+      await page.mouse.move(200, 180);
+      await page.mouse.down();
+      await page.mouse.move(200, 380, { steps: 5 });
+      await page.mouse.up();
+    }
+    await expect.poll(cotes).toContain(256);
+    await expect(page.getByText(/Relief incomplet/)).toHaveCount(0);
+  });
+});

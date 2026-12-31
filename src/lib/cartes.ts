@@ -5,28 +5,34 @@ import { noter, noterDans } from './erreurs';
 import { auPlus } from './http';
 import { garderReserve, type Reserve } from './reserve';
 import { CALQUE_PENTES, CALQUE_RELIEF, FOND_HORS_LIGNE, fondPour } from './fonds';
-import { cleTuile, creerPool, telecharger, tuilesCouloir, ZOOMS, type Bilan } from './tiles';
+import { cleTuile, creerPool, MAX_TUILES, telecharger, tuilesCouloir, ZOOMS, type Bilan } from './tiles';
 
 export function tuilesPour(ligne: Position[]): { gabarit: string; tuiles: Tuile[] } {
   const fond = fondPour(FOND_HORS_LIGNE, ligne);
   return { gabarit: fond.url, tuiles: tuilesCouloir(ligne, ZOOMS.filter((z) => z <= fond.zoomMax)) };
 }
 
-export type SurcoucheId = 'relief' | 'pentesIgn';
+export type SurcoucheId = 'relief' | 'reliefFin' | 'pentesIgn';
 /** Calques à garder en plus de la carte, avec le poids moyen mesuré de leurs images. En dessous du niveau 11, on ne lit plus une pente. */
-export const SURCOUCHES: Record<SurcoucheId, { nom: string; detail: string; url: string; zoomMax: number; octets: number }> = {
-  relief: { nom: 'Relief LiDAR', detail: 'barres, ravins, vieux chemins', ...CALQUE_RELIEF, octets: 72_000 },
-  pentesIgn: { nom: 'Pentes IGN', detail: '30° et plus, en couleurs', ...CALQUE_PENTES, octets: 50_000 },
+export const SURCOUCHES: Record<SurcoucheId, { nom: string; detail: string; url: string; zoomMin: number; zoomMax: number; octets: number }> = {
+  relief: { nom: 'Relief LiDAR', detail: 'barres, ravins, vieux chemins', url: CALQUE_RELIEF.url, zoomMin: 11, zoomMax: CALQUE_RELIEF.zoomMax, octets: 72_000 },
+  reliefFin: { nom: 'Relief LiDAR très fin', detail: 'en plus du précédent : net en zoomant, à moins de 200 m du tracé', url: CALQUE_RELIEF.url, zoomMin: CALQUE_RELIEF.zoomFin, zoomMax: CALQUE_RELIEF.zoomFin, octets: 70_000 },
+  pentesIgn: { nom: 'Pentes IGN', detail: '30° et plus, en couleurs', zoomMin: 11, ...CALQUE_PENTES, octets: 50_000 },
 };
-const ZOOM_MIN_SURCOUCHE = 11;
 
 export function tuilesSurcouche(id: SurcoucheId, ligne: Position[]): { gabarit: string; tuiles: Tuile[] } {
-  const { url, zoomMax } = SURCOUCHES[id];
-  return { gabarit: url, tuiles: tuilesCouloir(ligne, ZOOMS.filter((z) => z >= ZOOM_MIN_SURCOUCHE && z <= zoomMax)) };
+  const { url, zoomMin, zoomMax } = SURCOUCHES[id];
+  return { gabarit: url, tuiles: tuilesCouloir(ligne, ZOOMS.filter((z) => z >= zoomMin && z <= zoomMax)) };
 }
 
 /** Les images de chaque calque sont rangées à part de celles de la carte : on retire l'un sans l'autre. */
 export const cleLot = (rando: string, id: SurcoucheId): string => `${rando}:${id}`;
+
+/** Le relief très fin est gardé tout le long : la carte peut le montrer sans réseau. */
+export async function reliefFinGarde(ligne: Position[]): Promise<boolean> {
+  const { gabarit, tuiles } = tuilesSurcouche('reliefFin', ligne);
+  return tuiles.length > 0 && tuiles.length <= MAX_TUILES && (await compterManquantes(gabarit, tuiles)) === 0;
+}
 
 /** Télécharge un lot d'images et le range sous `lot` ; null si le téléphone n'a plus la moindre place. */
 export async function telechargerLot(lot: string, gabarit: string, tuiles: Tuile[], signal: AbortSignal, progres: (n: number) => void): Promise<Bilan | null> {
