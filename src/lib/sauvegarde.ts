@@ -8,7 +8,7 @@ import { telechargerFichier } from './gpx';
 import { lireChoix, type ChoixCalques } from './calques';
 import { lireMesGr, reunirGr, type GrSuivi } from './mesGr';
 import type { Brouillon } from './dessin';
-import { lireDivers, reunirDivers, type Divers } from './perso';
+import { lireDivers, reunirDivers, type Divers } from './divers';
 import { brouillon, chaine, essayer, invalide, lireFiche, liste, nombre, objet, option, position, sansCartes } from './partage';
 
 const FORMAT = 'carte-rando-sauvegarde';
@@ -25,7 +25,7 @@ export interface Contenu {
   calques?: ChoixCalques;
   /** Longs itinéraires marchés en plusieurs fois. */
   mesGr?: GrSuivi[];
-  /** Fiche médicale, modèles de sac, objectif de l'année. */
+  /** Fiche médicale et listes de sac. */
   divers?: Divers;
 }
 

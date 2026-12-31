@@ -1,6 +1,6 @@
 // Liste du sac à cocher, adaptée à la rando et à la météo relevée.
 import Icone from './Icone';
-import PoidsSac from './PoidsSac';
+import ListesSac from './ListesSac';
 import { useMemo, useState, type FormEvent } from 'react';
 import { preparerSac } from '../lib/sac';
 import type { Complet, Randonnee, Reglages } from '../types';
@@ -59,7 +59,7 @@ export default function Sac({ rando, reglages, surModifier }: Props) {
         <input type="text" value={ajout} maxLength={80} onChange={(e) => setAjout(e.target.value)} placeholder="Ajouter une affaire" aria-label="Affaire à ajouter" />
         <button className="btn">Ajouter</button>
       </form>
-      <PoidsSac rando={rando} affaires={tous.flatMap((r) => r.affaires)} prets={tous.flatMap((r) => r.affaires.map((x) => x.id)).filter((id) => prets.has(id))} surModifier={surModifier} />
+      <ListesSac rando={rando} affaires={tous.flatMap((r) => r.affaires)} prets={tous.flatMap((r) => r.affaires.map((x) => x.id)).filter((id) => prets.has(id))} surModifier={surModifier} />
       {faits > 0 && <button type="button" className="btn" onClick={() => surModifier({ sac: [] })}>Tout décocher</button>}
     </details>
   );
