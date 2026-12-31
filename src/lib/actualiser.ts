@@ -61,7 +61,8 @@ export async function actualiser(id: string, surPartiel?: (r: Randonnee) => void
     calculerLieux(avant.ligne).then((v) => garder(({ lieux: anciens = [], releves }, lu) => ({ lieux: [...v, ...anciens.filter(vientDOsm)].sort((a, b) => a.d - b.d), releves: { ...releves, lieux: lu } }))),
     calculerSorties(avant.ligne).then(async ({ sorties: v, sentiers }) => {
       await garder(({ releves }, lu) => ({ sorties: v, releves: { ...releves, sorties: lu } }));
-      if (await garderSentiers(id, sentiers)) await garder(({ releves }, lu) => ({ releves: { ...releves, reseau: lu } }));
+      // Plus de place : les échappatoires, elles, sont bien lues.
+      if (await garderSentiers(id, sentiers).catch((e) => (noter('sentiers', e), false))) await garder(({ releves }, lu) => ({ releves: { ...releves, reseau: lu } }));
     }),
     // Le terrain ne change pas : on garde la date du premier téléchargement.
     telechargerRelief(avant.ligne, reliefPresent, enregistrerRelief).then(() => garder(({ releves }, lu) => ({ releves: { ...releves, relief: releves?.relief ?? lu } }))),

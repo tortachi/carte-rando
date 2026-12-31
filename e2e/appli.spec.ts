@@ -324,6 +324,18 @@ test('le GPS ne s’allume que pour se situer, et la position reste après', asy
   // Rouverte, l'appli dit d'où viennent ses distances, sans rallumer le GPS.
   await page.reload();
   await expect(page.getByText(/^GPS éteint. Dernière position il y a 1 min/)).toBeVisible();
+  await expect(page.locator('path[fill="#6b6b6b"]')).toHaveCount(1);
+  // La carte déplacée revient à la position au prochain appui.
+  const carte = (await page.locator('.carte').boundingBox())!;
+  await page.mouse.move(carte.x + 200, carte.y + 250);
+  await page.mouse.down();
+  await page.mouse.move(carte.x + 20, carte.y + 250, { steps: 5 });
+  await page.mouse.up();
+  await page.getByRole('button', { name: 'Me situer' }).click();
+  await expect.poll(async () => {
+    const p = await page.locator('path[fill="#e8590c"]').boundingBox();
+    return p === null ? Infinity : Math.round(Math.abs(p.x + p.width / 2 - carte.x - carte.width / 2));
+  }).toBeLessThan(5);
 });
 
 test('hors du tracé et sans réseau, l’appli y ramène par les sentiers', async ({ page, context }) => {
@@ -885,6 +897,16 @@ test('un tronçon fermé, touché sur la carte, se contourne ; route, argent et 
   await page.getByRole('button', { name: 'Voir sur la carte et en faire une rando' }).click();
   await expect(page.getByRole('button', { name: 'Créer ma rando' })).toBeVisible();
   await expect(page.getByText('contournement').first()).toBeVisible();
+});
+
+test('petit téléphone : les calques se choisissent aussi en rando', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await importer(page, 'a.json', partage({}));
+  await page.getByRole('button', { name: 'En rando', exact: true }).click();
+  await page.getByRole('button', { name: 'Calques' }).click();
+  expect((await page.getByRole('dialog', { name: 'Calques de la carte' }).boundingBox())!.height).toBeGreaterThan(300);
+  await page.getByRole('radio', { name: /OpenHikingMap/ }).click(); // rien ne le recouvre
+  await page.getByRole('button', { name: 'Fermer' }).click();
 });
 
 test('plein soleil : l’appli passe en noir sur blanc, et s’en souvient', async ({ page }) => {

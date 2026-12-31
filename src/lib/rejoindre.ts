@@ -27,7 +27,7 @@ type Allure = Pick<Reglages, 'vitesseKmh' | 'monteeMh'>;
 /** Au-delà, aller au sentier serait déjà du hors-piste. */
 const APPROCHE_M = 300;
 /** Un carrefour à moins que cela du tracé est dessus : le GPX et l'IGN ne passent pas au même mètre. */
-const SUR_TRACE_M = 30;
+const SUR_TRACE_M = 40;
 const MAX_HEURES = 8;
 /** Le plus proche peut être un bout de chemin isolé : on en essaie quelques-uns. */
 const ESSAIS = 6;
@@ -77,13 +77,14 @@ export function rejoindre(
       return [{ k, d, cout: trajets.cout[k]!, total: reste === null ? Infinity : trajets.heures[k]! + reste, reste }];
     });
     if (!arrivees.length) continue;
+    const marche = c!.ecart / 1000 / allure.vitesseKmh;
     const decrit = ({ k, d, reste }: (typeof arrivees)[number]): Retour => {
       const suite = trajets.vers(k)!;
-      if (!suite.length) return { ligne: [position, c!.point], metres: 0, plus: 0, moins: 0, heures: 0, d, jusquAuBut: reste, approche: c!.ecart, route: 0 };
+      if (!suite.length) return { ligne: [position, c!.point], metres: c!.ecart, plus: 0, moins: 0, heures: marche, d, jusquAuBut: reste === null ? null : marche + reste, approche: c!.ecart, route: 0 };
       const b = decrire(reseau, depart, suite, allure);
       const alts = b.altitudes.filter((x) => x !== null);
       const moins = alts.length > 1 ? Math.max(0, Math.round(b.plus - (alts.at(-1)! - alts[0]!))) : 0;
-      return { ligne: [position, ...b.ligne], metres: b.metres, plus: b.plus, moins, heures: b.heures, d, jusquAuBut: reste === null ? null : b.heures + reste, approche: c!.ecart, route: 1 - b.sentiers };
+      return { ligne: [position, ...b.ligne], metres: b.metres + c!.ecart, plus: b.plus, moins, heures: b.heures + marche, d, jusquAuBut: reste === null ? null : b.heures + marche + reste, approche: c!.ecart, route: 1 - b.sentiers };
     };
     const vite = arrivees.reduce((m, x) => (x.cout < m.cout ? x : m));
     const loin = arrivees.reduce((m, x) => (x.total < m.total ? x : m));

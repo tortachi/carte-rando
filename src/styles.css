@@ -59,6 +59,7 @@ label.btn:focus-within { outline: 2px solid var(--encre); outline-offset: 2px; }
 .version { font-size: 13px; }
 .alerte { background: var(--alerte); padding: 8px 10px; border-radius: 6px; }
 .note { color: var(--gris); }
+.serre { margin: 4px 0; }
 progress { width: 100%; }
 .bandeau { margin: 0; padding: 10px; border-radius: 8px; border: 1px solid var(--trait); font-weight: 700; }
 .bandeau { flex: 1; min-width: 0; background: var(--panneau); }
@@ -156,6 +157,9 @@ input[type='date'], input[type='time'], input[type='datetime-local'] { display: 
 .surcarte { position: absolute; left: 10px; right: 64px; top: 10px; z-index: 1001; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; }
 .surcarte > * { pointer-events: auto; }
 .calques { position: absolute; left: 0; top: 0; width: min(330px, calc(100vw - 20px)); max-height: calc(100cqh - 20px); overflow: auto; padding: 10px 14px; border-radius: 10px; background: var(--panneau); color: var(--encre); box-shadow: 0 4px 18px rgb(0 0 0 / 35%); }
+/* En rando sur un petit téléphone, la carte n'est qu'une bande : le panneau passe par-dessus le guidage. */
+@container (max-height: 320px) { .calques { max-height: 70vh; } }
+.zone:has(.calques) { z-index: 4; }
 .calques .ligne { justify-content: space-between; align-items: center; position: sticky; top: -10px; background: var(--panneau); }
 .calques .coche { min-height: 44px; }
 .avisfond { position: absolute; left: 10px; right: 10px; bottom: 24px; z-index: 900; margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--panneau); color: var(--encre); }

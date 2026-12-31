@@ -20,6 +20,7 @@ import { useDessin, type Brouillon } from './hooks/useDessin';
 import { useMiseAJour } from './hooks/useMiseAJour';
 import { useSuivi } from './hooks/useSuivi';
 import { recente } from './lib/etat';
+import type { Releve } from './lib/gps';
 import { relier } from './lib/relier';
 import { CALQUES_PAR_DEFAUT, lireChoix, type CalqueId, type ChoixCalques } from './lib/calques';
 import * as db from './lib/db';
@@ -39,6 +40,8 @@ import { FOND_EN_LIGNE, FOND_MARCHE, fondPour } from './lib/fonds';
 import { REGLAGES_PAR_DEFAUT, type Lieu, type PoiSurTrace, type Position, type Randonnee, type Reglages, type Repere, type Sortie, type Trace } from './types';
 
 type Mode = 'preparer' | 'marche';
+/** Au-delà, la dernière position date d'une autre sortie. */
+const POSITION_AFFICHEE_MS = 48 * 3_600_000;
 const AUCUN_POI: PoiSurTrace[] = [];
 const AUCUN_LIEU: Lieu[] = [];
 const AUCUNE_SORTIE: Sortie[] = [];
@@ -212,6 +215,17 @@ export default function App() {
     setAvisBoussole(avis);
   }, []);
   // Sans position, la carte ne saurait pas autour de quoi tourner.
+  // « Me situer » ramène la carte à la position, même si on l'avait déplacée.
+  useEffect(() => {
+    if (suivi.actif) setSuivre(true);
+  }, [suivi.actif]);
+  /** GPS éteint ou appli rouverte : la dernière position connue, mesurée ou touchée, se voit encore sur la carte. */
+  const affichee = useMemo((): Releve | null => {
+    if (suivi.releve) return suivi.releve;
+    if (suivi.touche) return { position: suivi.touche.position, precision: 0, date: suivi.touche.date, recu: suivi.touche.date };
+    const p = suivi.marchee.at(-1);
+    return p && Date.now() - p.date < POSITION_AFFICHEE_MS ? { position: p.position, precision: p.precision, date: p.date, recu: p.date } : null;
+  }, [suivi.releve, suivi.touche, suivi.marchee]);
   const situe = suivi.actif && suivi.releve !== null;
   useEffect(() => {
     if (!situe) setOrientee(false);
@@ -368,7 +382,7 @@ export default function App() {
               if (boucle) setTrace(boucle);
               else choisirRando(randos.find((r) => r.id === id) ?? null);
             }}
-            releve={suivi.releve}
+            releve={mode === 'marche' ? affichee : suivi.releve}
             enDirect={suivi.actif}
             suivre={suivre || orientee}
             orientee={orientee}

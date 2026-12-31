@@ -65,7 +65,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 
 **En rando (sans réseau)**
 
-- « Me situer » : le GPS s’allume pour s’orienter, puis s’éteint seul après 2 min ou écran éteint. La dernière position reste, avec son âge.
+- « Me situer » : le GPS s’allume pour s’orienter, puis s’éteint seul après 2 min ou écran éteint. La dernière position reste, avec son âge. Sur un aller-retour, l'appli suppose que l'on a avancé, et propose l'autre passage.
 - L'essentiel en premier : état du GPS, temps jusqu'à la nuit, orage, vent, eau, montée, puis les secours. Toucher un repère mène au détail.
 - Hors du tracé (30 m par défaut, après deux relevés GPS de suite) : bandeau, direction du tracé (flèche avec la boussole, ligne sur la carte).
 - Rejoindre le tracé par les sentiers, sans réseau : le plus rapide, et celui qui fait arriver le plus tôt à l’étape, avec distance, montée et temps (`src/lib/rejoindre.ts`).

@@ -75,6 +75,10 @@ interface But {
 }
 
 const SUR_PLACE_M = 300;
+/** Un doigt sur la carte ne vise pas mieux. */
+const DOIGT_M = 100;
+/** Deux passages plus proches que cela ne changent rien aux distances. */
+const PASSAGES_M = 300;
 /** À partir de cette heure, on ne repart plus d'un endroit où l'on doit dormir. */
 const SOIR_H = 16;
 
@@ -83,6 +87,7 @@ const versSecours = () => {
   allerA('nav-secours');
   document.querySelector<HTMLElement>('#nav-secours summary, #nav-secours button')?.focus({ preventScroll: true });
 };
+const km = (d: number) => (d / 1000).toFixed(1).replace('.', ',');
 const aller = (ou: string) => document.getElementById(`nav-${ou}`)?.scrollIntoView({ block: 'start' });
 
 export default function Navigation({ rando, suivi, reglages, surReglages, surModifier, suivre, surRecentrer, orientee = false, surOrienter, surPoser, surCentrer, surProfil, surRetour }: Props) {
@@ -164,7 +169,8 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
   const [ramene, setRamene] = useState(false);
   const perdu = releve ?? touche;
   const eloigne = useMemo(() => (perdu ? projeter(rando.ligne, perdu.position).ecart : 0), [perdu, rando.ligne]);
-  const surSentiers = perdu && eloigne > Math.max(reglages.seuilM, releve?.precision ?? 0);
+  const surSentiers = perdu && eloigne > Math.max(reglages.seuilM, releve?.precision ?? DOIGT_M);
+  const autres = (suivi.passages ?? []).filter((x) => Math.abs(x - suivi.d) > PASSAGES_M).slice(0, 3);
   const vieux = !suivi.actif && dernierLe !== undefined && Date.now() - dernierLe > POSITION_UTILE_MS;
 
   const [exportation, setExportation] = useState('');
@@ -244,12 +250,19 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
         <p className={`bandeau${suivi.hors ? ' hors' : bandeau.startsWith('Sur le tracé') ? ' bon' : ''}`} role={suivi.hors ? 'alert' : 'status'}>{bandeau}</p>
         <button type="button" className="btn urgence" aria-label="SOS : secours et repli" onClick={versSecours}>SOS</button>
       </div>
-      {surSentiers && surRetour && <Rejoindre key={rando.id} rando={rando} reglages={reglages} position={perdu.position} precision={releve?.precision ?? 0} avant={suivi.d} but={{ nom: prochain?.nom ?? 'l’arrivée', d: prochain?.d ?? total }} surRetour={(l) => { setRamene(l !== null); surRetour(l); }} />}
+      {surSentiers && surRetour && <Rejoindre key={rando.id} rando={rando} reglages={reglages} position={perdu.position} le={releve?.recu ?? touche!.date} precision={releve?.precision ?? 0} avant={suivi.d} but={{ nom: prochain?.nom ?? 'l’arrivée', d: prochain?.d ?? total }} surRetour={(l) => { setRamene(l !== null); surRetour(l); }} />}
       {suivi.hors && !(ramene && surSentiers) && suivi.cap !== null && releve && Date.now() - releve.recu < POSITION_VIEILLE_MS && <VersLeTrace cap={suivi.cap} />}
       {suivi.tracePerdue && <p className="alerte" role="status">⚠ Le téléphone est plein : vos positions ne s’enregistrent plus. Libérez de la place.</p>}
       {suivi.actif
-        ? <button type="button" className="btn large" onClick={suivi.arreter}>Éteindre le GPS (seul après 2 min)</button>
+        ? <button type="button" className="btn large" onClick={suivi.arreter}>Éteindre le GPS</button>
         : <button type="button" className="btn main large" onClick={suivi.demarrer}>📍 Me situer</button>}
+      {suivi.actif && <p className="note serre">Il s’éteint seul après 2 min.</p>}
+      {autres.length > 0 && suivi.placer && (
+        <div className="ligne serre" role="group" aria-label="Passage du parcours">
+          <span className="note">Le parcours repasse ici : compté au km {km(suivi.d)}.</span>
+          {autres.map((x) => <button key={x} type="button" className="btn" onClick={() => suivi.placer!(x)}>Plutôt au km {km(x)}</button>)}
+        </div>
+      )}
       {vieux && <p className="note">Distances et temps comptés depuis cette position, avec un départ maintenant.</p>}
       {surPlace && (
         <section className="but" aria-label="Ce soir ici">

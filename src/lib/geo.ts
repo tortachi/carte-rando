@@ -180,6 +180,18 @@ export function situer(ligne: Position[], d: number[], p: Position, avant: numbe
   return plusProche(passages(ligne, d, p, 0, Infinity, TOLERANCE)) ?? global;
 }
 
+/** Toutes les distances où le parcours passe à cet endroit : deux sur un aller-retour. */
+export const passagesIci = (ligne: Position[], d: number[], p: Position): number[] => passages(ligne, d, p, 0, Infinity, 30).map((x) => x.d);
+
+/**
+ * Comme `situer`, après une longue coupure du GPS : on a sans doute avancé. Sur un aller-retour, le prochain passage
+ * devant, s'il est à portée de marche, l'emporte donc sur celui de derrière, même plus proche.
+ */
+export function situerApres(ligne: Position[], d: number[], p: Position, avant: number, porteeM: number): Situation {
+  const devant = passages(ligne, d, p, 0, Infinity, 30).filter((x) => x.d >= avant - 100 && x.d - avant <= porteeM);
+  return devant[0] ?? situer(ligne, d, p, avant);
+}
+
 /** Points espacés d'environ `pas` mètres, extrémités comprises. */
 export function echantillonner(ligne: Position[], pas: number): Position[] {
   if (ligne.length < 2) return ligne.slice();

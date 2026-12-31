@@ -327,7 +327,9 @@ export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, sur
     if (!retour) return;
     const points = retour.map(latlng);
     L.polyline(points, { color: '#fff', weight: 9, opacity: 0.9, interactive: false }).addTo(groupe);
-    L.polyline(points, { color: '#a32015', weight: 5, interactive: false }).addTo(groupe);
+    // Jusqu'au sentier, à vol d'oiseau : aucun chemin connu.
+    L.polyline(points.slice(0, 2), { color: '#a32015', weight: 3, dashArray: '4 8', interactive: false }).addTo(groupe);
+    if (points.length > 2) L.polyline(points.slice(1), { color: '#a32015', weight: 5, interactive: false }).addTo(groupe);
     // Un zoom en cours (250 ms) ramènerait ensuite la carte ailleurs : on le laisse finir.
     const attente = setTimeout(() => carte.current?.fitBounds(L.latLngBounds(points), { padding: [40, 40], maxZoom: 17, animate: false }), 300);
     return () => clearTimeout(attente);
@@ -481,6 +483,8 @@ export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, sur
     const ici = latlng(releve.position);
     L.circle(ici, { radius: releve.precision, weight: 1, color: '#1668d9', fillOpacity: 0.1 }).addTo(groupe);
     L.circleMarker(ici, { radius: 9, color: '#fff', weight: 3, fillColor: enDirect ? '#e8590c' : '#6b6b6b', fillOpacity: 1 }).addTo(groupe);
+    // À chaque fois que l'on se situe, on s'approche de nouveau.
+    if (!enDirect) centre.current = false;
     if (!suivre || !enDirect) return;
     // On s'approche une fois, au premier relevé ; ensuite le zoom choisi à la main est respecté.
     const zoom = carte.current!.getZoom();
