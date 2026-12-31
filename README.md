@@ -6,8 +6,9 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 
 **Préparer (avec réseau)**
 
-- Chercher un itinéraire à l'IGN et parmi les GR d'OpenStreetMap à la fois (« GR 107 », « gr107 »), ou importer un ou plusieurs GPX ;
+- Chercher un itinéraire à l'IGN et parmi les GR d'OpenStreetMap à la fois (« GR 107 », « gr107 »), ou importer un ou plusieurs GPX, KML, KMZ, TCX ou FIT (ou un ZIP qui en contient) ;
   choisir les tracés d'un fichier et les réunir, les trous remplis par un chemin de l'IGN ou signalés.
+- Sur Android, appli installée : ouvrir un tracé reçu par « Partager » → Carte rando. L'iPhone ne le permet pas.
 - Exporter en GPX avec altitudes, refuges, eau et passages délicats, d'un bloc ou un fichier par étape.
   Le GR français d'abord, ses homonymes étrangers dans un volet à part.
   Pour un GR, un lien mène à sa fiche sur gr-infos.com, où l'on peut télécharger une trace (usage privé : rien n'en est recopié).
@@ -253,6 +254,7 @@ src/
     ouPartir.ts       classement par mois et par durée, découpage
     catalogue.ts      fiches préparées par scripts/catalogue.ts
     actualiser.ts     refuges et météo relus avant le départ
+    formats.ts, fit.ts, recus.ts   KML, KMZ, TCX, FIT ; fichiers reçus par « Partager »
     reunir.ts, exportGpx.ts   plusieurs tracés en un seul ; GPX d'une rando ou d'une étape
     elevation.ts, gpx.ts, alertes.ts, fonds.ts, dates.ts, gr.ts
     sources/          ign.ts, waymarked.ts, refuges.ts, bdtopo.ts, lieux.ts (points d'intérêt), sorties.ts (échappatoires)

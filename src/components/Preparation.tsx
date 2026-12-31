@@ -18,8 +18,9 @@ import { extraireProfil, profilDepuisAltitudes, profilIgn } from '../lib/elevati
 import { FOND_HORS_LIGNE, fondPour } from '../lib/fonds';
 import { garderBivouacs, proposerTente } from '../lib/bivouac';
 import { estBivouac, etapesDe, MAX_NUITS_SUR_PLACE, PREFIXE_BIVOUAC, proposerNuits } from '../lib/etapes';
+import { Illisible, lireFichierTrace } from '../lib/formats';
 import { extraire, longueur } from '../lib/geo';
-import { lireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
+import { nomFichier, telechargerFichier } from '../lib/gpx';
 import { lireCatalogue } from '../lib/catalogue';
 import { resituer } from '../lib/fiche';
 import { numeroGr } from '../lib/gr';
@@ -95,6 +96,9 @@ interface Props {
   surDessiner: (base: Trace | null) => void;
   surReprendre: () => void;
   brouillon: boolean;
+  /** Fichiers reçus d'une autre appli, à importer. */
+  recus: File[] | null;
+  surRecusLus: () => void;
   surComparer: (r: [Randonnee, Randonnee] | null) => void;
   surPoser: Poser;
   surCentrer: (p: Position) => void;
@@ -102,6 +106,7 @@ interface Props {
 
 /** Lu d'un bloc en mémoire. Une trace d'un point par seconde pendant dix jours reste au-dessous. */
 const FICHIER_MAX = 50e6;
+const FORMATS_LUS = '.gpx,.kml,.kmz,.tcx,.fit,.zip,.gz,.json,application/gpx+xml,application/json';
 
 export default function Preparation(p: Props) {
   const [texte, setTexte] = useState('');
@@ -166,20 +171,26 @@ export default function Preparation(p: Props) {
     });
 
   const importer = (fichiers: File[]) => {
+    if (!fichiers.length) return setEtat('Aucun fichier reçu. Enregistrez-le sur le téléphone, puis touchez « Importer ».');
     if (fichiers.reduce((s, f) => s + f.size, 0) > FICHIER_MAX) return setEtat('Trop gros : 50 Mo au plus.');
     if (fichiers.length > 1) return importerPlusieurs(fichiers);
     const fichier = fichiers[0]!;
-    void essayer('Lecture du fichier…', 'Fichier illisible, ou sans tracé : il faut un GPX ou une rando partagée.', async () => {
-      const contenu = await fichier.text();
-      if (contenu.trimStart().startsWith('{')) {
-        const rando = await enregistrerRandonnee(lirePartage(contenu));
+    void essayer('Lecture du fichier…', 'Fichier illisible, ou sans tracé : il faut un GPX, KML, KMZ, TCX, FIT ou une rando partagée.', async () => {
+      if (/^\s*\{/.test(await fichier.slice(0, 100).text())) {
+        const rando = await enregistrerRandonnee(lirePartage(await fichier.text()));
         await p.surChangement();
         p.surRando(rando);
         setEtat('Rando reçue. Il reste à télécharger ses cartes.');
       } else {
-        setOuverte({});
-        p.surTrace(lireGpx(contenu, fichier.name.replace(/\.gpx$/i, '')));
-        setEtat('');
+        try {
+          const trace = await lireFichierTrace(fichier);
+          setOuverte({});
+          p.surTrace(trace);
+          setEtat('');
+        } catch (e) {
+          if (!(e instanceof Illisible)) throw e;
+          setEtat(e.message);
+        }
       }
     }, false);
   };
@@ -188,9 +199,9 @@ export default function Preparation(p: Props) {
     void essayer('Lecture des fichiers…', 'Fichiers illisibles.', async () => {
       const lus = await Promise.all(fichiers.map(async (f) => {
         try {
-          return lireGpx(await f.text(), f.name.replace(/\.gpx$/i, ''));
+          return await lireFichierTrace(f);
         } catch (e) {
-          noter('lecture d’un GPX', e);
+          noter('lecture d’un tracé', e);
           return f.name;
         }
       }));
@@ -200,8 +211,18 @@ export default function Preparation(p: Props) {
         setOuverte({});
         p.surTrace(rassembler(traces));
       }
-      setEtat(rates.length ? `Non lu${rates.length > 1 ? 's' : ''}, il faut un GPX : ${rates.join(', ')}.` : '');
+      setEtat(rates.length ? `Non lu${rates.length > 1 ? 's' : ''}, il faut un GPX, KML, KMZ, TCX ou FIT : ${rates.join(', ')}.` : '');
     }, false);
+
+  // Reçu par « Partager » (Android) : lu une fois, comme un import.
+  const { recus, surRecusLus } = p;
+  const lireRecus = useRef(importer);
+  lireRecus.current = importer;
+  useEffect(() => {
+    if (!recus) return;
+    surRecusLus();
+    lireRecus.current(recus);
+  }, [recus, surRecusLus]);
 
   const { duree } = p.reglages;
   // Un numéro de GR désigne un itinéraire précis : rien à trier.
@@ -275,8 +296,8 @@ export default function Preparation(p: Props) {
           <div className="entrees">
             <label className="entree">
               <Icone nom="importer" />
-              <span><strong>Importer</strong><small>Un ou plusieurs GPX, ou partage</small></span>
-              <input type="file" multiple accept=".gpx,.json,application/gpx+xml,application/json" className="masque" onChange={(e) => {
+              <span><strong>Importer</strong><small>GPX, KML, FIT… ou partage</small></span>
+              <input type="file" multiple accept={FORMATS_LUS} className="masque" onChange={(e) => {
                 const fichiers = [...(e.target.files ?? [])]; // copiés avant de vider le champ
                 e.target.value = ''; // sinon, rechoisir le même fichier ne ferait rien
                 if (fichiers.length) importer(fichiers);

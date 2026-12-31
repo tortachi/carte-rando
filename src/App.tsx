@@ -17,6 +17,7 @@ import * as db from './lib/db';
 import { useFigee } from './hooks/useFigee';
 import { autoriserBoussole } from './lib/boussole';
 import { noter, noterDans } from './lib/erreurs';
+import { PARAMETRE_RECU, prendreRecus } from './lib/recus';
 import { contientLien, LIEN_ABIME, lireLien } from './lib/lien';
 import { assainir } from './lib/partage';
 import { demanderSansRando, sansRando } from './lib/relance';
@@ -84,6 +85,10 @@ export default function App() {
       return 'abime' as const;
     }
   });
+  /** L'appli s'ouvre pour un fichier envoyé par « Partager » (Android). */
+  const [partage] = useState(() => new URLSearchParams(location.search).has(PARAMETRE_RECU));
+  const [recus, setRecus] = useState<File[] | null>(null);
+  const surRecusLus = useCallback(() => setRecus(null), []);
   const [avisLien, setAvisLien] = useState(recu === 'abime');
 
   /** Écriture sans attente : un échec est dit, jamais passé sous silence. */
@@ -120,6 +125,10 @@ export default function App() {
       }
       // La rando en cours et le mode restent notés : on les retrouve à la prochaine ouverture.
       if (recu && recu !== 'abime') return setTrace(recu);
+      if (partage) {
+        history.replaceState(null, '', location.pathname);
+        return setRecus(await prendreRecus());
+      }
       const id = await db.lireValeur<string>('active');
       const gardee = id ? await db.lireRandonnee(id) : undefined;
       const active = gardee && assainir(gardee);
@@ -132,7 +141,7 @@ export default function App() {
       setPanne(true);
     });
     return () => clearTimeout(attente);
-  }, [recharger, recu]);
+  }, [recharger, recu, partage]);
 
   // Un lien touché alors que l'appli est déjà ouverte. Le tracé à la main est gardé ; le GPS, lui, s'arrêterait.
   const enSuivi = suivi.actif;
@@ -347,6 +356,8 @@ export default function App() {
               surDessiner={dessin.commencer}
               surReprendre={() => void dessin.reprendre().then((position) => position && setCentre({ position }))}
               brouillon={brouillon}
+              recus={recus}
+              surRecusLus={surRecusLus}
               surComparer={setComparees}
               trace={trace}
               rando={rando}

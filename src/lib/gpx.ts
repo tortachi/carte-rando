@@ -12,46 +12,63 @@ export const altitudesSures = (a: (number | null)[]): (number | null)[] | undefi
 
 const cle = (p: Position): string => `${p[0]},${p[1]}`;
 
+/** 85° : limite des cartes en projection Web Mercator. */
+export const surCarte = ([lon, lat]: Position): boolean => Math.abs(lon) <= 180 && Math.abs(lat) <= 85;
+
+/** Un tracé tel que le fichier le décrit : ses segments, coupés aux pauses. */
+export interface Groupe {
+  nom?: string | undefined;
+  debut?: number | undefined;
+  segments: { p: Position; alt: number | null }[][];
+}
+
+/** Assemble les tracés lus, quel que soit le format du fichier. */
+export function versTrace(groupes: Groupe[], nomParDefaut: string, points: NonNullable<Trace['points']> = []): Trace {
+  const altitudes = new Map<string, number>();
+  const lus = groupes.map((g) => ({
+    ...g,
+    lignes: g.segments.map((s) => s.filter(({ p }) => surCarte(p)).map(({ p, alt }) => {
+      if (alt !== null && Number.isFinite(alt)) altitudes.set(cle(p), alt);
+      return p;
+    })),
+  }));
+  const morceaux = chainerDansLOrdre(lus.flatMap((g) => g.lignes), 500);
+  if (!morceaux.length) throw new Error('Aucun tracé dans ce fichier.');
+  const hauteurs = (ligne: Position[]) => altitudesSures(ligne.map((p) => altitudes.get(cle(p)) ?? null));
+  // Une pause coupe une trace en segments : raccordés, ils ne font qu'un tracé.
+  const troncons = lus.flatMap((g, i): Troncon[] => {
+    const titre = g.nom || (lus.length > 1 ? `${nomParDefaut}, tracé ${i + 1}` : nomParDefaut);
+    const parties = chainerDansLOrdre(g.lignes, 500, true);
+    return parties.map((ligne, k) => ({ nom: parties.length > 1 ? `${titre} (${k + 1})` : titre, ligne, altitudes: hauteurs(ligne), ...(Number.isFinite(g.debut) ? { debut: g.debut } : {}) }));
+  });
+  const nom = groupes.find((g) => g.nom)?.nom ?? nomParDefaut;
+  return { nom, source: 'gpx', morceaux, altitudes: hauteurs(morceaux[0]!), troncons, ...(points.length ? { points } : {}) };
+}
+
+const nombre = (s: string | null | undefined): number => Number.parseFloat(s ?? '');
+const position = (e: Element): Position => [nombre(e.getAttribute('lon')), nombre(e.getAttribute('lat'))];
+
 export function lireGpx(texte: string, nomParDefaut: string): Trace {
   const doc = new DOMParser().parseFromString(texte, 'application/xml');
   if (doc.getElementsByTagName('parsererror').length) throw new Error('Fichier GPX illisible.');
-  const altitudes = new Map<string, number>();
+  const lireSegment = (segment: Element) =>
+    [...segment.querySelectorAll('trkpt, rtept')].map((pt) => ({ p: position(pt), alt: nombre(pt.querySelector('ele')?.textContent) }));
   // Certains logiciels écrivent le même parcours deux fois, en trace et en route : la trace suffit.
-  const segments = doc.querySelector('trkseg trkpt') ? 'trkseg' : 'rte';
-  const lus = [...doc.querySelectorAll(segments)].map((segment) => ({ segment, ligne:
-    [...segment.querySelectorAll('trkpt, rtept')].flatMap((pt): Position[] => {
-      const lon = Number.parseFloat(pt.getAttribute('lon') ?? '');
-      const lat = Number.parseFloat(pt.getAttribute('lat') ?? '');
-      // 85° : limite des cartes en projection Web Mercator.
-      if (!(Math.abs(lon) <= 180 && Math.abs(lat) <= 85)) return [];
-      const alt = Number.parseFloat(pt.querySelector('ele')?.textContent ?? '');
-      if (Number.isFinite(alt)) altitudes.set(cle([lon, lat]), alt);
-      return [[lon, lat]];
-    }),
+  const traces = [...doc.querySelectorAll(doc.querySelector('trkseg trkpt') ? 'trk' : 'rte')];
+  const groupes = traces.map((trace): Groupe => ({
+    nom: trace.querySelector(':scope > name')?.textContent?.trim(),
+    debut: Date.parse(trace.querySelector('trkpt > time')?.textContent ?? ''),
+    segments: trace.localName === 'rte' ? [lireSegment(trace)] : [...trace.querySelectorAll('trkseg')].map(lireSegment),
   }));
-  const morceaux = chainerDansLOrdre(lus.map((x) => x.ligne), 500);
-  if (!morceaux.length) throw new Error('Aucun tracé dans ce fichier.');
-  const nom = doc.querySelector('trk > name, rte > name')?.textContent?.trim() || nomParDefaut;
-  const hauteurs = (ligne: Position[]) => altitudesSures(ligne.map((p) => altitudes.get(cle(p)) ?? null));
-  // Une pause coupe une trace en segments : raccordés, ils ne font qu'un tracé.
-  const traces = [...new Set(lus.map(({ segment }) => (segments === 'rte' ? segment : segment.parentElement!)))];
-  const troncons = traces.flatMap((trace, i): Troncon[] => {
-    const titre = trace.querySelector(':scope > name')?.textContent?.trim() || (traces.length > 1 ? `${nomParDefaut}, tracé ${i + 1}` : nomParDefaut);
-    const debut = Date.parse(trace.querySelector('trkpt > time')?.textContent ?? '');
-    const parties = chainerDansLOrdre(lus.filter(({ segment }) => segment === trace || segment.parentElement === trace).map((x) => x.ligne), 500, true);
-    return parties.map((ligne, k) => ({ nom: parties.length > 1 ? `${titre} (${k + 1})` : titre, ligne, altitudes: hauteurs(ligne), ...(Number.isFinite(debut) ? { debut } : {}) }));
-  });
   const points = [...doc.querySelectorAll('gpx > wpt')].slice(0, MAX_REPERES).flatMap((pt) => {
-    const [lon, lat] = [Number.parseFloat(pt.getAttribute('lon') ?? ''), Number.parseFloat(pt.getAttribute('lat') ?? '')];
-    if (!(Math.abs(lon) <= 180 && Math.abs(lat) <= 85)) return [];
-    if (pt.querySelector('src')?.textContent === LIEU_AJOUTE) return [];
+    if (!surCarte(position(pt)) || pt.querySelector('src')?.textContent === LIEU_AJOUTE) return [];
     const lire = (balise: string) => pt.querySelector(balise)?.textContent?.trim() || undefined;
     const type = typeDepuisNom(lire('type'));
     const titre = lire('name') ?? '';
     // Un repère sans note porte le nom de son type : inutile de le répéter.
-    return [{ position: [lon, lat] as Position, type, note: titre === lire('type') && type !== 'note' ? '' : titre }];
+    return [{ position: position(pt), type, note: titre === lire('type') && type !== 'note' ? '' : titre }];
   });
-  return { nom, source: 'gpx', morceaux, altitudes: hauteurs(morceaux[0]!), troncons, ...(points.length ? { points } : {}) };
+  return versTrace(groupes, nomParDefaut, points);
 }
 
 const echapper = (s: string): string =>
