@@ -416,3 +416,30 @@ test('alertes du jour lues, puis gardées sans réseau ; parkings et alpages du 
   await expect(page.getByRole('button', { name: 'En rando', exact: true })).toBeInViewport();
   await photo(page, 'alertes');
 });
+
+test('relief et pentes gardés s’affichent sans réseau ; leurs trous sont signalés', async ({ page, context }) => {
+  const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
+  await context.route((u) => u.hostname === 'data.geopf.fr' && /GetTile/i.test(u.search), (r) => r.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: image }));
+  await importer(page, 'a.json', partage({ ligne: [[6.8, 45.4], [6.803, 45.402]] }));
+  await page.locator('#prep-cartes').evaluate((b) => (b.closest('details') ?? b.querySelector('details'))!.setAttribute('open', ''));
+  await page.getByRole('button', { name: 'Télécharger Pentes IGN' }).click();
+  await expect(page.getByRole('button', { name: 'Supprimer Pentes IGN' })).toBeVisible({ timeout: 15_000 });
+  // Coupé pour de bon : seules les images gardées peuvent s'afficher.
+  await context.route((u) => u.hostname === 'data.geopf.fr', (r) => r.abort());
+  await page.getByRole('button', { name: 'Calques', exact: true }).click();
+  await page.getByRole('checkbox', { name: /Pentes IGN/ }).check();
+  await expect(page.locator('.leaflet-tile[src^="blob:"]').first()).toBeAttached();
+  await page.getByRole('checkbox', { name: /Relief LiDAR/ }).check();
+  await expect(page.getByText(/⚠ (Relief incomplet|Pentes IGN incomplètes) ici/)).toBeVisible();
+  await page.getByRole('checkbox', { name: /Relief LiDAR/ }).uncheck();
+  await page.getByRole('checkbox', { name: /Pentes IGN/ }).uncheck();
+  await expect(page.getByText(/incompl.tes? ici/)).toHaveCount(0);
+});
+
+test('deux GPX choisis ensemble se réunissent en une rando', async ({ page }) => {
+  const jour = (nom: string, de: number) => ({ name: `${nom}.gpx`, mimeType: 'application/gpx+xml', buffer: Buffer.from(`<gpx><trk><trkseg>${[0, 1, 2, 3, 4, 5].map((i) => `<trkpt lat="45" lon="${6 + (de + i) / 100}"/>`).join('')}</trkseg></trk></gpx>`) });
+  await page.locator('input[accept*=".gpx"]').setInputFiles([jour('jour 2', 7), jour('jour 1', 0)]);
+  await page.getByRole('button', { name: 'Réunir 2 tracés' }).click();
+  await expect(page.getByText(/2 tracés réunis.*ligne droite de 1,6 km après « jour 1 »/)).toBeVisible();
+  await expect(page.getByText('9,4 km', { exact: true })).toBeVisible();
+});

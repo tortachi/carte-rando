@@ -43,10 +43,16 @@ export const FOND_MARCHE: Fond = {
   zoomMax: Math.min(FOND_HORS_LIGNE.zoomMax, ZOOMS.at(-1)!),
 };
 
-/** Carte officielle des pentes, à voir par-dessus le fond quand il y a du réseau. */
+/** Relief ombré de l'IGN d'après le LiDAR : barres, ravins et vieux chemins, sans la végétation. Niveau 16 : 1,7 m par point. */
+export const CALQUE_RELIEF = {
+  url: 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=IGNF_LIDAR-HD_MNT_ELEVATION.ELEVATIONGRIDCOVERAGE.SHADOW&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM_0_18&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',
+  zoomMax: 16,
+};
+
+/** Carte officielle des pentes, à voir par-dessus le fond. Au niveau 15, un point tous les 3,3 m : plus fin que le relief dont elle vient. */
 export const CALQUE_PENTES = {
   url: 'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=GEOGRAPHICALGRIDSYSTEMS.SLOPES.MOUNTAIN&STYLE=normal&FORMAT=image/png&TILEMATRIXSET=PM_0_16&TILEMATRIX={z}&TILEROW={y}&TILECOL={x}',
-  zoomMax: 16,
+  zoomMax: 15,
 };
 
 /** Loin de la France, l'appli dessine la carte elle-même, deux fois plus fine : le dernier niveau de zoom est inutile. */

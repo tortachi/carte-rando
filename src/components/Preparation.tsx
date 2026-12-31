@@ -10,18 +10,16 @@ import { direAvalanches } from '../lib/avisDuJour';
 import { aujourdHui } from '../lib/dates';
 import { useFigee } from '../hooks/useFigee';
 import { noter, noterDans } from '../lib/erreurs';
-import { auPlus } from '../lib/http';
-import { compterManquantes, tuilesPour } from '../lib/cartes';
-import { garderReserve, type Reserve } from '../lib/reserve';
+import { assezDePlace, compterManquantes, direBilan, direPoids, telechargerLot, tuilesPour } from '../lib/cartes';
 import { useBulletins } from '../hooks/useBulletins';
 import { useEcranAllume } from '../hooks/useEcranAllume';
-import { associerTuiles, enregistrerRandonnee, enregistrerTuile, lireRelief, modifierRandonnee, supprimerCartes, tuilePresente } from '../lib/db';
+import { enregistrerRandonnee, lireRelief, modifierRandonnee, supprimerCartes } from '../lib/db';
 import { extraireProfil, profilDepuisAltitudes, profilIgn } from '../lib/elevation';
 import { FOND_HORS_LIGNE, fondPour } from '../lib/fonds';
 import { garderBivouacs, proposerTente } from '../lib/bivouac';
 import { estBivouac, etapesDe, MAX_NUITS_SUR_PLACE, PREFIXE_BIVOUAC, proposerNuits } from '../lib/etapes';
 import { extraire, longueur } from '../lib/geo';
-import { ecrireGpx, lireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
+import { lireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
 import { lireCatalogue } from '../lib/catalogue';
 import { resituer } from '../lib/fiche';
 import { numeroGr } from '../lib/gr';
@@ -32,7 +30,8 @@ import { chercherPentes } from '../lib/pentes';
 import { perimes } from '../lib/ravitaillement';
 import type { Relief } from '../lib/relief';
 import { direInstant, rappel } from '../lib/prevenir';
-import { reperesDuGpx, versGpx } from '../lib/reperes';
+import { reperesDuGpx } from '../lib/reperes';
+import { rassembler } from '../lib/reunir';
 import { MASSIFS, massifDe } from '../lib/massifs';
 import { LONG_M } from '../lib/mesGr';
 import { nuitees, resumer } from '../lib/reservations';
@@ -42,16 +41,18 @@ import { traceIgn, type Resultat } from '../lib/sources/ign';
 import { hebergementsLeLong, vientDeLIgn } from '../lib/sources/logements';
 import { traceWaymarked } from '../lib/sources/waymarked';
 import { denivele, formaterDistance } from '../lib/temps';
-import { cleTuile, creerPool, MAX_TUILES, OCTETS_PAR_TUILE, telecharger } from '../lib/tiles';
+import { MAX_TUILES, OCTETS_PAR_TUILE } from '../lib/tiles';
 import type { Reglages } from '../types';
 import Acces from './Acces';
 import { AjouterBivouac, InterditsLocaux, AvisBivouac } from './Bivouac';
 import Difficulte from './Difficulte';
 import MesGr, { AvancementGr } from './MesGr';
 import Nourriture from './Nourriture';
+import CalquesHors from './CalquesHors';
 import Comparer from './Comparer';
 import Decoupage from './Decoupage';
 import Etapes from './Etapes';
+import ExportGpx from './ExportGpx';
 import FichePapier from './FichePapier';
 import FicheRefuge from './FicheRefuge';
 import LienGr from './LienGr';
@@ -68,6 +69,7 @@ import Reperes, { type Poser } from './Reperes';
 import Reservations from './Reservations';
 import Sac from './Sac';
 import Troupeaux from './Troupeaux';
+import Troncons from './Troncons';
 import Voiture from './Voiture';
 import Sauvegarde from './Sauvegarde';
 import Sources from './Sources';
@@ -163,8 +165,10 @@ export default function Preparation(p: Props) {
       setEtat('');
     });
 
-  const importer = (fichier: File) => {
-    if (fichier.size > FICHIER_MAX) return setEtat('Fichier trop gros : 50 Mo au plus.');
+  const importer = (fichiers: File[]) => {
+    if (fichiers.reduce((s, f) => s + f.size, 0) > FICHIER_MAX) return setEtat('Trop gros : 50 Mo au plus.');
+    if (fichiers.length > 1) return importerPlusieurs(fichiers);
+    const fichier = fichiers[0]!;
     void essayer('Lecture du fichier…', 'Fichier illisible, ou sans tracé : il faut un GPX ou une rando partagée.', async () => {
       const contenu = await fichier.text();
       if (contenu.trimStart().startsWith('{')) {
@@ -179,6 +183,25 @@ export default function Preparation(p: Props) {
       }
     }, false);
   };
+
+  const importerPlusieurs = (fichiers: File[]) =>
+    void essayer('Lecture des fichiers…', 'Fichiers illisibles.', async () => {
+      const lus = await Promise.all(fichiers.map(async (f) => {
+        try {
+          return lireGpx(await f.text(), f.name.replace(/\.gpx$/i, ''));
+        } catch (e) {
+          noter('lecture d’un GPX', e);
+          return f.name;
+        }
+      }));
+      const rates = lus.filter((x) => typeof x === 'string');
+      const traces = lus.filter((x) => typeof x !== 'string');
+      if (traces.length) {
+        setOuverte({});
+        p.surTrace(rassembler(traces));
+      }
+      setEtat(rates.length ? `Non lu${rates.length > 1 ? 's' : ''}, il faut un GPX : ${rates.join(', ')}.` : '');
+    }, false);
 
   const { duree } = p.reglages;
   // Un numéro de GR désigne un itinéraire précis : rien à trier.
@@ -252,11 +275,11 @@ export default function Preparation(p: Props) {
           <div className="entrees">
             <label className="entree">
               <Icone nom="importer" />
-              <span><strong>Importer</strong><small>GPX ou partage</small></span>
-              <input type="file" accept=".gpx,.json,application/gpx+xml,application/json" className="masque" onChange={(e) => {
-                const fichier = e.target.files?.[0];
+              <span><strong>Importer</strong><small>Un ou plusieurs GPX, ou partage</small></span>
+              <input type="file" multiple accept=".gpx,.json,application/gpx+xml,application/json" className="masque" onChange={(e) => {
+                const fichiers = [...(e.target.files ?? [])]; // copiés avant de vider le champ
                 e.target.value = ''; // sinon, rechoisir le même fichier ne ferait rien
-                if (fichier) importer(fichier);
+                if (fichiers.length) importer(fichiers);
               }} />
             </label>
             {resultats.length === 0 && (
@@ -395,6 +418,7 @@ function Apercu({ trace, ouverte, reglages, surDessiner, surTrace, surRando, sur
       {ecarte > 500 && (
         <p className="alerte">{formaterDistance(ecarte)} ne se raccordent pas au tracé principal (variantes ou trous) et sont laissés de côté. Vérifiez-le sur la carte.</p>
       )}
+      {(trace.troncons?.length ?? 0) > 1 && <Troncons trace={trace} ouvert={ecarte > 500} surTrace={surTrace} setEtat={setEtat} />}
       {ouverte.gr && total > LONG_M && (
         <AvancementGr
           gr={ouverte.gr} ligne={ligne} total={total} reprendre={ouverte.reprendre ?? false}
@@ -427,10 +451,6 @@ function Apercu({ trace, ouverte, reglages, surDessiner, surTrace, surRando, sur
   );
 }
 
-const mo = (n: number) => (n >= 1e9 ? `${(n / 1e9).toFixed(1).replace('.', ',')} Go` : `${Math.ceil(n / 1e6)} Mo`);
-/** Place laissée à la trace marchée et aux photos. */
-const MARGE_OCTETS = 20e6;
-
 function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChangement, surSupprimer, surPartir, surPoser, surCentrer }: Props & { rando: Randonnee }) {
   const total = useMemo(() => longueur(rando.ligne), [rando.ligne]);
   const fond = useMemo(() => fondPour(FOND_HORS_LIGNE, rando.ligne), [rando.ligne]);
@@ -440,6 +460,7 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
   const octets = monde ? OCTETS_PAR_TUILE_MONDE : OCTETS_PAR_TUILE;
   const [cartes, setCartes] = useState('');
   const [avance, setAvance] = useState<number | null>(null);
+  const [calquesEnCours, setCalquesEnCours] = useState(false);
   const [arret, setArret] = useState<AbortController | null>(null);
   useEcranAllume(arret !== null);
   const { plus, moins } = denivele(rando.profil.map((x) => x.alt));
@@ -631,49 +652,16 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
     }
   }
 
-  /** Faux si la place manque et que l'on renonce ; sans réponse du téléphone, on essaie. */
-  async function assezDePlace(): Promise<boolean> {
-    try {
-      const { usage = 0, quota } = (await navigator.storage?.estimate?.()) ?? {};
-      const besoin = (await compterManquantes(gabarit, tuiles)) * octets;
-      if (!quota || quota - usage > besoin + MARGE_OCTETS) return true;
-      return confirm(`Il manque sans doute de la place : ${mo(besoin)} à télécharger, ${mo(Math.max(0, quota - usage))} libres. Télécharger quand même ?`);
-    } catch (e) {
-      noter('place libre', e);
-      return true;
-    }
-  }
-
   async function telechargerCartes() {
     const controle = new AbortController();
     setArret(controle); // d'abord : un second appui ne doit pas lancer deux téléchargements
     // Tout est dans le « try » : une préparation ratée laisserait sinon les boutons bloqués.
-    let reserve: Reserve | undefined;
-    let pool: ReturnType<typeof creerPool> | undefined;
     try {
-      if (!(await assezDePlace())) return;
+      if (!(await assezDePlace(gabarit, tuiles, octets))) return;
       setCartes('');
       setAvance(0);
-      // Firefox pose la question à l'utilisateur : le téléchargement n'attend pas sa réponse indéfiniment.
-      await auPlus(10_000, navigator.storage?.persist?.().catch(() => false) ?? Promise.resolve(false), false);
-      reserve = await garderReserve();
-      pool = creerPool();
-      controle.signal.addEventListener('abort', pool.fermer);
-      if (!reserve.tenue) {
-        setCartes('Plus de place sur le téléphone. Libérez-en, puis relancez.');
-        return;
-      }
-      await associerTuiles(rando.id, tuiles.map((t) => cleTuile(gabarit, t)));
-      const bilan = await telecharger(tuiles, {
-        gabarit,
-        obtenir: pool.obtenir,
-        presente: tuilePresente,
-        surPlein: reserve.rendre,
-        enregistrer: (t, cle, blob) => enregistrerTuile(gabarit, t, cle, blob),
-        progres: (n) => (n % 10 === 0 || n === tuiles.length) && setAvance(n),
-        signal: controle.signal,
-      });
-      await reserve.rendre();
+      const bilan = await telechargerLot(rando.id, gabarit, tuiles, controle.signal, setAvance);
+      if (!bilan) return setCartes(direBilan(null, tuiles.length));
       // Relue : les nuits ont pu changer pendant le téléchargement.
       const maj = await modifierRandonnee(rando.id, ({ releves }) => ({ cartes: bilan.faites === tuiles.length, releves: { ...releves, cartes: Date.now() } }));
       if (maj) {
@@ -681,17 +669,11 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
         surRando(maj);
       }
       if (!controle.signal.aborted) void rafraichir(); // dernière occasion avant de partir : refuges et météo du jour
-      setCartes(
-        bilan.faites === tuiles.length
-          ? `✓ Cartes complètes : utilisables sans réseau.${bilan.absentes ? ` (${bilan.absentes} image(s) introuvable(s) chez le fournisseur.)` : ''}`
-          : `${bilan.plein ? 'Plus de place sur le téléphone. ' : ''}Incomplet : il manque ${tuiles.length - bilan.faites} images sur ${tuiles.length}. Relancez pour compléter.`,
-      );
+      setCartes(direBilan(bilan, tuiles.length));
     } catch (e) {
       noter('téléchargement des cartes', e);
       setCartes('Téléchargement interrompu : le téléphone manque peut-être de place. Relancez pour compléter.');
     } finally {
-      pool?.fermer();
-      await reserve?.rendre().catch(noterDans('réserve de place'));
       setAvance(null);
       setArret(null);
     }
@@ -730,14 +712,14 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
     void navigator.storage?.estimate?.().then(({ usage, quota }) => {
       if (usage === undefined || !quota) return;
       // Chrome annonce « occupé + un nombre rond de Gio », jusqu'à 10, même téléphone plein : ce chiffre tromperait.
-      const libre = (quota - usage) % 2 ** 30 === 0 ? '' : ` ; encore ${mo(Math.max(0, quota - usage))} au plus`;
-      setPlace(`L’appli occupe ${mo(usage)}${libre}.`);
+      const libre = (quota - usage) % 2 ** 30 === 0 ? '' : ` ; encore ${direPoids(Math.max(0, quota - usage))} au plus`;
+      setPlace(`L’appli occupe ${direPoids(usage)}${libre}.`);
     }).catch(() => {});
   }, [arret, cartes, rando.cartes]);
 
   return (
     <>
-      <button type="button" className="btn" onClick={() => surRando(null)} disabled={arret !== null}>← Mes randos</button>
+      <button type="button" className="btn" onClick={() => surRando(null)} disabled={arret !== null || calquesEnCours}>← Mes randos</button>
       <h2>{rando.nom}</h2>
       {rando.profil.some((x) => x.alt !== null)
         ? (
@@ -804,7 +786,7 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
         </div>
         <Etapes rando={rando} reglages={reglages} relief={relief} />
       </Partie>
-      <Partie rando={rando.id} id="prep-cartes" icone="carte" titre="Cartes hors ligne" resume={avance !== null ? `téléchargement, ${Math.floor((100 * avance) / tuiles.length)} %` : manquantes === null ? undefined : manquantes === 0 ? '✓ sur le téléphone' : `${presentes ? 'incomplètes' : 'pas téléchargées'}, ${mo(manquantes * octets)}`} alerte={!arret && presentes > 0 && !!manquantes}>
+      <Partie rando={rando.id} id="prep-cartes" icone="carte" titre="Cartes hors ligne" resume={avance !== null ? `téléchargement, ${Math.floor((100 * avance) / tuiles.length)} %` : manquantes === null ? undefined : manquantes === 0 ? '✓ sur le téléphone' : `${presentes ? 'incomplètes' : 'pas téléchargées'}, ${direPoids(manquantes * octets)}`} alerte={!arret && presentes > 0 && !!manquantes}>
         <p>{tuiles.length} images, environ {Math.ceil((tuiles.length * octets) / 1e6)} Mo.{!arret && manquantes === 0 && ' ✓ Toutes sur le téléphone.'}{place && <small className="note"> {place}</small>}</p>
         {!arret && !cartes && manquantes !== null && manquantes > 0 && (rando.cartes !== undefined || presentes > tuiles.length / 10) && (
           <p className="alerte" role="status">⚠ {presentes ? `${presentes} images sur ${tuiles.length}` : 'Les cartes ne'} sont {presentes ? '' : 'pas '}sur le téléphone : la carte aura des trous. Relancez le téléchargement.</p>
@@ -814,13 +796,14 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
           <p className="alerte">Trop grand (maximum {maxTuiles} images). Réduisez la portion.</p>
         ) : (
           <div className="ligne">
-            <button type="button" className="btn main" onClick={() => void telechargerCartes()} disabled={arret !== null}>Télécharger les cartes</button>
+            <button type="button" className="btn main" onClick={() => void telechargerCartes()} disabled={arret !== null || calquesEnCours}>Télécharger les cartes</button>
             {!arret && (rando.cartes !== undefined || cartes !== '' || presentes > tuiles.length / 10) && <button type="button" className="btn" onClick={() => void retirerCartes()}>Supprimer les cartes</button>}
             {arret && <button type="button" className="btn" onClick={() => arret.abort()}>Arrêter</button>}
           </div>
         )}
         {avance !== null && <><progress max={tuiles.length} value={avance} /><p>{avance} / {tuiles.length}</p></>}
         {cartes && <p role="status">{cartes}</p>}
+        <CalquesHors rando={rando} occupe={arret !== null} surOccupe={setCalquesEnCours} />
       </Partie>
       <Partie rando={rando.id} id="prep-chemin" icone="chemin" titre="En chemin" resume={[rando.lieux && `${rando.lieux.length} lieux`, achats === 'lecture' ? 'lecture des commerces…' : rando.commerces ? `${rando.commerces.length} commerces` : achats === 'echec' && 'commerces non lus'].filter(Boolean).join(', ') || 'pas encore lu'}>
         <h4 id="prep-lieux">À voir, et points d’eau</h4>
@@ -864,14 +847,13 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
       <div id="prep-acces"><Acces rando={rando} reglages={reglages} total={total} surCreer={ouvrirNouvelle} /><Voiture rando={rando} etat={garer} surLire={() => void lireParkings()} /></div>
       <div id="prep-sac"><Sac rando={rando} reglages={reglages} surModifier={modifier} /></div>
       <Partie rando={rando.id} id="prep-fichiers" icone="fichier" titre="Fichiers et sources" resume="variante, GPX, imprimer, partager, retirer">
-        <button type="button" className="btn" disabled={arret !== null} onClick={() => surDessiner({ nom: rando.nom.replace(/ \([\d\s,.]+ k?m\)$/, ''), source: rando.origine?.source ?? 'gpx', morceaux: [rando.ligne], ...(rando.gr ? { ref: `GR ${rando.gr}` } : {}) })}><Icone nom="tracer" />Faire une variante</button>
+        <button type="button" className="btn" disabled={arret !== null || calquesEnCours} onClick={() => surDessiner({ nom: rando.nom.replace(/ \([\d\s,.]+ k?m\)$/, ''), source: rando.origine?.source ?? 'gpx', morceaux: [rando.ligne], ...(rando.gr ? { ref: `GR ${rando.gr}` } : {}) })}><Icone nom="tracer" />Faire une variante</button>
         <LienGr numero={rando.gr ?? numeroGr(rando.nom)} />
-
+        <ExportGpx rando={rando} etapes={etapes} />
         <div className="ligne">
-          <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.gpx`, ecrireGpx(rando.nom, [rando.ligne], undefined, versGpx(rando.reperes)))}>Exporter en GPX</button>
           <button type="button" className="btn" onClick={() => window.print()}>Imprimer la fiche</button>
           <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.rando.json`, ecrirePartage(rando), 'application/json')}>Partager par fichier</button>
-          <button type="button" className="btn" disabled={arret !== null} onClick={() => confirm('Retirer cette rando, ses cartes et son carnet de photos du téléphone ?') && void surSupprimer(rando.id).catch((e) => {
+          <button type="button" className="btn" disabled={arret !== null || calquesEnCours} onClick={() => confirm('Retirer cette rando, ses cartes et son carnet de photos du téléphone ?') && void surSupprimer(rando.id).catch((e) => {
             noter('retirer une rando', e);
             setActu('Suppression incomplète. Réessayez.');
           })}>Retirer</button>

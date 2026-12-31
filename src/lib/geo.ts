@@ -191,7 +191,7 @@ export function echantillonner(ligne: Position[], pas: number): Position[] {
  * Raccorde des tronçons donnés dans l'ordre de marche (GPX, Waymarked Trails).
  * Un trou de plus de `tolerance` mètres ouvre un nouveau morceau : aucun chemin n'est inventé.
  */
-export function chainerDansLOrdre(troncons: Position[][], tolerance = 60): Position[][] {
+export function chainerDansLOrdre(troncons: Position[][], tolerance = 60, ordreDuFichier = false): Position[][] {
   const morceaux: Position[][] = [];
   let courant: Position[] | null = null;
   let raccords = 0;
@@ -227,7 +227,7 @@ export function chainerDansLOrdre(troncons: Position[][], tolerance = 60): Posit
     raccords++;
   }
   if (courant) morceaux.push(courant);
-  return morceaux.sort((a, b) => longueur(b) - longueur(a));
+  return ordreDuFichier ? morceaux : morceaux.sort((a, b) => longueur(b) - longueur(a));
 }
 
 /**

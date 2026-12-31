@@ -6,10 +6,12 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 
 **Préparer (avec réseau)**
 
-- Chercher un itinéraire à l'IGN et parmi les GR d'OpenStreetMap à la fois (« GR 107 », « gr107 »), ou importer un GPX.
+- Chercher un itinéraire à l'IGN et parmi les GR d'OpenStreetMap à la fois (« GR 107 », « gr107 »), ou importer un ou plusieurs GPX ;
+  choisir les tracés d'un fichier et les réunir, les trous remplis par un chemin de l'IGN ou signalés.
+- Exporter en GPX avec altitudes, refuges, eau et passages délicats, d'un bloc ou un fichier par étape.
   Le GR français d'abord, ses homonymes étrangers dans un volet à part.
   Pour un GR, un lien mène à sa fiche sur gr-infos.com, où l'on peut télécharger une trace (usage privé : rien n'en est recopié).
-- Choisir ses calques : fond (Plan IGN, photos aériennes, OpenTopoMap, IGN espagnol, carte de 1950), sentiers balisés, pentes, lieux.
+- Choisir ses calques : fond (Plan IGN, photos aériennes, OpenTopoMap, IGN espagnol, carte de 1950), sentiers balisés, relief LiDAR, pentes, lieux. Relief et pentes IGN téléchargeables avec les cartes.
 - Garder une portion (du km … au km …), dans un sens ou dans l'autre.
 - Voir le tracé sur le Plan IGN (courbes de niveau, relief) et son profil.
 - Choisir ses nuits parmi les refuges à moins de 500 m, ou les faire proposer selon ses heures de marche par jour,
@@ -22,7 +24,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Consulter la source et la date de chaque donnée.
 - Voir, pour chaque étape, l'heure limite de départ pour arriver de jour, pauses comprises.
 - Voir les zones réglementées traversées (cœur de parc national, réserves, biotopes), avec les règles de bivouac et de chiens des parcs.
-- Repérer les pentes raides (30° environ et plus) sur le parcours ou au-dessus ; carte des pentes de l'IGN avec du réseau.
+- Repérer les pentes raides (30° environ et plus) sur le parcours ou au-dessus ; carte des pentes de l'IGN.
 - Connaître la difficulté du chemin (T1 à T6) et ses passages délicats : échelles, câbles, gués, sentiers exposés ou peu visibles, avec leur kilomètre.
 - Alertes du jour : vigilance de Météo-France pour les départements traversés, risque d'avalanche des massifs (novembre à mai), rappel des massifs fermés l'été dans le Sud. Gardées sans réseau, avec leur date.
 - Venir en voiture : parkings près des deux bouts et, si le parcours n'est pas une boucle, comment retrouver sa voiture.
@@ -120,7 +122,7 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
   les gestes du système ni les boutons du téléphone.
 - **Météo** : prévision à 16 jours au plus, au point le plus haut de l'étape ; elle vieillit. Ce n'est pas
   un bulletin d'avalanche.
-- **Temps** : sans les pauses ; vitesse à plat plus temps de montée. La descente n'est pas comptée.
+- **Temps** : sans les pauses ; vitesse à plat plus temps de montée et ralentissement des descentes raides.
 - **Variantes** : deux sources peuvent suivre des chemins différents. Sur le GR 107, entre Mérens et L'Hospitalet, OpenStreetMap
   passe par la vallée et la trace de gr-infos.com par la montagne (2 330 m).
 - **Itinéraires** : la base IGN contient peu de GR ; ils viennent surtout d'OpenStreetMap.
@@ -142,6 +144,7 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Incendie** : aucune source nationale à jour ; l'appli renvoie aux préfectures.
 - **Alpages** : pâtures de plus de 10 ha déclarées par les éleveurs. Ni la présence du troupeau ni celle des chiens ne sont connues.
 - **Parkings** : ceux d'OpenStreetMap ; prix et durée souvent absents.
+- **Relief LiDAR** : l'IGN n'a pas encore tout couvert (centre de la Bretagne, par exemple) ; la carte y reste sans ombre. Rien hors de France.
 - **Pentes raides** : calculées à 35 m près, un couloir étroit peut manquer. « Au-dessus » : à moins de 600 m, vue à plus de 25°, sans crête entre les deux.
 - **Difficulté et passages délicats** (`src/lib/sources/sentiers.ts`) : d'après OpenStreetMap, incomplet. La part non renseignée est toujours écrite :
   elle ne veut pas dire « facile ». L'état du jour (neige, câble arraché, crue) n'est pas connu.
@@ -250,6 +253,7 @@ src/
     ouPartir.ts       classement par mois et par durée, découpage
     catalogue.ts      fiches préparées par scripts/catalogue.ts
     actualiser.ts     refuges et météo relus avant le départ
+    reunir.ts, exportGpx.ts   plusieurs tracés en un seul ; GPX d'une rando ou d'une étape
     elevation.ts, gpx.ts, alertes.ts, fonds.ts, dates.ts, gr.ts
     sources/          ign.ts, waymarked.ts, refuges.ts, bdtopo.ts, lieux.ts (points d'intérêt), sorties.ts (échappatoires)
 tests/                Vitest et Testing Library

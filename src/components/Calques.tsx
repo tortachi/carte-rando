@@ -51,9 +51,11 @@ export default function Calques({ choix, surChoix, presents }: Props) {
             ))}
           </fieldset>
           <fieldset className="rayon">
-            <legend>Par-dessus, avec réseau</legend>
-            {caseA('sentiers', '🥾 Tous les sentiers balisés (GR, PR)')}
+            <legend>Par-dessus</legend>
+            {caseA('sentiers', <>🥾 Tous les sentiers balisés (GR, PR)<small className="note"> avec réseau</small></>)}
+            {caseA('relief', <>🏔️ Relief LiDAR<small className="note"> barres, ravins, vieux chemins</small></>)}
             {caseA('pentesIgn', <span className="legende-pentes">Pentes IGN <i>30°</i><i>35°</i><i>40°</i><i>45°</i></span>)}
+            <p className="note">Relief et pentes sans réseau : à télécharger avec les cartes de la rando.</p>
           </fieldset>
           {surParcours.length > 0 && <fieldset className="rayon"><legend>Sur mon parcours</legend>{surParcours.map(([id, nom]) => caseA(id, nom))}</fieldset>}
           <button type="button" className="btn" onClick={() => surChoix(CALQUES_PAR_DEFAUT)}>Remettre par défaut</button>

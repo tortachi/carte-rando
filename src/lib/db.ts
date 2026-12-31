@@ -110,8 +110,9 @@ const reliefDe = (r: Randonnee): string[] => (longueur(r.ligne) > LONGUEUR_MAX_M
 
 /** Retire la randonnée, sa trace réelle, ses photos et les tuiles qu'aucune autre n'utilise. */
 export async function supprimerRandonnee(id: string): Promise<void> {
-  await supprimerCartes(id);
   const db = await ouvrir();
+  // La carte, et les calques gardés avec elle (« id:relief »).
+  for (const lot of await db.getAllKeys('tuiles')) if (lot === id || String(lot).startsWith(`${id}:`)) await supprimerCartes(String(lot));
   const randos = await db.getAll('randonnees');
   const reliefGarde = new Set(randos.filter((r) => r.id !== id).flatMap(reliefDe));
   for (const r of randos) if (r.id === id) for (const k of reliefDe(r)) if (!reliefGarde.has(k)) await db.delete('relief', k);

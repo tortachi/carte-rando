@@ -224,6 +224,15 @@ export interface Releves {
   estives?: number;
 }
 
+/** Un tracé d'un fichier GPX. */
+export interface Troncon {
+  nom: string;
+  ligne: Position[];
+  altitudes?: (number | null)[] | undefined;
+  /** Heure du premier point, si la trace a été enregistrée en marchant (ms). */
+  debut?: number | undefined;
+}
+
 export interface Trace {
   nom: string;
   source: 'ign' | 'waymarked' | 'gpx' | 'dessin';
@@ -231,6 +240,8 @@ export interface Trace {
   morceaux: Position[][];
   /** Altitudes du premier morceau, quand le fichier GPX les fournit. */
   altitudes?: (number | null)[] | undefined;
+  /** Tous les tracés du ou des fichiers, dans leur ordre, s'il y en a plusieurs : on choisit lesquels réunir. */
+  troncons?: Troncon[] | undefined;
   /** Points isolés du fichier GPX : ils deviennent des repères. */
   points?: { position: Position; type: TypeRepere; note: string }[];
   /** Référence OpenStreetMap de l'itinéraire, par exemple « GR 55 ». */

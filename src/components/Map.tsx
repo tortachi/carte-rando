@@ -9,7 +9,7 @@ import { suivreBoussole, tour } from '../lib/boussole';
 import { dessinerPour } from '../lib/demander';
 import { relaisEspagnol } from '../lib/espagne';
 import type { PhotoAffichee } from '../hooks/useCarnet';
-import { CALQUE_PENTES, type Fond } from '../lib/fonds';
+import { CALQUE_PENTES, CALQUE_RELIEF, type Fond } from '../lib/fonds';
 import { extraire } from '../lib/geo';
 import type { Dessin } from '../lib/dessin';
 import type { Releve } from '../lib/gps';
@@ -28,6 +28,8 @@ interface Props {
   /** Plan de l'appli, le seul gardé hors ligne. */
   fond: Fond;
   choix: ChoixCalques;
+  /** Des images du relief ou des pentes manquent (ou plus) à l'écran. */
+  surManque: (id: 'relief' | 'pentesIgn', oui: boolean) => void;
   /** Le fond choisi ne se charge pas : revenir au plan. */
   surFondEnPanne: () => void;
   morceaux: Position[][];
@@ -82,7 +84,12 @@ function bulle(p: { nom: string; detail: string; note?: string; lien?: string; t
   return boite;
 }
 
-export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCouleurs = false, pois, lieux, commerces, transports, sorties, pentes, delicats, zones, photos, reperes, releve, suivre, orientee = false, surNord, surDeplacement, surAppui, dessin, surPointDeplace, centre: cible }: Props) {
+const liberer = (e: L.TileEvent) => {
+  const { src } = e.tile as HTMLImageElement;
+  if (src.startsWith('blob:')) URL.revokeObjectURL(src);
+};
+
+export default function Carte({ fond, choix, surFondEnPanne, surManque, morceaux, deuxCouleurs = false, pois, lieux, commerces, transports, sorties, pentes, delicats, zones, photos, reperes, releve, suivre, orientee = false, surNord, surDeplacement, surAppui, dessin, surPointDeplace, centre: cible }: Props) {
   const conteneur = useRef<HTMLDivElement>(null);
   const carte = useRef<L.Map | null>(null);
   const calques = useRef({ trace: L.layerGroup(), pois: L.layerGroup(), position: L.layerGroup(), photos: L.layerGroup(), reperes: L.layerGroup(), dessin: L.layerGroup() });
@@ -90,11 +97,13 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCoule
     vue: L.layerGroup(), nature: L.layerGroup(), patrimoine: L.layerGroup(), passage: L.layerGroup(), eau: L.layerGroup(), commerces: L.layerGroup(), transports: L.layerGroup(), sorties: L.layerGroup(), pentes: L.layerGroup(), delicats: L.layerGroup(), zones: L.layerGroup(),
   });
   const enLigne = useRef({
-    pentesIgn: L.tileLayer(CALQUE_PENTES.url, { opacity: 0.55, maxZoom: 19, maxNativeZoom: CALQUE_PENTES.zoomMax, zIndex: 5, attribution: 'Pentes © IGN' }),
+    // Lus d'abord sur le téléphone, comme la carte.
+    relief: tileLayerOffline(CALQUE_RELIEF.url, { className: 'calque-relief', crossOrigin: true, opacity: 0.55, maxZoom: 19, maxNativeZoom: CALQUE_RELIEF.zoomMax, zIndex: 4, attribution: 'Relief © IGN' }),
+    pentesIgn: tileLayerOffline(CALQUE_PENTES.url, { crossOrigin: true, opacity: 0.55, maxZoom: 19, maxNativeZoom: CALQUE_PENTES.zoomMax, zIndex: 5, attribution: 'Pentes © IGN' }),
     sentiers: L.tileLayer(SENTIERS.url, { maxZoom: 19, maxNativeZoom: SENTIERS.zoomMax, zIndex: 6, attribution: SENTIERS.attribution }),
   });
-  const actions = useRef({ surDeplacement, surAppui, surFondEnPanne, surPointDeplace, enDessin: Boolean(dessin), dessin });
-  actions.current = { surDeplacement, surAppui, surFondEnPanne, surPointDeplace, enDessin: Boolean(dessin), dessin };
+  const actions = useRef({ surDeplacement, surAppui, surFondEnPanne, surManque, surPointDeplace, enDessin: Boolean(dessin), dessin });
+  actions.current = { surDeplacement, surAppui, surFondEnPanne, surManque, surPointDeplace, enDessin: Boolean(dessin), dessin };
 
   useEffect(() => {
     const m = L.map(conteneur.current!, { zoomControl: false }).setView([45.6, 3.5], 6);
@@ -162,10 +171,7 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCoule
       crossOrigin: true,
     });
     // leaflet.offline crée une adresse « blob: » par tuile lue en mémoire : la libérer évite la fuite.
-    couche.on('tileunload', (e: L.TileEvent) => {
-      const src = (e.tile as HTMLImageElement).src;
-      if (src.startsWith('blob:')) URL.revokeObjectURL(src);
-    });
+    couche.on('tileunload', liberer);
     // Hors de France, le Plan IGN n'a pas d'image : celle de l'IGN espagnol la remplace.
     couche.on('tileerror', (e: L.TileErrorEvent) => {
       const image = e.tile as HTMLImageElement;
@@ -189,6 +195,19 @@ export default function Carte({ fond, choix, surFondEnPanne, morceaux, deuxCoule
       couche.remove();
     };
   }, [fond, autre]);
+
+  // Un calque de pentes vide se lirait « pas de pente raide » : ses images manquantes sont signalées.
+  useEffect(() => {
+    for (const id of ['relief', 'pentesIgn'] as const) {
+      const couche = enLigne.current[id];
+      let rates = 0;
+      couche.on('loading', () => { rates = 0; });
+      couche.on('tileerror', () => { rates++; });
+      couche.on('load', () => actions.current.surManque(id, rates > 0));
+      couche.on('remove', () => actions.current.surManque(id, false));
+      couche.on('tileunload', liberer);
+    }
+  }, []);
 
   // Ajoute ou retire chaque calque selon les cases cochées.
   useEffect(() => {
