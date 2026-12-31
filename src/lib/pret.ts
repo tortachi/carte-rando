@@ -8,14 +8,17 @@ import { delicatsDevant, direConnu, niveauMax, NIVEAUX, nomDelicat, partConnue, 
 import { sansTrain } from './desserte';
 import { ecrireLitres, faitChaud, litres, MAX_LITRES, plusLongSansEau } from './eau';
 import { arriveeDeNuit, estBivouac, estGarde, etapesDe, type Etape } from './etapes';
+import { effort, etapesTropDures, type Passe } from './effort';
+import { derniereOccasion, especes } from './especes';
 import { distance, longueur } from './geo';
-import { nuitees, resumer } from './reservations';
+import { euros, nuitees, resumer } from './reservations';
 import { altitudeA, formaterDistance, formaterDuree, sansRelief } from './temps';
+import { vigilances } from './vigilance';
 import { aSurveiller, meteoNuit, peuSure, risquesNuit, vieille } from './meteo';
 
 export type Etat = 'manque' | 'attention' | 'bon' | 'attente';
 /** Ce que fait le bouton : agir tout de suite, ou mener à la bonne partie de l'écran. */
-export type Action = 'cartes' | 'actualiser' | 'sauvegarder' | 'gps' | 'nuits' | 'jour' | 'etapes' | 'acces' | 'sac' | 'lieux' | 'reservations' | 'difficulte' | 'alertes';
+export type Action = 'cartes' | 'actualiser' | 'sauvegarder' | 'gps' | 'nuits' | 'jour' | 'etapes' | 'acces' | 'sac' | 'lieux' | 'reservations' | 'difficulte' | 'alertes' | 'vigilance' | 'argent';
 
 export interface Point {
   id: string;
@@ -178,8 +181,35 @@ function controlerTrajet(rando: Randonnee, etapes: Etape[]): Point {
   return { ...p, etat: hors ? 'attention' : 'bon', texte: `${boucle ? aller!.nom : `${aller!.nom}, retour depuis ${retour!.nom}`}.${hors || ' Vérifiez l’horaire exact.'}` };
 }
 
-/** `sac` : affaires cochées, et total. */
-export function controler(rando: Randonnee, reglages: Reglages, tel: Telephone, sac: { faits: number; nombre: number }, jour: string, maintenant = Date.now(), alertes?: Connues): Point[] {
+/** Routes, névés, passages isolés : un point chacun, le détail est dans « Le chemin ». */
+const controlerChemin = (rando: Randonnee, etapes: Etape[], reglages: Reglages): Point[] =>
+  vigilances(rando, etapes, reglages).map(({ id, titre, lignes, conseil }) => ({
+    id: `vigilance-${id}`, titre, etat: 'attention', action: 'vigilance',
+    texte: `${lignes.slice(0, 2).join(' ; ')}${lignes.length > 2 ? ` ; et ${lignes.length - 2} autres` : ''}. ${conseil}`,
+  }));
+
+function controlerEffort(etapes: Etape[], passe: Passe): Point[] {
+  const dures = etapesTropDures(etapes, passe);
+  if (!passe || !dures.length) return [];
+  const pire = dures.reduce((m, e) => (effort(e.temps) > effort(m.temps) ? e : m));
+  const dire = (x: { metres: number; plus: number }) => `${formaterDistance(x.metres)}, + ${Math.round(x.plus)} m`;
+  return [{ id: 'effort', titre: 'Étape plus dure que d’habitude', etat: 'attention', action: 'nuits', texte: `${formaterJour(pire.date)} : ${dire(pire.temps)}. Votre plus grosse journée enregistrée : ${dire(passe.pire)}.${dures.length > 1 ? ` ${dures.length} étapes sont dans ce cas.` : ''}` }];
+}
+
+function controlerArgent(rando: Randonnee, reglages: Reglages): Point[] {
+  const trajets = especes(rando, reglages);
+  const pharmacie = derniereOccasion(rando.services, 'pharmacie', longueur(rando.ligne));
+  if (!trajets.length && !pharmacie) return [];
+  const [premier] = trajets;
+  const textes = [
+    premier && `${premier.prix ? `${euros(premier.prix)} en espèces` : 'Des espèces'} ${premier.ou ? `à retirer à ${premier.ou.nom}, km ${Math.round(premier.de / 1000)}` : 'à avoir dès le départ'}${premier.sansPrix.length ? ` (prix à demander : ${liste(premier.sansPrix)})` : ''}, sauf si le refuge prend la carte.`,
+    pharmacie && (pharmacie.lieu ? `Dernière pharmacie avant longtemps : ${pharmacie.lieu.nom}, km ${Math.round(pharmacie.lieu.d / 1000)}.` : 'Pas de pharmacie connue avant longtemps : prenez vos médicaments avant de partir.'),
+  ].filter(Boolean);
+  return [{ id: 'argent', titre: 'Argent et pharmacie', etat: 'attention', action: 'argent', texte: textes.join(' ') }];
+}
+
+/** `sac` : affaires cochées, et total ; `passe` : ce que l'on a déjà marché. */
+export function controler(rando: Randonnee, reglages: Reglages, tel: Telephone, sac: { faits: number; nombre: number }, jour: string, maintenant = Date.now(), alertes?: Connues, passe: Passe = null): Point[] {
   const etapes = etapesDe(rando, reglages);
   const { manquantes, sauvegarde, horsLigne, position } = tel;
   const points: Point[] = [
@@ -194,10 +224,13 @@ export function controler(rando: Randonnee, reglages: Reglages, tel: Telephone, 
     controlerDonnees(rando),
     controlerDate(rando, etapes, jour),
     controlerNuits(rando, etapes, reglages),
+    ...controlerEffort(etapes, passe),
     ...controlerReservations(rando, reglages),
+    ...controlerArgent(rando, reglages),
     controlerMeteo(rando, etapes, jour, maintenant),
     ...(alertes ? avisAlertes(rando, etapes.at(-1)!.date, alertes, maintenant).map((p): Point => ({ ...p, action: 'alertes' })) : []),
     ...(rando.difficulte ? [controlerDifficulte(rando)] : []),
+    ...controlerChemin(rando, etapes, reglages),
     ...(rando.lieux ? [controlerEau(rando, etapes, reglages)] : []),
     ...(rando.gares ? [controlerTrajet(rando, etapes)] : []),
     { id: 'sac', titre: 'Sac', etat: sac.faits < sac.nombre ? 'attention' : 'bon', texte: sac.faits < sac.nombre ? `${sac.nombre - sac.faits} affaires pas encore cochées sur ${sac.nombre}.` : 'Tout est coché.', action: 'sac' },

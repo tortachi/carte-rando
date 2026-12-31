@@ -105,6 +105,15 @@ export async function supprimerCartes(id: string): Promise<void> {
   await db.delete('tuiles', id);
 }
 
+/** Toutes les images d'une rando, calques compris : combien il y en a, puis de quoi les retirer. La rando et sa trace restent. */
+export async function compterTuiles(id: string): Promise<number> {
+  return (await (await ouvrir()).getAll('tuiles')).filter((t) => t.id === id || t.id.startsWith(`${id}:`)).reduce((n, t) => n + t.cles.length, 0);
+}
+export async function retirerToutesCartes(id: string): Promise<void> {
+  for (const lot of await (await ouvrir()).getAllKeys('tuiles')) if (lot === id || String(lot).startsWith(`${id}:`)) await supprimerCartes(String(lot));
+  await modifierRandonnee(id, ({ releves }) => ({ cartes: undefined, releves: { ...releves, cartes: undefined } }));
+}
+
 /** Un tracé démesuré, d'une version qui les acceptait, n'a jamais pu avoir de relief : le calculer figerait l'appli. */
 const reliefDe = (r: Pick<Randonnee, 'ligne'>): string[] => (longueur(r.ligne) > LONGUEUR_MAX_M ? [] : [...tuilesRelief(r.ligne), ...tuilesReliefFin(r.ligne)]);
 
@@ -122,6 +131,7 @@ async function effacerTraces(id: string): Promise<void> {
   await db.delete('journal', IDBKeyRange.bound([id, 0], [id, Infinity]));
   for (const photo of await db.getAllKeysFromIndex('photos', 'rando', id)) await db.delete('photos', photo);
   await db.delete('valeurs', `avancement:${id}`);
+  await db.delete('valeurs', `controle:${id}`);
 }
 
 /** Retire pour de bon la randonnée, sa trace réelle, ses photos et les tuiles qu'aucune autre n'utilise. */

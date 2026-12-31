@@ -8,9 +8,10 @@ import { adapterReglages, allureReelle, type Allure } from '../lib/allure';
 import { ajouterJours, aujourdHui, formaterInstant } from '../lib/dates';
 import { lireJournal } from '../lib/db';
 import { POSITION_VIEILLE_MS, texteSuivi } from '../lib/etat';
-import { ecrireLitres, faitChaud, litres, MAX_LITRES, tronconSec } from '../lib/eau';
+import { ecrireLitres, faitChaud, litres, LONG_SEC_H, MAX_LITRES, tronconSec } from '../lib/eau';
 import { estCamping, estGarde, etapesDe, nuitsPrevues } from '../lib/etapes';
 import { longueur } from '../lib/geo';
+import { altitudeDouteuse } from '../lib/gps';
 import { couperTrace, ecrireGpx, nomFichier, telechargerFichier } from '../lib/gpx';
 import { delicatsDevant, nomDelicat, serieux, TYPES_DELICAT } from '../lib/difficulte';
 import { ETATS_RESERVATION, euros, faite } from '../lib/reservations';
@@ -26,6 +27,8 @@ import type { PoiSurTrace, Position, Randonnee, Reglages } from '../types';
 import { noter, noterDans } from '../lib/erreurs';
 import { dire, taire, voixDisponible } from '../lib/voix';
 import Barriere from './Barriere';
+import Changements from './Changements';
+import PlansB from './PlansB';
 import ChangerPlan from './ChangerPlan';
 import { DelicatsDevant } from './Difficulte';
 import FicheRefuge from './FicheRefuge';
@@ -108,6 +111,8 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
   const suivante = eau && eaux.find((p) => p.d > eau.d + 50);
   // Sur place ou presque : c'est ce qui suit qui dit combien remplir.
   const sec = tronconSec(rando.profil, rando.commerces, eau?.d ?? suivi.d, suivante?.d ?? total, reglages);
+  // Mieux vaut le savoir un kilomètre avant qu'une fois la source passée.
+  const derniereEau = Boolean(eau && rando.lieux && eau.d - suivi.d <= 1500 && sec.heures >= LONG_SEC_H);
   const chaleur = faitChaud(rando.meteo, [jour]);
   const aPorter = litres(sec.heures, chaleur);
   const aVoir = (rando.lieux ?? []).filter((l) => l.categorie !== 'eau' && l.d > suivi.d - 100 && l.d < suivi.d + 3000).slice(0, 4);
@@ -138,6 +143,9 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
   const age = rando.meteo && vieille(rando.meteo);
 
   const prochain = soir ?? refuge;
+  // Le relevé ne se compare à la carte que sur le tracé : à côté, le terrain est plus haut ou plus bas.
+  const altitude = altitudeA(rando.profil, suivi.d);
+  const fauxGps = suivi.releve !== null && (suivi.ecart ?? Infinity) <= 40 && altitudeDouteuse(suivi.releve, altitude);
   const enPoche = avecDetour(tempsRestant(rando.profil, suivi.d, prochain?.d ?? total, reglages), prochain?.ecart, reglages);
 
   const bandeau = !suivi.actif && !suivi.message ? 'GPS arrêté. Touchez la carte pour vous situer.' : texteSuivi(suivi);
@@ -225,7 +233,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
     ...(rafales >= 60 ? [{ ou: 'meteo', texte: `💨 ${Math.round(rafales)} km/h`, danger: true }] : []),
     ...(!rando.meteo ? [{ ou: 'meteo', texte: '⚠ Pas de météo', danger: true }] : age ? [{ ou: 'meteo', texte: `⚠ Météo d’il y a ${age}`, danger: true }] : []),
     ...(delicat ? [{ ou: 'delicats', texte: `${TYPES_DELICAT[delicat.type].signe} ${delicat.de > suivi.d ? formaterDistance(delicat.de - suivi.d) : nomDelicat(delicat).split(',')[0]!}`, danger: true }] : []),
-    ...(eau ? [{ ou: 'eau', texte: `💧 ${formaterDistance(eau.d - suivi.d)}` }] : rando.lieux && total - suivi.d > 1000 ? [{ ou: 'eau', texte: '💧 Aucune connue', danger: true }] : []),
+    ...(eau ? [{ ou: 'eau', danger: derniereEau, texte: `💧 ${derniereEau ? 'Dernière eau : ' : ''}${formaterDistance(eau.d - suivi.d)}` }] : rando.lieux && total - suivi.d > 1000 ? [{ ou: 'eau', texte: '💧 Aucune connue', danger: true }] : []),
     ...(mien && mien.d - suivi.d < 5000 ? [{ ou: 'reperes', texte: `${TYPES_REPERE[mien.type].signe} ${formaterDistance(mien.d - suivi.d)}`, danger: mien.type === 'danger' }] : []),
     ...(montee ? [{ ou: 'montee', texte: `⛰️ + ${montee.plus} m` }] : []),
   ].slice(0, 6);
@@ -259,6 +267,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
         {suivi.actif && !suivre && <button type="button" className="btn" onClick={surRecentrer}>Recentrer</button>}
         {suivi.actif && suivi.releve && surOrienter && boussolePossible() && <button type="button" className="btn" aria-pressed={orientee} onClick={() => surOrienter(!orientee)}>{orientee ? 'Remettre le nord en haut' : 'Tourner la carte avec moi'}</button>}
         <button type="button" className="btn" onClick={() => { if (!suivi.actif) suivi.demarrer(); setPoche(true); }}>Mode poche</button>
+        <button type="button" className="btn" aria-pressed={reglages.soleil} onClick={() => surReglages({ ...reglages, soleil: !reglages.soleil })}>☀ Plein soleil</button>
         {voixDisponible() && (
           <button type="button" className="btn" aria-pressed={reglages.voix} onClick={() => {
             surReglages({ ...reglages, voix: !reglages.voix });
@@ -269,6 +278,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
         )}
       </div>
       <DemiTour rando={rando} d={suivi.d} reglages={reglages} />
+      {fauxGps && <p className="alerte" role="status">⚠ Altitude GPS douteuse : {Math.round(suivi.releve!.altitude!)} m, la carte dit {Math.round(altitude!)} m sur le tracé. Fiez-vous à la carte, et vérifiez votre position avec ce que vous voyez.</p>}
       {!rando.cartes && <p className="alerte">⚠ Cartes hors ligne incomplètes : sans réseau, la carte aura des trous. Téléchargez-les dans « Préparer ».</p>}
       {poche && <ModePoche suivi={suivi} but={{ nom: prochain?.nom ?? 'Arrivée', ...enPoche }} surSortir={() => setPoche(false)} />}
 
@@ -290,6 +300,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
           {montee.dans === 0 && <progress max={1} value={montee.faite} aria-label="Part de la montée déjà gravie" />}
         </section>
       )}
+      {etapes.length > 0 && <Changements rando={rando} etapes={etapes} />}
       {rando.meteo ? (
         <section id="nav-meteo" className="but" aria-label="Météo">
           {age && <p className="alerte">⚠ Prévision vieille de {age} : ne comptez plus dessus, relisez-la dès que vous avez du réseau.</p>}
@@ -353,9 +364,10 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
         <Reperes key={rando.id} rando={rando} surModifier={surModifier} surPoser={surPoser} surCentrer={surCentrer} releve={suivi.releve} d={suivi.d} />
       </details>
       <Barriere partie="le panorama"><Panorama rando={rando} position={suivi.releve?.position ?? suivi.touche?.position ?? null} d={suivi.d} /></Barriere>
+      {duJour >= 0 && <PlansB rando={rando} etapes={[etapes[duJour]!]} reglages={reglages} />}
       <ChangerPlan rando={rando} reglages={reglages} d={suivi.d} surModifier={surModifier} />
       <Profil profil={rando.profil} position={suivi.d} surPoint={surProfil} />
-      <p className="note">Parcouru : {formaterDistance(suivi.d)} sur {formaterDistance(total)}. Durées sans les pauses, heures d’arrivée avec 15 min de pause par heure. L’écran doit rester allumé.</p>
+      <p className="note">Parcouru : {formaterDistance(suivi.d)} sur {formaterDistance(total)}.{altitude !== null && ` Altitude ici d’après la carte : ${Math.round(altitude)} m.`} Durées sans les pauses, heures d’arrivée avec 15 min de pause par heure. L’écran doit rester allumé.</p>
       {/* En bas : arrêté par mégarde, le suivi ne prévient plus de rien. */}
       {suivi.actif && <button type="button" className="btn" onClick={suivi.arreter}>Arrêter le GPS</button>}
 

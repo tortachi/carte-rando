@@ -313,3 +313,12 @@ header :focus-visible { outline-color: #fff; }
 .fiche-med { margin: 8px 0; }
 .fiche-med dt { color: var(--gris); font-size: 14px; }
 .fiche-med dd { margin: 0 0 6px; font-weight: 600; }
+/* Plein soleil : noir sur blanc, traits épais, quel que soit le thème du téléphone. */
+.appli.soleil { color-scheme: light; --entete: #000; --teinte: #fff; --encre: #000; --gris: #222; --trait: #000; --fond: #fff; --panneau: #fff; --foret: #00391f; --sur-foret: #fff; --alerte: #ffe45c; background: #fff; color: #000; font-weight: 600; }
+.appli.soleil .btn { border-width: 2px; }
+.appli.soleil .btn, .appli.soleil .note, .appli.soleil small { font-weight: 700; }
+.appli.soleil .trop, .appli.soleil .partie > summary small.trop { color: #9a1000; }
+.appli.soleil .versletrace .fleche { color: #a32015; }
+.appli.soleil .leaflet-tile-pane, .appli.soleil main:not(.marche) .leaflet-tile-pane { filter: contrast(1.35) saturate(1.3); }
+.changements { margin: 10px 0; }
+.changements .liste { margin: 4px 0 8px; }

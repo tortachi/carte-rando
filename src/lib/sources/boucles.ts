@@ -26,14 +26,14 @@ export type Allure = Pick<Reglages, 'vitesseKmh' | 'monteeMh'>;
 
 export class SansDepart extends Error {}
 
-const FILTRE = "nature IN ('Sentier','Chemin','Escalier','Route empierrée','Route à 1 chaussée')";
-const CHAMPS = 'cleabs,nature,importance,etat_de_l_objet,acces_pieton,geometrie';
+export const FILTRE = "nature IN ('Sentier','Chemin','Escalier','Route empierrée','Route à 1 chaussée')";
+export const CHAMPS = 'cleabs,nature,importance,etat_de_l_objet,acces_pieton,geometrie';
 const TUILE_M = 4000;
 const MAX_DEPART_M = 500;
 const SECTEURS = 12;
 export const HEURES_MAX = 8;
 
-interface Arete { a: number; b: number; points: Position[]; altitudes: (number | null)[]; metres: number; montee: [number, number]; gene: number; sentier: boolean }
+export interface Arete { a: number; b: number; points: Position[]; altitudes: (number | null)[]; metres: number; montee: [number, number]; gene: number; sentier: boolean }
 
 /** Combien un tronçon coûte de plus qu'un sentier de même durée. Une grande route ne sert qu'à passer d'un chemin à l'autre. */
 function gene(nature: string, importance: number): number {
@@ -42,7 +42,7 @@ function gene(nature: string, importance: number): number {
   return importance >= 5 ? 2.2 : importance === 4 ? 4 : 8;
 }
 
-function lireReseau(entites: Entite[]) {
+export function lireReseau(entites: Entite[]) {
   const noeuds: Position[] = [];
   const indices = new Map<string, number>();
   const aretes: Arete[] = [];
@@ -80,11 +80,11 @@ function lireReseau(entites: Entite[]) {
   return { noeuds, aretes, voisins };
 }
 
-type Reseau = ReturnType<typeof lireReseau>;
+export type Reseau = ReturnType<typeof lireReseau>;
 const temps = (e: Arete, de: number, { vitesseKmh, monteeMh }: Allure): number => e.metres / 1000 / vitesseKmh + e.montee[e.a === de ? 0 : 1] / monteeMh;
 
-/** Plus courts chemins depuis `depart` ; `deja` : tronçons du trajet aller, à éviter au retour. */
-function parcourir({ noeuds, aretes, voisins }: Reseau, depart: number, allure: Allure, maxHeures: number, deja?: Set<number>, but = -1) {
+/** Plus courts chemins depuis `depart` ; `poids` : combien un tronçon coûte en plus, Infinity pour l'interdire. */
+export function parcourir({ noeuds, aretes, voisins }: Reseau, depart: number, allure: Allure, maxHeures: number, poids?: (i: number) => number, but = -1) {
   const cout = new Float64Array(noeuds.length).fill(Infinity);
   const heures = new Float64Array(noeuds.length);
   const venu = new Int32Array(noeuds.length).fill(-1);
@@ -99,7 +99,7 @@ function parcourir({ noeuds, aretes, voisins }: Reseau, depart: number, allure: 
       const e = aretes[i]!;
       const autre = e.a === n ? e.b : e.a;
       const t = temps(e, n, allure);
-      const total = c + t * e.gene * (deja?.has(i) ? 6 : 1);
+      const total = c + t * e.gene * (poids?.(i) ?? 1);
       if (total >= cout[autre]! || heures[n]! + t > maxHeures) continue;
       cout[autre] = total;
       heures[autre] = heures[n]! + t;
@@ -120,7 +120,7 @@ function parcourir({ noeuds, aretes, voisins }: Reseau, depart: number, allure: 
   return { cout, heures, vers };
 }
 
-function decrire({ noeuds, aretes }: Reseau, depart: number, suite: number[], allure: Allure): Boucle {
+export function decrire({ noeuds, aretes }: Reseau, depart: number, suite: number[], allure: Allure): Boucle {
   const ligne: Position[] = [noeuds[depart]!];
   const altitudes: (number | null)[] = [aretes[suite[0]!]!.a === depart ? aretes[suite[0]!]!.altitudes[0]! : aretes[suite[0]!]!.altitudes.at(-1)!];
   const vus = new Set<number>();
@@ -152,6 +152,12 @@ function decrire({ noeuds, aretes }: Reseau, depart: number, suite: number[], al
   };
 }
 
+/** Au retour, les tronçons de l'aller ne servent qu'en dernier recours. */
+const evite = (aller: number[]): ((i: number) => number) => {
+  const deja = new Set(aller);
+  return (i) => (deja.has(i) ? 6 : 1);
+};
+
 /** Jusqu'à trois boucles différentes d'environ `heures`, les plus agréables d'abord. */
 export function trouverBoucles(entites: Entite[], depart: Position, heures: number, allure: Allure, monteeMax = Infinity): Boucle[] {
   const reseau = lireReseau(entites);
@@ -181,7 +187,7 @@ export function trouverBoucles(entites: Entite[], depart: Position, heures: numb
   const candidates: { boucle: Boucle; troncons: Set<number>; note: number }[] = [];
   for (const { n } of buts.values()) {
     const va = aller.vers(n);
-    const vient = va?.length ? parcourir(reseau, n, allure, heures, new Set(va), ici).vers(ici) : null;
+    const vient = va?.length ? parcourir(reseau, n, allure, heures, evite(va), ici).vers(ici) : null;
     if (!va || !vient?.length) continue;
     const boucle = decrire(reseau, ici, [...va, ...vient], allure);
     const ecart = Math.abs(boucle.heures / heures - 1);

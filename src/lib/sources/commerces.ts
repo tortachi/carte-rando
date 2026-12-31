@@ -1,11 +1,12 @@
 // Épiceries, boulangeries, restaurants et cafés d'OpenStreetMap (ODbL), lus par l'API Overpass : l'IGN ne les recense pas.
-import type { Commerce, Lieu, PoiSurTrace, Position, Transport } from '../../types';
+import type { Commerce, Lieu, PoiSurTrace, Position, Service, Transport } from '../../types';
 import { avecPassages, idLieu } from '../passages';
 import { creerProche } from './bdtopo';
 import { ajouterContacts, criteresContacts } from './contacts';
 import { criteresEau, trierEau } from './eau';
 import { criteresEtranger, trierEtranger } from './etranger';
 import { ficheLe, idOsm, interrogerOverpass, lieuDe, telephoneDe, type Element } from './overpass';
+import { criteresServices, trierServices } from './services';
 import { criteresArrets, trierArrets } from './transports';
 
 /** À vol d'oiseau. */
@@ -50,9 +51,9 @@ export async function commercesLeLong(ligne: Position[], portion?: { de: number;
 }
 
 /** Commerces, arrêts de car, eau potable et contacts des hébergements de tout le parcours, en une seule demande. */
-export async function achatsEtArrets(ligne: Position[]): Promise<{ commerces: Commerce[]; arrets: Transport[]; eaux: Lieu[]; avecContacts: (pois: PoiSurTrace[]) => PoiSurTrace[] }> {
-  const elements = await interrogerOverpass(ligne, MARGE, (cadre) => [...criteres(cadre), ...criteresArrets(cadre), ...criteresEau(cadre), ...criteresContacts(cadre)]);
-  return { commerces: trierCommerces(elements, ligne), arrets: trierArrets(elements, ligne), eaux: trierEau(elements, ligne), avecContacts: (pois) => ajouterContacts(pois, elements) };
+export async function achatsEtArrets(ligne: Position[]): Promise<{ commerces: Commerce[]; services: Service[]; arrets: Transport[]; eaux: Lieu[]; avecContacts: (pois: PoiSurTrace[]) => PoiSurTrace[] }> {
+  const elements = await interrogerOverpass(ligne, MARGE, (cadre) => [...criteres(cadre), ...criteresServices(cadre), ...criteresArrets(cadre), ...criteresEau(cadre), ...criteresContacts(cadre)]);
+  return { commerces: trierCommerces(elements, ligne), services: trierServices(elements, ligne), arrets: trierArrets(elements, ligne), eaux: trierEau(elements, ligne), avecContacts: (pois) => ajouterContacts(pois, elements) };
 }
 
 /** Le numéro d'OpenStreetMap ne change pas d'un passage à l'autre : il sert aux signalements. */
@@ -73,7 +74,7 @@ export function trierCommerces(elements: Element[], ligne: Position[]): Commerce
 }
 
 /** À l'étranger, tout est lu en une seule demande : commerces, hébergements, eau et lieux à voir. */
-export async function toutLeLong(ligne: Position[]): Promise<{ commerces: Commerce[]; pois: PoiSurTrace[]; lieux: Lieu[]; arrets: Transport[] }> {
-  const elements = await interrogerOverpass(ligne, MARGE, (cadre) => [...criteres(cadre), ...criteresEtranger(cadre), ...criteresArrets(cadre, true)]);
-  return { commerces: trierCommerces(elements, ligne), arrets: trierArrets(elements, ligne), ...trierEtranger(elements, ligne) };
+export async function toutLeLong(ligne: Position[]): Promise<{ commerces: Commerce[]; services: Service[]; pois: PoiSurTrace[]; lieux: Lieu[]; arrets: Transport[] }> {
+  const elements = await interrogerOverpass(ligne, MARGE, (cadre) => [...criteres(cadre), ...criteresServices(cadre), ...criteresEtranger(cadre), ...criteresArrets(cadre, true)]);
+  return { commerces: trierCommerces(elements, ligne), services: trierServices(elements, ligne), arrets: trierArrets(elements, ligne), ...trierEtranger(elements, ligne) };
 }

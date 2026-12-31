@@ -19,6 +19,9 @@ export const litres = (heures: number, chaud = false): number => Math.max(1, Mat
 
 export const ecrireLitres = (l: number): string => `${String(l).replace('.', ',')} litre${l >= 2 ? 's' : ''}`;
 
+/** À partir de cette durée sans eau connue, la dernière source se signale à l'avance. */
+export const LONG_SEC_H = 2.5;
+
 export interface Sec {
   de: number;
   a: number;

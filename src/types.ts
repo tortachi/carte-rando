@@ -235,6 +235,8 @@ export interface Releves {
   sentiers?: number;
   parkings?: number;
   estives?: number;
+  /** Routes marchées et routes d'accès fermées l'hiver. */
+  voirie?: number;
 }
 
 /** Un tracé d'un fichier GPX. */
@@ -321,6 +323,11 @@ export interface Randonnee {
   /** Gares et embarcadères de l'IGN ; arrêts d'OpenStreetMap, lus avec les commerces. */
   gares?: Transport[];
   arrets?: Transport[];
+  /** Distributeurs et pharmacies d'OpenStreetMap, lus avec les commerces. */
+  services?: Service[];
+  voirie?: Voirie;
+  /** Itinéraires par le bas, préparés d'avance pour certaines étapes. */
+  plansB?: PlanB[];
   origine?: { source: Trace['source']; majLe?: string };
   /** Heure de départ de chaque étape (HH:MM). */
   heureDepart?: string;
@@ -333,7 +340,7 @@ export interface Randonnee {
 
 /** Passage où le sentier demande plus que de marcher. */
 export interface Delicat {
-  type: 'sentier' | 'via' | 'cable' | 'echelle' | 'gue' | 'flou';
+  type: 'sentier' | 'via' | 'cable' | 'echelle' | 'gue' | 'flou' | 'ferme';
   de: number;
   a: number;
   position: Position;
@@ -345,6 +352,40 @@ export interface Difficulte {
   passages: Delicat[];
   /** Mètres du parcours à chaque niveau, de T1 à T6 ; le reste n'est pas renseigné. */
   metres: number[];
+}
+
+/** Distributeur de billets ou pharmacie. */
+export interface Service {
+  id: string;
+  type: 'distributeur' | 'pharmacie';
+  nom: string;
+  position: Position;
+  d: number;
+  ecart: number;
+  horaires?: string;
+}
+
+/** Ce que l'IGN dit des routes, le long du parcours et pour y venir. */
+export interface Voirie {
+  /** Parties marchées sur une route passante, hors agglomération. */
+  routes: { de: number; a: number; nom: string }[];
+  /** Parties réservées aux ayants droit. */
+  prives: { de: number; a: number }[];
+  /** Routes fermées une partie de l'année, près des deux bouts du parcours. */
+  hiver: { bout: 'depart' | 'arrivee'; nom: string; periode: string; vol: number; position: Position }[];
+}
+
+/** Autre chemin pour une étape, plus bas que le parcours. */
+export interface PlanB {
+  de: number;
+  a: number;
+  ligne: Position[];
+  metres: number;
+  plus: number;
+  heures: number;
+  haut: number;
+  /** Point le plus haut du parcours prévu, sur la même partie. */
+  hautPrevu: number;
 }
 
 /** Station de mesure près du parcours. */
@@ -379,6 +420,8 @@ export interface Reservation {
   nuits?: number;
   /** En euros. */
   prix?: number;
+  /** Le refuge prend la carte bancaire : pas d'espèces à prévoir. */
+  carte?: boolean;
   note?: string;
 }
 
@@ -456,6 +499,8 @@ export interface Reglages {
   duree: DureeCherchee;
   /** Taille du texte : 1, 1,15 ou 1,3. */
   texte: number;
+  /** Couleurs les plus contrastées, pour lire en plein soleil. */
+  soleil: boolean;
 }
 
 export const REGLAGES_PAR_DEFAUT: Reglages = {
@@ -471,6 +516,7 @@ export const REGLAGES_PAR_DEFAUT: Reglages = {
   repasRefuge: true,
   duree: 'longue',
   texte: 1,
+  soleil: false,
 };
 
 /** Ce qu'un calcul lit d'une rando, et rien d'autre. */

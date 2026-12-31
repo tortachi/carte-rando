@@ -38,11 +38,11 @@ export function nuitees(rando: Randonnee, reglages: Reglages): Nuitee[] {
 }
 
 /** Le jour et la durée réservés sont retenus : c'est à eux que le plan est comparé. `recaler` : le refuge a accepté le nouveau plan. */
-export function noterReservation(rando: Randonnee, n: Nuitee, change: Partial<Pick<Reservation, 'etat' | 'prix' | 'note'>>, recaler = false): Reservation[] {
+export function noterReservation(rando: Randonnee, n: Nuitee, change: Partial<Pick<Reservation, 'etat' | 'prix' | 'carte' | 'note'>>, recaler = false): Reservation[] {
   const { date: jour, nuits, ...reste } = { ...n.reservation, ...change };
   const garder = faite(n.reservation) && !recaler;
   const lu = faite(reste) ? { date: garder ? jour : n.date, nuits: garder ? nuits : n.nuits } : {};
-  const neuve = Object.fromEntries(Object.entries({ ...reste, ...lu }).filter(([, v]) => v !== undefined && v !== '')) as unknown as Reservation;
+  const neuve = Object.fromEntries(Object.entries({ ...reste, ...lu }).filter(([, v]) => v !== undefined && v !== '' && v !== false)) as unknown as Reservation;
   return [...(rando.reservations ?? []).filter((r) => r.nuit !== n.poi.id), neuve];
 }
 

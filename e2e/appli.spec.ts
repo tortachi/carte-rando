@@ -686,3 +686,44 @@ test('étapes dans l’agenda, position en QR code et signal de détresse', asyn
   await photo('p-marche');
   expect(await page.evaluate(() => document.querySelector('.panneau')!.scrollWidth - document.querySelector('.panneau')!.clientWidth)).toBeLessThanOrEqual(0);
 });
+
+test('un tronçon fermé, touché sur la carte, se contourne ; route, argent et plan B se lisent', async ({ page, context }) => {
+  const troncon = (id: string, points: number[][], plus: object = {}) => ({ type: 'Feature', geometry: { type: 'LineString', coordinates: points.map(([x, y]) => [x, y, 1000]) }, properties: { cleabs: id, nature: 'Sentier', importance: '6', ...plus } });
+  await context.route((u) => u.hostname === 'data.geopf.fr' && u.pathname.includes('wfs'), (r) => {
+    const u = decodeURIComponent(r.request().url());
+    const features = !u.includes('troncon_de_route') ? []
+      : u.includes('periode_de_fermeture IS NOT NULL') || u.includes('periode_de_fermeture+IS+NOT+NULL') ? [troncon('h', [[6.801, 45.4], [6.79, 45.4]], { cpx_numero: 'D902', periode_de_fermeture: '[{"cycle": "Hiver"}]' })]
+        : [troncon('a', [[6.8, 45.4], [6.81, 45.4]]), troncon('b', [[6.81, 45.4], [6.84, 45.4]]), troncon('c', [[6.84, 45.4], [6.88, 45.4]]), troncon('d', [[6.81, 45.4], [6.81, 45.405], [6.84, 45.405], [6.84, 45.4]])];
+    return r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { type: 'FeatureCollection', features } });
+  });
+  await importer(page, 'a.json', partage({
+    ligne: droite, depart: '2027-01-10', nuits: ['g'], services: [{ id: 'n1', type: 'distributeur', nom: 'La Poste', position: [6.802, 45.4], d: 150, ecart: 20 }],
+    pois: [{ id: 'g', nom: 'Refuge du Test', type: 'refuge', detail: 'refuge gardé', position: [6.85, 45.4], d: 3900, ecart: 0 }],
+  }));
+  await expect(page.locator('#prep-vigilance')).toContainText('Routes fermées une partie de l’année', { timeout: 20_000 });
+  const ouvrir = (cible: string) => page.locator(cible).evaluate((e) => { for (let p = e.closest('details'); p; p = p.parentElement!.closest('details')) p.open = true; e.querySelectorAll('details').forEach((d) => { d.open = true; }); e.scrollIntoView(); });
+  await ouvrir('#prep-argent');
+  await expect(page.locator('#prep-argent')).toContainText('La Poste');
+  await ouvrir('#prep-vigilance');
+  await photo(page, 'vigilance');
+  await page.getByRole('button', { name: /Un tronçon est fermé/ }).click();
+  await page.locator('.carte').first().scrollIntoViewIfNeeded();
+  const zone = (await page.locator('.carte').first().boundingBox())!;
+  // Le parcours entier est cadré : son premier quart est entre 6,81 et 6,84.
+  await page.mouse.click(zone.x + zone.width * 0.33, zone.y + zone.height / 2);
+  await expect(page.locator('#prep-vigilance')).toContainText('quitter le parcours', { timeout: 10_000 });
+  await photo(page, 'contourner');
+  await page.getByRole('button', { name: 'Voir sur la carte et en faire une rando' }).click();
+  await expect(page.getByRole('button', { name: 'Créer ma rando' })).toBeVisible();
+  await expect(page.getByText('contournement').first()).toBeVisible();
+});
+
+test('plein soleil : l’appli passe en noir sur blanc, et s’en souvient', async ({ page }) => {
+  await importer(page, 'a.json', partage({}));
+  await page.getByRole('button', { name: 'En rando', exact: true }).click();
+  await page.getByRole('button', { name: '☀ Plein soleil' }).click();
+  await expect(page.locator('.appli.soleil')).toBeVisible();
+  await photo(page, 'plein-soleil');
+  await page.reload();
+  await expect(page.locator('.appli.soleil')).toBeVisible();
+});

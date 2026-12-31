@@ -1,5 +1,6 @@
 // Annonces vocales : quoi dire, et à quel endroit du parcours. La voix est celle du téléphone, sans réseau.
 import type { PoiSurTrace, Randonnee, Reglages } from '../types';
+import { ecrireLitres, litres, LONG_SEC_H, MAX_LITRES, tronconSec } from './eau';
 import { estCamping } from './etapes';
 import { nomDelicat, serieux } from './difficulte';
 import { pointsEau } from './lieux';
@@ -44,9 +45,16 @@ export function annoncesPrevues(rando: Randonnee, total: number, reglages: Pick<
 
   for (const p of rando.pois) if (p.type === 'refuge' && p.d < total - 50 && (!estCamping(p) || rando.nuits.includes(p.id))) but(p, rando.nuits.includes(p.id));
   but({ id: 'arrivee', nom: 'Arrivée', d: total }, false);
-  for (const e of pointsEau(rando.pois, rando.lieux)) {
+  const eaux = pointsEau(rando.pois, rando.lieux);
+  for (const [i, e] of eaux.entries()) {
     // « Point d'eau Lac de Tignes » : ne pas dire deux fois « point d'eau ».
     const nom = e.nom.replace(/^point d['’]eau\s*/i, '');
+    const sec = tronconSec(rando.profil, rando.commerces, e.d, eaux[i + 1]?.d ?? total, reglages);
+    if (sec.heures >= LONG_SEC_H) {
+      const aPorter = litres(sec.heures);
+      avant(`eau-${e.d}`, e.d, [1000, 200], (m) => `Dernière eau dans ${parler(m)}${nom && ` : ${nom}`}. Ensuite, plus rien pendant ${direDuree(sec.heures)} : ${aPorter > MAX_LITRES ? 'remplissez tout ce que vous avez' : `remplissez ${ecrireLitres(aPorter)}`}.`);
+      continue;
+    }
     avant(`eau-${e.d}`, e.d, [200], (m) => `Point d’eau dans ${parler(m)}${nom && ` : ${nom}`}.`);
   }
   for (const l of rando.lieux ?? []) {

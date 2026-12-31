@@ -254,7 +254,7 @@ export default function App() {
     if (rando?.pois.length) p.add('refuges');
     if (rando?.commerces?.length) p.add('commerces');
     if (transports.length) p.add('transports');
-    if (rando?.sorties?.length) p.add('sorties');
+    if (rando?.sorties?.length || rando?.plansB?.length) p.add('sorties');
     if (rando?.pentes?.passages.length) p.add('pentes');
     if (rando?.difficulte?.passages.length) p.add('delicats');
     if (rando?.zones?.length) p.add('zones');
@@ -301,7 +301,7 @@ export default function App() {
   const mesurer = useCallback((p: Position) => setMesure((m) => m && [...m, p]), []);
 
   return (
-    <div className="appli">
+    <div className={reglages.soleil ? 'appli soleil' : 'appli'}>
       <header>
         <h1><i className="balise" aria-hidden="true" />Carte rando</h1>
         <nav className="modes">
@@ -335,6 +335,7 @@ export default function App() {
             commerces={rando?.commerces}
             transports={transports}
             sorties={rando?.sorties ?? AUCUNE_SORTIE}
+            plansB={rando?.plansB}
             pentes={rando?.pentes}
             delicats={rando?.difficulte?.passages}
             zones={rando?.zones}

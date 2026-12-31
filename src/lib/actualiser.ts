@@ -1,7 +1,7 @@
 // Avec réseau, avant de partir : refaire le relief manquant, les refuges et la météo.
 import type { Randonnee } from '../types';
 import { enregistrerRelief, lireRandonnee, modifierRandonnee, reliefPresent } from './db';
-import { calculerEstives, calculerGares, calculerLieux, calculerSommets, calculerSorties, calculerZones } from './calcul';
+import { calculerEstives, calculerGares, calculerLieux, calculerSommets, calculerSorties, calculerVoirie, calculerZones } from './calcul';
 import { noter } from './erreurs';
 import { estBivouac } from './etapes';
 import { horsDeFrance, profilIgn } from './elevation';
@@ -43,7 +43,7 @@ export async function actualiser(id: string, surPartiel?: (r: Randonnee) => void
   };
   if (relief) await garder(() => ({ profil: relief }));
 
-  const [pois, meteo, lieux, sorties, terrain, zones, gares, sommets, estives] = await Promise.allSettled([
+  const [pois, meteo, lieux, sorties, terrain, zones, gares, sommets, estives, voirie] = await Promise.allSettled([
     hebergementsLeLong(avant.ligne, avant.pois).then(async (lus) => {
       await garder((actuelle, lu) => {
         // Ceux d'OpenStreetMap sont lus à part, avec les commerces ; les bivouacs viennent de l'utilisateur.
@@ -66,9 +66,10 @@ export async function actualiser(id: string, surPartiel?: (r: Randonnee) => void
     calculerGares(avant.ligne).then((v) => garder(({ releves }, lu) => ({ gares: v, releves: { ...releves, gares: lu } }))),
     calculerSommets(avant.ligne).then((v) => garder(() => ({ sommets: v }))),
     calculerEstives(avant.ligne).then((v) => garder(({ releves }, lu) => ({ estives: v, releves: { ...releves, estives: lu } }))),
+    calculerVoirie(avant.ligne).then((v) => garder(({ releves }, lu) => ({ voirie: v, releves: { ...releves, voirie: lu } }))),
   ]);
 
-  for (const r of [pois, meteo, lieux, sorties, terrain, zones, gares, sommets, estives]) if (r.status === 'rejected') noter('actualiser', r.reason);
+  for (const r of [pois, meteo, lieux, sorties, terrain, zones, gares, sommets, estives, voirie]) if (r.status === 'rejected') noter('actualiser', r.reason);
   const echecs: string[] = [];
   if (!relief && reliefManquant) echecs.push('relief');
   if (pois.status === 'rejected') echecs.push('refuges');
@@ -81,6 +82,7 @@ export async function actualiser(id: string, surPartiel?: (r: Randonnee) => void
   if (gares.status === 'rejected') echecs.push('gares');
   if (sommets.status === 'rejected') echecs.push('sommets');
   if (estives.status === 'rejected') echecs.push('alpages');
+  if (voirie.status === 'rejected') echecs.push('routes');
 
   const rando = await modifierRandonnee(id, (actuelle) => ({
     manques: actuelle.manques.filter((m) => echecs.includes(m)),
@@ -96,9 +98,9 @@ export async function actualiserCommerces(id: string): Promise<Randonnee | null>
   if (!avant) return null;
   // Dans le doute, la demande la plus légère : commerces, arrêts de car, eau et contacts.
   if (!(await horsDeFrance(avant.ligne).catch((e) => (noter('pays du parcours', e), false)))) {
-    const { commerces, arrets, eaux, avecContacts } = await achatsEtArrets(avant.ligne);
+    const { commerces, services, arrets, eaux, avecContacts } = await achatsEtArrets(avant.ligne);
     return (await modifierRandonnee(id, ({ releves, pois, lieux }) => ({
-      commerces, arrets,
+      commerces, services, arrets,
       // Même avant la liste de l'IGN : `releves.lieux` dit si celle-ci a été lue.
       ...(lieux || eaux.length ? { lieux: [...(lieux ?? []).filter((l) => !vientDOsm(l)), ...eaux].sort((a, b) => a.d - b.d) } : {}),
       pois: avecContacts(pois), releves: { ...releves, commerces: Date.now(), contacts: Date.now() } }))) ?? null;
@@ -110,7 +112,7 @@ export async function actualiserCommerces(id: string): Promise<Randonnee | null>
     const pois = [...autres, ...lu.pois.filter((p) => !autres.some((x) => x.type === 'refuge' && !estBivouac(x) && distance(x.position, p.position) < 200))].sort((a, b) => a.d - b.d);
     const restants = new Set(pois.map((p) => p.id));
     return {
-      commerces: lu.commerces, arrets: lu.arrets, pois, nuits: r.nuits.filter((n) => restants.has(n)),
+      commerces: lu.commerces, services: lu.services, arrets: lu.arrets, pois, nuits: r.nuits.filter((n) => restants.has(n)),
       lieux: [...(r.lieux ?? []).filter((l) => !vientDOsm(l)), ...lu.lieux].sort((a, b) => a.d - b.d),
       releves: { ...r.releves, commerces: Date.now(), contacts: Date.now() },
     };

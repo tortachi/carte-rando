@@ -9,6 +9,9 @@ export interface Releve {
   date: number;
   /** Heure de réception, à l'horloge du téléphone : sert à voir qu'une position vieillit. */
   recu: number;
+  /** Altitude annoncée par le GPS et son incertitude, en mètres ; absentes si le téléphone ne les donne pas. */
+  altitude?: number;
+  precisionAlt?: number;
 }
 
 export type ErreurGps = 'refus' | 'signal' | 'absent';
@@ -21,7 +24,8 @@ export function suivrePosition(surReleve: (r: Releve) => void, surErreur: (e: Er
   }
   const veille = navigator.geolocation.watchPosition(
     ({ coords, timestamp }) =>
-      surReleve({ position: [coords.longitude, coords.latitude], precision: coords.accuracy, date: timestamp, recu: Date.now() }),
+      surReleve({ position: [coords.longitude, coords.latitude], precision: coords.accuracy, date: timestamp, recu: Date.now(),
+        ...(coords.altitude == null ? {} : { altitude: coords.altitude }), ...(coords.altitudeAccuracy == null ? {} : { precisionAlt: coords.altitudeAccuracy }) }),
     // Un signal faible est passager : seul un refus est définitif.
     (e) => surErreur(e.code === 1 ? 'refus' : 'signal'),
     { enableHighAccuracy: true, maximumAge: 2000, timeout: 30_000 },
@@ -31,6 +35,17 @@ export function suivrePosition(surReleve: (r: Releve) => void, surErreur: (e: Er
 
 /** Distance minimale entre la position et la polyligne du tracé, en mètres (turf, voir geo.ts). */
 export const distanceAuTrace = (position: Position, ligne: Position[]): number => projeter(ligne, position).ecart;
+
+/** Android compte l'altitude au-dessus d'une Terre lissée : en France, 45 à 55 m de trop, sans que ce soit une erreur. */
+const DECALAGE_M = 55;
+const TOLERANCE_M = 60;
+
+/** L'altitude du GPS contredit celle de la carte à cet endroit, au-delà des erreurs ordinaires. */
+export function altitudeDouteuse({ altitude, precisionAlt = 0 }: Pick<Releve, 'altitude' | 'precisionAlt'>, carte: number | null): boolean {
+  if (altitude === undefined || carte === null) return false;
+  const marge = Math.max(TOLERANCE_M, 2 * precisionAlt);
+  return altitude < carte - marge || altitude > carte + marge + DECALAGE_M;
+}
 
 export interface EtatTrace {
   hors: boolean;

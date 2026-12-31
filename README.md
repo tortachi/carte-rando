@@ -40,6 +40,12 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Alertes du jour : vigilance de Météo-France pour les départements traversés, risque d'avalanche des massifs (novembre à mai), rappel des massifs fermés l'été dans le Sud. Gardées sans réseau, avec leur date.
 - Venir en voiture : parkings près des deux bouts et, si le parcours n'est pas une boucle, comment retrouver sa voiture.
 - Alpages traversés, et conduite à tenir devant un troupeau et ses chiens de protection.
+- Plan B de chaque étape (`src/lib/planB.ts`) : s'arrêter plus tôt, rejoindre une route, ou un chemin plus bas cherché d'avance.
+- Contourner un passage délicat, ou un tronçon fermé touché sur la carte, par les sentiers de l'IGN (`src/lib/sources/contourner.ts`).
+- Points de vigilance (`src/lib/vigilance.ts`) : endroits à plus de 2 h d'une route, marche sur une route passante, routes d'accès fermées l'hiver, névés probables. Sentiers interdits ou en travaux d'après OpenStreetMap : aucune liste nationale des arrêtés n'existe.
+- « Changé depuis le dernier contrôle » : météo, alertes et rivières, jusqu'à « C'est vu ».
+- Étape bien plus dure que toutes les journées déjà enregistrées : signalée.
+- Argent liquide à prévoir d'un distributeur à l'autre, dernière pharmacie avant longtemps (`src/lib/especes.ts`).
 - Suivre ses réservations : à appeler, réservé, payé, prix et mot pour chaque nuit ; l'appli prévient si le plan ne tombe plus le jour réservé.
 - Mes GR en plusieurs fois : ce qui est déjà marché d'un long itinéraire (« 212 km sur 900 »), et la suite à préparer en un appui.
 - Cocher son sac : liste adaptée aux nuits, à la saison, à l'altitude, à la météo et à l'eau.
@@ -53,6 +59,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Imprimer une fiche A4 (ou l'enregistrer en PDF) : étapes, téléphones des refuges, eau, routes proches, profil.
 - Partager un parcours par lien : le tracé est écrit dans l'adresse, aucun serveur ne le reçoit (`src/lib/lien.ts`). Trop long, il part par fichier.
 - Partager une rando préparée par fichier (sans les cartes, à retélécharger sur l'autre téléphone).
+- Garder aussi la carte autour des échappatoires, des plans B et des refuges à l'écart ; retirer d'un appui les cartes des randos finies.
 - Télécharger les cartes du parcours, avec le nombre d'images, la taille estimée et la place restante ; les supprimer sans perdre la rando.
 
 **En rando (sans réseau)**
@@ -80,6 +87,10 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Prévoir des jours de repos : plusieurs nuits au même refuge.
 - Changer de plan : dire où l'on dort ce soir, comparer les suites possibles, et savoir quels refuges prévenir.
 - Annonces vocales, à activer : refuge, eau, montée, lieu à voir, sortie de tracé. Avec le mode poche, le téléphone reste rangé.
+- Dernière eau avant un long passage sec, annoncée 1 km avant avec les litres à prendre.
+- Plein soleil : noir sur blanc, traits épais, carte plus contrastée.
+- Altitude GPS comparée à celle de la carte, signalée si elle est douteuse.
+- Sans réseau : endroits du parcours les plus dégagés à moins de 3 km, d'après le relief (`src/lib/degage.ts`).
 - Mode poche : écran noir et appuis bloqués, GPS actif ; maintenir puis relâcher pour sortir.
 
 ## Prérequis
@@ -220,7 +231,7 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Gîtes et campings** : IGN, à moins de 1 km, sans téléphone ni ouverture. OpenStreetMap complète
   quand le nom ou l'endroit correspond (`src/lib/sources/contacts.ts`), en montrant le nom trouvé ; à appeler avant d'y compter. Les refuges non gardés connus du seul IGN
   sont laissés de côté. Un camping n'est jamais proposé d'office ni donné comme abri de secours.
-- **Cartes** : France (IGN), Espagne et Andorre (IGN espagnol). Seul ce plan marche hors ligne ; les autres fonds demandent du réseau.
+- **Cartes** : France (IGN), Espagne et Andorre (IGN espagnol). En Suisse, la carte nationale (swisstopo) s'affiche avec du réseau seulement : ses conditions ne confirment pas le droit de la garder ; sans réseau, l'appli dessine la sienne. Seul ce plan marche hors ligne ; les autres fonds demandent du réseau.
   Niveaux 9 à 17, 12 000 images au plus.
 - Le navigateur peut effacer les données d'un site peu utilisé ou si le téléphone manque de place.
 

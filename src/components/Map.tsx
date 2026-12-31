@@ -8,6 +8,7 @@ import { FONDS_EN_LIGNE, SENTIERS, SIGNES_TRANSPORT, type CalqueId, type ChoixCa
 import { suivreBoussole, tour } from '../lib/boussole';
 import { dessinerPour } from '../lib/demander';
 import { relaisEspagnol } from '../lib/espagne';
+import { imageSuisse } from '../lib/suisse';
 import type { PhotoAffichee } from '../hooks/useCarnet';
 import { CALQUE_PENTES, CALQUE_RELIEF, type Fond } from '../lib/fonds';
 import { agrandirParent, grain } from '../lib/finesse';
@@ -25,7 +26,7 @@ import { nomRepere, TYPES_REPERE } from '../lib/reperes';
 import { direHoraires, SIGNES } from '../lib/ravitaillement';
 import { direRegles, reglesDe, titreZone } from '../lib/reglementation';
 import { formaterDistance } from '../lib/temps';
-import type { CategorieLieu, Commerce, Delicat, Lieu, Pentes, PoiSurTrace, Position, Repere, Sortie, Transport, Zone } from '../types';
+import type { CategorieLieu, Commerce, Delicat, Lieu, Pentes, PoiSurTrace, Position, Repere, PlanB, Sortie, Transport, Zone } from '../types';
 
 interface Props {
   /** Plan de l'appli, le seul gardé hors ligne. */
@@ -47,6 +48,7 @@ interface Props {
   commerces?: Commerce[] | undefined;
   transports?: Transport[] | undefined;
   sorties: Sortie[];
+  plansB?: PlanB[] | undefined;
   pentes: Pentes | undefined;
   delicats?: Delicat[] | undefined;
   zones: Zone[] | undefined;
@@ -114,7 +116,7 @@ const liberer = (e: L.TileEvent) => {
   if (src.startsWith('blob:')) URL.revokeObjectURL(src);
 };
 
-export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, surManque, morceaux, deuxCouleurs = false, pois, lieux, commerces, transports, sorties, pentes, delicats, zones, photos, reperes, marchee, rejoindre, curseur, mesure, ensemble, surOuvrir, releve, suivre, orientee = false, surNord, surDeplacement, surAppui, dessin, surPointDeplace, centre: cible }: Props) {
+export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, surManque, morceaux, deuxCouleurs = false, pois, lieux, commerces, transports, sorties, plansB, pentes, delicats, zones, photos, reperes, marchee, rejoindre, curseur, mesure, ensemble, surOuvrir, releve, suivre, orientee = false, surNord, surDeplacement, surAppui, dessin, surPointDeplace, centre: cible }: Props) {
   const conteneur = useRef<HTMLDivElement>(null);
   const carte = useRef<L.Map | null>(null);
   const calques = useRef({ trace: L.layerGroup(), pois: L.layerGroup(), position: L.layerGroup(), photos: L.layerGroup(), reperes: L.layerGroup(), dessin: L.layerGroup(), marche: L.layerGroup(), rejoindre: L.layerGroup(), curseur: L.layerGroup(), mesure: L.layerGroup(), ensemble: L.layerGroup() });
@@ -209,9 +211,9 @@ export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, sur
         image.src = relais;
         return;
       }
-      // Plus loin encore : l'appli la dessine, d'après OpenStreetMap.
+      // En Suisse, la carte nationale. Plus loin encore : l'appli la dessine, d'après OpenStreetMap.
       image.dataset.dessin = 'oui';
-      void dessinerPour(adresse).then((b) => {
+      void imageSuisse(adresse).then((b) => b ?? dessinerPour(adresse)).then((b) => {
         // Image sortie de l'écran entre-temps : son adresse ne serait jamais libérée.
         if (b && image.isConnected) image.src = URL.createObjectURL(b);
       }).catch(noterDans('carte dessinée'));
@@ -343,6 +345,7 @@ export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, sur
         .bindPopup(bulle({ nom: t.nom, detail: `${{ train: 'gare', car: 'car', bateau: 'embarcadère' }[t.type]} · à ${formaterDistance(t.ecart)} du parcours`, note: `Horaires à vérifier · ${t.id.startsWith('osm-') ? 'OpenStreetMap' : 'IGN'}` }))
         .addTo(groupes.transports);
     }
+    for (const p of plansB ?? []) L.polyline(p.ligne.map(latlng), { color: '#0f766e', weight: 5, dashArray: '2 9' }).bindPopup('Plan B : par le bas').addTo(groupes.sorties);
     for (const s of sorties) {
       const texte = bulle({ nom: `Échappatoire vers ${nomRoute(s)}`, detail: s.metres ? `${formaterDistance(s.metres)} · + ${s.plus} m · − ${s.moins} m` : 'Le parcours touche la route ici.', note: 'Calculée sur les sentiers IGN : vérifiez sur la carte.' });
       if (s.trace.length > 1) L.polyline(s.trace.map(latlng), { color: '#6b21a8', weight: 4, dashArray: '6 8' }).bindPopup(texte).addTo(groupes.sorties);
@@ -366,7 +369,7 @@ export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, sur
           .addTo(groupes.zones);
       }
     }
-  }, [lieux, commerces, transports, sorties, pentes, delicats, zones, morceaux]);
+  }, [lieux, commerces, transports, sorties, plansB, pentes, delicats, zones, morceaux]);
 
   useEffect(() => {
     const groupe = calques.current.photos.clearLayers();
