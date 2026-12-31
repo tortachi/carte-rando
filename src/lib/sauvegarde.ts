@@ -8,6 +8,7 @@ import { telechargerFichier } from './gpx';
 import { lireChoix, type ChoixCalques } from './calques';
 import { lireMesGr, reunirGr, type GrSuivi } from './mesGr';
 import type { Brouillon } from './dessin';
+import { lireDivers, reunirDivers, type Divers } from './perso';
 import { brouillon, chaine, essayer, invalide, lireFiche, liste, nombre, objet, option, position, sansCartes } from './partage';
 
 const FORMAT = 'carte-rando-sauvegarde';
@@ -24,6 +25,8 @@ export interface Contenu {
   calques?: ChoixCalques;
   /** Longs itinéraires marchés en plusieurs fois. */
   mesGr?: GrSuivi[];
+  /** Fiche médicale, modèles de sac, objectif de l'année. */
+  divers?: Divers;
 }
 
 export interface Lue {
@@ -136,6 +139,7 @@ export async function lireSauvegarde(fichier: Blob): Promise<Lue> {
     contenu: {
       creeLe: nombre(o.creeLe), reglages: lireReglages(o.reglages), randos, photos: gardees.map((x) => x.p),
       ...(dessin ? { dessin } : {}), ...(o.calques === undefined ? {} : { calques: lireChoix(o.calques) }), ...(mesGr.length ? { mesGr } : {}),
+      ...(o.divers === undefined ? {} : { divers: lireDivers(o.divers) }),
     },
     image: (rang) => fichier.slice(gardees[rang]!.debut, gardees[rang]!.debut + gardees[rang]!.p.taille, 'image/jpeg'),
     abimes,
@@ -153,9 +157,11 @@ export async function sauvegarder(): Promise<{ fichier: Blob; randos: number; ph
   const dessin = await db.lireValeur<Brouillon | null>('dessin');
   const calques = await db.lireValeur<ChoixCalques>('calques');
   const mesGr = lireMesGr(await db.lireValeur('mesGr'));
+  const divers = lireDivers(await db.lireValeur('divers'));
   const fichier = assembler({
     creeLe: Date.now(), reglages: await db.lireReglages(), randos,
     ...(dessin?.dessin.points.length ? { dessin } : {}), ...(calques ? { calques } : {}), ...(mesGr.length ? { mesGr } : {}),
+    ...(Object.keys(divers).length ? { divers } : {}),
   }, photos);
   const { contenu, abimes } = await lireSauvegarde(fichier);
   return { fichier, randos: contenu.randos.length, photos: contenu.photos.length, abimes };
@@ -190,6 +196,7 @@ export async function restaurer(fichier: Blob): Promise<Bilan> {
   const valeurs = { reglages: contenu.reglages, ...(contenu.dessin ? { dessin: contenu.dessin } : {}), ...(contenu.calques ? { calques: contenu.calques } : {}) };
   const bilan: Bilan = { ...(await db.completer(contenu.randos, valeurs)), photos: 0, abimes };
   if (contenu.mesGr) await db.ecrireValeur('mesGr', reunirGr(lireMesGr(await db.lireValeur('mesGr')), contenu.mesGr));
+  if (contenu.divers) await db.ecrireValeur('divers', reunirDivers(lireDivers(await db.lireValeur('divers')), contenu.divers));
   for (const [i, { taille: _taille, ...p }] of contenu.photos.entries()) {
     if (await db.photoPresente(p.id)) continue;
     // Copie en mémoire : une image qui pointe encore vers le fichier choisi serait perdue avec lui.

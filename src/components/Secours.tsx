@@ -9,6 +9,7 @@ import { coordonnees, lienSms, localiser, messageSecours, replis } from '../lib/
 import { direDetour, formaterDistance, formaterDuree } from '../lib/temps';
 import { enGrandeBretagne, sms114Possible } from '../lib/territoires';
 import type { Randonnee, Reglages } from '../types';
+import SecoursPlus from './SecoursPlus';
 
 interface Props {
   rando: Randonnee;
@@ -83,6 +84,7 @@ export default function Secours({ rando, suivi, total, reglages }: Props) {
       {enGrandeBretagne(lieu.position) && (
         <p className="note">En Grande-Bretagne, au 112 ou au 999, demandez « Police », puis « Mountain Rescue ». Le 999 par SMS ne marche qu’après inscription : envoyez « register » au 999 avant de partir.</p>
       )}
+      <SecoursPlus position={lieu.origine === 'inconnue' ? null : lieu.position} />
       <h4>Que dire</h4>
       <p>Où vous êtes, ce qui s’est passé et quand, combien de blessés et leur état, la météo sur place, votre numéro. Ne raccrochez pas le premier, puis gardez la ligne libre.</p>
       <h4>Se signaler</h4>

@@ -45,6 +45,13 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - « Prêt à partir ? » : cartes, données, jour, nuits, météo, eau, trains, sac, GPS et sauvegarde contrôlés d'un coup, avec le bouton qui règle chaque point.
 - Tout sauvegarder dans un fichier (randos, sac, traces, photos, réglages) et le restaurer sur un autre téléphone.
 - Prévenir un proche : message prêt à envoyer avec l'itinéraire, les nuits, le retour prévu et l'heure à partir de laquelle appeler le 112. En marche, l'appli rappelle qu'il attend des nouvelles. Elle n'envoie rien seule.
+- Quel jour partir : les départs possibles classés d'après la prévision ; lever, coucher, belle lumière et lune de chaque étape, départ conseillé quand il fait chaud.
+- Budget : nuits réservées, autres frais, part de chacun ; étapes à ajouter à son agenda (.ics).
+- Poids du sac, qui porte quoi, et listes à reprendre d'une rando à l'autre.
+- Dupliquer une rando ; allures types (enfants, raquettes, trail) ; boucles avec une montée maximale.
+- Après la rando : une note, un mot, et une image à partager (tracé, profil, chiffres).
+- Objectif de l'année, sommets et cols atteints.
+- Texte agrandi.
 - Mes randos en chiffres : distance, montée, jours et nuits par année, d'après les traces.
 - Imprimer une fiche A4 (ou l'enregistrer en PDF) : étapes, téléphones des refuges, eau, routes proches, profil.
 - Partager un parcours par lien : le tracé est écrit dans l'adresse, aucun serveur ne le reçoit (`src/lib/lien.ts`). Trop long, il part par fichier.
