@@ -54,6 +54,9 @@ export default function App() {
   const [calques, setCalques] = useState<ChoixCalques>(CALQUES_PAR_DEFAUT);
   const [comparees, setComparees] = useState<[Randonnee, Randonnee] | null>(null);
   const [avisFond, setAvisFond] = useState(false);
+  /** Calques dont des images manquent à l'écran. */
+  const [manques, setManques] = useState<('relief' | 'pentesIgn')[]>([]);
+  const surManque = useCallback((id: 'relief' | 'pentesIgn', oui: boolean) => setManques((m) => (m.includes(id) === oui ? m : oui ? [...m, id] : m.filter((x) => x !== id))), []);
   const [suivre, setSuivre] = useState(true);
   const [orientee, setOrientee] = useState(false);
   const [avisBoussole, setAvisBoussole] = useState('');
@@ -269,6 +272,7 @@ export default function App() {
             fond={fondPour(mode === 'marche' ? FOND_MARCHE : FOND_EN_LIGNE, morceaux[0])}
             choix={calques}
             surFondEnPanne={fondEnPanne}
+            surManque={surManque}
             morceaux={morceaux}
             deuxCouleurs={!dessin.actif && !rando && !trace && comparees !== null}
             pois={rando?.pois ?? AUCUN_POI}
@@ -298,6 +302,7 @@ export default function App() {
           </div>
           {avisBoussole && <p className="avisfond" role="status">{avisBoussole} <button type="button" className="btn" onClick={() => setAvisBoussole('')}>OK</button></p>}
           {avisFond && <p className="avisfond" role="status">Ce fond ne répond pas : retour au Plan IGN. <button type="button" className="btn" onClick={() => setAvisFond(false)}>OK</button></p>}
+          {!avisFond && !avisBoussole && manques.length > 0 && <p className="avisfond" role="status">⚠ {manques.includes('pentesIgn') ? 'Pentes IGN incomplètes ici : une zone sans couleur n’est pas forcément douce.' : 'Relief incomplet ici.'}</p>}
         </div>
         <div className="panneau">
           {mode === 'marche' && rando && (

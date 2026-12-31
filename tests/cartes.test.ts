@@ -1,7 +1,7 @@
 import 'fake-indexeddb/auto';
 import { removeTile } from 'leaflet.offline';
 import { expect, it } from 'vitest';
-import { compterManquantes, tuilesPour, verifierCartes } from '../src/lib/cartes';
+import { cleLot, compterManquantes, tuilesPour, tuilesSurcouche, verifierCartes } from '../src/lib/cartes';
 import * as db from '../src/lib/db';
 import { cleTuile } from '../src/lib/tiles';
 import type { Randonnee } from '../src/types';
@@ -20,4 +20,18 @@ it('ne croit plus « complètes » si le téléphone a effacé des images', asyn
   expect((await db.lireRandonnee('c'))?.cartes).toBe(false);
   // Jamais téléchargées, ou déjà connues comme incomplètes : rien à corriger.
   expect(await verifierCartes({ ...rando, cartes: undefined })).toBeNull();
+});
+
+it('relief et pentes sont rangés à part de la carte, et partent avec la rando', async () => {
+  const lots = [{ lot: 'c', ...tuilesPour(rando.ligne) }, ...(['relief', 'pentesIgn'] as const).map((id) => ({ lot: cleLot('c', id), ...tuilesSurcouche(id, rando.ligne) }))];
+  await db.enregistrerRandonnee(rando);
+  for (const { lot, gabarit, tuiles } of lots) {
+    await db.associerTuiles(lot, tuiles.map((t) => cleTuile(gabarit, t)));
+    for (const t of tuiles) await db.enregistrerTuile(gabarit, t, cleTuile(gabarit, t), new Blob(['x']));
+  }
+  const restantes = () => Promise.all(lots.map(async (l) => l.tuiles.length - (await compterManquantes(l.gabarit, l.tuiles))));
+  await db.supprimerCartes(cleLot('c', 'relief'));
+  expect(await restantes()).toEqual([lots[0]!.tuiles.length, 0, lots[2]!.tuiles.length]);
+  await db.supprimerRandonnee('c');
+  expect(await restantes()).toEqual([0, 0, 0]);
 });
