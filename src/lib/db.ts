@@ -106,20 +106,82 @@ export async function supprimerCartes(id: string): Promise<void> {
 }
 
 /** Un tracé démesuré, d'une version qui les acceptait, n'a jamais pu avoir de relief : le calculer figerait l'appli. */
-const reliefDe = (r: Randonnee): string[] => (longueur(r.ligne) > LONGUEUR_MAX_M ? [] : tuilesRelief(r.ligne));
+const reliefDe = (r: Pick<Randonnee, 'ligne'>): string[] => (longueur(r.ligne) > LONGUEUR_MAX_M ? [] : tuilesRelief(r.ligne));
 
-/** Retire la randonnée, sa trace réelle, ses photos et les tuiles qu'aucune autre n'utilise. */
-export async function supprimerRandonnee(id: string): Promise<void> {
+/** Tuiles et relief qu'aucune autre rando n'utilise. */
+async function libererCartes({ id, ...reste }: Pick<Randonnee, 'id' | 'ligne'>): Promise<void> {
   const db = await ouvrir();
   // La carte, et les calques gardés avec elle (« id:relief »).
   for (const lot of await db.getAllKeys('tuiles')) if (lot === id || String(lot).startsWith(`${id}:`)) await supprimerCartes(String(lot));
-  const randos = await db.getAll('randonnees');
-  const reliefGarde = new Set(randos.filter((r) => r.id !== id).flatMap(reliefDe));
-  for (const r of randos) if (r.id === id) for (const k of reliefDe(r)) if (!reliefGarde.has(k)) await db.delete('relief', k);
+  const reliefGarde = new Set((await db.getAll('randonnees')).filter((r) => r.id !== id).flatMap(reliefDe));
+  for (const k of reliefDe(reste)) if (!reliefGarde.has(k)) await db.delete('relief', k);
+}
+
+async function effacerTraces(id: string): Promise<void> {
+  const db = await ouvrir();
   await db.delete('journal', IDBKeyRange.bound([id, 0], [id, Infinity]));
   for (const photo of await db.getAllKeysFromIndex('photos', 'rando', id)) await db.delete('photos', photo);
   await db.delete('valeurs', `avancement:${id}`);
-  await db.delete('randonnees', id);
+}
+
+/** Retire pour de bon la randonnée, sa trace réelle, ses photos et les tuiles qu'aucune autre n'utilise. */
+export async function supprimerRandonnee(id: string): Promise<void> {
+  const rando = await lireRandonnee(id);
+  await libererCartes(rando ?? { id, ligne: [] });
+  await effacerTraces(id);
+  await (await ouvrir()).delete('randonnees', id);
+}
+
+/** Une rando retirée, gardée un mois avec sa trace et ses photos. */
+export interface Retiree {
+  rando: Randonnee;
+  retireeLe: number;
+}
+const CORBEILLE = 'corbeille:';
+const TOUTE_LA_CORBEILLE = () => IDBKeyRange.bound(CORBEILLE, `${CORBEILLE}\uffff`);
+export const JOURS_CORBEILLE = 30;
+
+/** Les cartes et le relief, de loin les plus lourds, sont libérés tout de suite. */
+export async function mettreALaCorbeille(id: string): Promise<void> {
+  const db = await ouvrir();
+  const tx = db.transaction(['randonnees', 'valeurs'], 'readwrite');
+  const rando = await tx.objectStore('randonnees').get(id);
+  if (rando) {
+    const { cartes: _cartes, ...reste } = rando;
+    await tx.objectStore('valeurs').put({ rando: reste, retireeLe: Date.now() } satisfies Retiree, CORBEILLE + id);
+    await tx.objectStore('randonnees').delete(id);
+  }
+  await tx.done;
+  if (rando) await libererCartes(rando);
+}
+
+export async function lireCorbeille(): Promise<Retiree[]> {
+  return ((await (await ouvrir()).getAll('valeurs', TOUTE_LA_CORBEILLE())) as Retiree[]).sort((a, b) => b.retireeLe - a.retireeLe);
+}
+
+export async function sortirDeLaCorbeille(id: string): Promise<void> {
+  const tx = (await ouvrir()).transaction(['randonnees', 'valeurs'], 'readwrite');
+  const [randos, valeurs] = [tx.objectStore('randonnees'), tx.objectStore('valeurs')];
+  const gardee = (await valeurs.get(CORBEILLE + id)) as Retiree | undefined;
+  // Déjà revenue par une sauvegarde : celle-là est en service, on n'y touche pas.
+  if (gardee && (await randos.getKey(id)) === undefined) await randos.put(gardee.rando);
+  await valeurs.delete(CORBEILLE + id);
+  await tx.done;
+}
+
+export async function effacerDeLaCorbeille(id: string): Promise<void> {
+  const db = await ouvrir();
+  // Revenue par une sauvegarde : sa trace et ses photos servent encore.
+  if ((await db.getKey('randonnees', id)) === undefined) {
+    await libererCartes({ id, ligne: [] }); // au cas où l'appli s'était fermée en la retirant
+    await effacerTraces(id);
+  }
+  await db.delete('valeurs', CORBEILLE + id);
+}
+
+/** Au lancement : ce qui a passé son mois. */
+export async function viderVieilleCorbeille(maintenant = Date.now()): Promise<void> {
+  for (const { rando, retireeLe } of await lireCorbeille()) if (maintenant - retireeLe > JOURS_CORBEILLE * 86_400_000) await effacerDeLaCorbeille(rando.id);
 }
 
 export const tuilePresente = (cle: string): Promise<boolean> => hasTile(cle);

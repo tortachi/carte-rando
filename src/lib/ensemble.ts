@@ -1,5 +1,5 @@
 // Toutes les randos sur une carte : ce qui a été marché, sinon le parcours préparé, allégé pour l'affichage.
-import type { Position, Randonnee } from '../types';
+import type { Position, Randonnee, Trace } from '../types';
 import { lireJournal } from './db';
 import { distance, longueur } from './geo';
 import { couperTrace } from './gpx';
@@ -10,6 +10,10 @@ export interface Vue {
   nom: string;
   marchee: boolean;
   lignes: Position[][];
+  /** Une boucle proposée : sa couleur, son résumé, et le tracé à ouvrir. */
+  couleur?: string;
+  detail?: string;
+  trace?: Trace;
 }
 
 /** Quelques pas pour essayer le GPS ne font pas une rando marchée. */

@@ -45,9 +45,15 @@ import { hebergementsLeLong, vientDeLIgn } from '../lib/sources/logements';
 import { traceWaymarked } from '../lib/sources/waymarked';
 import { denivele, formaterDistance } from '../lib/temps';
 import { MAX_TUILES, OCTETS_PAR_TUILE } from '../lib/tiles';
+import { loinDeFrance } from '../lib/territoires';
 import type { Reglages } from '../types';
+import { useRivieres } from '../hooks/useRivieres';
+import type { Boucle } from '../lib/sources/boucles';
 import Acces from './Acces';
 import { AjouterBivouac, InterditsLocaux, AvisBivouac } from './Bivouac';
+import Boucles, { vuesDe } from './Boucles';
+import Corbeille from './Corbeille';
+import NiveauRivieres from './NiveauRivieres';
 import Difficulte from './Difficulte';
 import MesGr, { AvancementGr } from './MesGr';
 import Nourriture from './Nourriture';
@@ -254,6 +260,14 @@ export default function Preparation(p: Props) {
   const choisie = rangements.includes(rangement) ? rangement : '';
   const rangees = choisie ? p.randos.filter((r) => r.etiquettes?.includes(choisie)) : p.randos;
   const montrees = randosDAbord && !toutes ? rangees.slice(0, RANDOS_EN_TETE) : rangees;
+  const [enBoucle, setEnBoucle] = useState(false);
+  const [boucles, setBoucles] = useState<Boucle[]>([]);
+  const montreBoucles = p.ensemble?.some((v) => v.trace) ?? false;
+  const basculerBoucles = () => {
+    if (enBoucle && montreBoucles) p.surEnsemble(null);
+    if (!enBoucle && boucles.length) p.surEnsemble(vuesDe(boucles));
+    setEnBoucle(!enBoucle);
+  };
   const mesRandos = (
     <>
       <h2>Mes randos</h2>
@@ -283,7 +297,8 @@ export default function Preparation(p: Props) {
       </ul>
       <MesGr surOuvrir={(r) => ouvrir(r, undefined, true)} />
       {montrees.length < rangees.length && <button type="button" className="btn" onClick={() => setToutes(true)}>Voir toutes mes randos ({rangees.length})</button>}
-      {p.randos.length > 0 && <ToutesSurCarte randos={rangees} ensemble={p.ensemble} surEnsemble={p.surEnsemble} />}
+      {p.randos.length > 0 && <ToutesSurCarte randos={rangees} ensemble={montreBoucles ? null : p.ensemble} surEnsemble={p.surEnsemble} />}
+      <Corbeille randos={p.randos} surChangement={p.surChangement} />
       {randosDAbord && <h2>Nouvelle rando</h2>}
     </>
   );
@@ -314,7 +329,7 @@ export default function Preparation(p: Props) {
           <div className="entrees">
             <label className="entree">
               <Icone nom="importer" />
-              <span><strong>Importer</strong><small>GPX, KML, FIT… ou partage</small></span>
+              <span><strong>Importer</strong><small>Un fichier</small></span>
               <input type="file" multiple accept={FORMATS_LUS} className="masque" onChange={(e) => {
                 const fichiers = [...(e.target.files ?? [])]; // copiés avant de vider le champ
                 e.target.value = ''; // sinon, rechoisir le même fichier ne ferait rien
@@ -322,12 +337,19 @@ export default function Preparation(p: Props) {
               }} />
             </label>
             {resultats.length === 0 && (
+              <button type="button" className="entree" aria-expanded={enBoucle} onClick={() => { setEtat(''); basculerBoucles(); }}>
+                <Icone nom="boucle" />
+                <span><strong>Boucle</strong><small>Proposée</small></span>
+              </button>
+            )}
+            {resultats.length === 0 && (
               <button type="button" className="entree" onClick={() => { setEtat(''); p.surDessiner(null); }}>
                 <Icone nom="tracer" />
                 <span><strong>Tracer</strong><small>Sur la carte</small></span>
               </button>
             )}
           </div>
+          {resultats.length === 0 && enBoucle && <Boucles reglages={p.reglages} boucles={boucles} surBoucles={setBoucles} surPoser={p.surPoser} surCentrer={p.surCentrer} surOuvrir={(t) => { setOuverte({}); p.surTrace(t); }} surMontrer={p.surEnsemble} />}
           {resultats.length === 0 && p.brouillon && (
             <div className="ligne">
               <button type="button" className="btn" onClick={p.surReprendre}>Reprendre mon tracé</button>
@@ -641,6 +663,8 @@ function MaRando({ rando, randos, reglages, surDessiner, surReglages, surRando, 
     surRando(gardee);
   }, [surChangement, surRando]);
 
+  const rivieres = useRivieres(rando, modifier);
+
   const choisirNuit = (id: string, oui: boolean) => {
     const nuits = oui ? [...rando.nuits, id] : rando.nuits.filter((x) => x !== id);
     modifier(id.startsWith(PREFIXE_BIVOUAC) ? { nuits, pois: garderBivouacs(rando.pois, [], nuits) } : { nuits });
@@ -882,6 +906,7 @@ function MaRando({ rando, randos, reglages, surDessiner, surReglages, surRando, 
           <h4>Difficulté et passages délicats</h4>
           <Difficulte donnees={rando.difficulte} total={total} etat={chemin} surLire={() => void lireDifficulte()} />
         </div>
+        {!loinDeFrance(rando.ligne) && <><h4>Niveau des rivières</h4><NiveauRivieres rivieres={rando.rivieres} relecture={rivieres} /></>}
         {(rando.zones || rando.pentes || rando.estives) && <h4>Attention</h4>}
         {rando.zones && <Zones zones={rando.zones} />}
         {rando.estives && (rando.estives.length > 0 || alertes.territoires?.departements.length !== 0) && <Troupeaux estives={rando.estives} />}
@@ -902,7 +927,7 @@ function MaRando({ rando, randos, reglages, surDessiner, surReglages, surRando, 
         <div className="ligne">
           <button type="button" className="btn" onClick={() => window.print()}>Imprimer la fiche</button>
           <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.rando.json`, ecrirePartage(rando), 'application/json')}>Partager par fichier</button>
-          <button type="button" className="btn" disabled={arret !== null || calquesEnCours} onClick={() => confirm('Retirer cette rando, ses cartes et son carnet de photos du téléphone ?') && void surSupprimer(rando.id).catch((e) => {
+          <button type="button" className="btn" disabled={arret !== null || calquesEnCours} onClick={() => confirm('Mettre cette rando à la corbeille ? Ses cartes sont effacées ; sa trace et ses photos y restent 30 jours.') && void surSupprimer(rando.id).catch((e) => {
             noter('retirer une rando', e);
             setActu('Suppression incomplète. Réessayez.');
           })}>Retirer</button>

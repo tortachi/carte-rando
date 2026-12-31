@@ -1,49 +1,18 @@
 // Panneau du tracé à la main : consignes, distance et montée en direct, actions, fin.
-import { useMemo, useState, type FormEvent } from 'react';
+import { useMemo, useState } from 'react';
 import type { EtatDessin } from '../hooks/useDessin';
 import { estFerme, horsChemin, versTrace } from '../lib/dessin';
 import { enchainer } from '../lib/gareAGare';
 import { longueur } from '../lib/geo';
-import { chercherLieu, type Toponyme } from '../lib/sources/toponymes';
 import { denivele, formaterDistance, formaterDuree, tempsRestant } from '../lib/temps';
 import type { Position, Reglages, Trace } from '../types';
+import ChercherLieu from './ChercherLieu';
 
 interface Props {
   etat: EtatDessin;
   reglages: Reglages;
   surCentrer: (p: Position) => void;
   surFini: (t: Trace) => void;
-}
-
-function Lieu({ surCentrer }: Pick<Props, 'surCentrer'>) {
-  const [texte, setTexte] = useState('');
-  const [lieux, setLieux] = useState<Toponyme[] | null>(null);
-  const [panne, setPanne] = useState(false);
-  const chercher = (e: FormEvent) => {
-    e.preventDefault();
-    if (!texte.trim()) return;
-    setPanne(false);
-    void chercherLieu(texte).then(setLieux, () => { setLieux(null); setPanne(true); });
-  };
-  return (
-    <>
-      <form className="ligne" role="search" onSubmit={chercher}>
-        <input type="search" value={texte} onChange={(e) => setTexte(e.target.value)} placeholder="Village, col, lac…" aria-label="Aller à un lieu" />
-        <button className="btn">Aller</button>
-      </form>
-      {panne && <p className="alerte">La recherche de lieu n’a pas répondu.</p>}
-      {lieux && (
-        <ul className="liste">
-          {lieux.length === 0 && <li className="note">Aucun lieu de ce nom en France.</li>}
-          {lieux.map((l) => (
-            <li key={`${l.nom}-${l.position.join()}`}>
-              <button type="button" className="choix" onClick={() => { surCentrer(l.position); setLieux(null); }}><strong>{l.nom}</strong><small>{l.detail}</small></button>
-            </li>
-          ))}
-        </ul>
-      )}
-    </>
-  );
 }
 
 export default function Dessiner({ etat, reglages, surCentrer, surFini }: Props) {
@@ -69,7 +38,7 @@ export default function Dessiner({ etat, reglages, surCentrer, surFini }: Props)
           ? n === 0 ? 'Touchez le parcours à l’endroit où le quitter.' : variante ? 'La variante rejoint le parcours. Vous pouvez la garder.' : 'Touchez les endroits où passer, puis le parcours là où le rejoindre.'
           : n === 0 ? 'Touchez la carte au départ, puis aux endroits où passer : l’appli suit les chemins.' : 'Continuez, ou terminez. Un point se déplace en le faisant glisser.'}
       </p>
-      {n === 0 && <Lieu surCentrer={surCentrer} />}
+      {n === 0 && <ChercherLieu surChoix={surCentrer} />}
       {n > 1 && (
         <p>
           <strong>{formaterDistance(metres)}</strong>

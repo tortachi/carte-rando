@@ -1,20 +1,21 @@
 // Carnet : photos et résumé des journées marchées, gardés sur le téléphone.
 import Icone from './Icone';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { Carnet } from '../hooks/useCarnet';
 import type { Suivi } from '../hooks/useSuivi';
-import { journees, pageCarnet, pages, resumer, type Journee } from '../lib/carnet';
+import { adapterReglages, comparerJour, direEcart } from '../lib/allure';
+import { journees, pageCarnet, pages, resumer } from '../lib/carnet';
 import { formaterJour } from '../lib/dates';
-import { lireJournal } from '../lib/db';
+import { lireJournal, type PointJournal } from '../lib/db';
 import { noter, noterDans } from '../lib/erreurs';
 import { nomFichier, telechargerFichier } from '../lib/gpx';
 import { enAdresse } from '../lib/image';
 import { formaterHeure } from '../lib/temps';
-import type { Randonnee } from '../types';
+import type { Randonnee, Reglages } from '../types';
 
-export default function CarnetRando({ rando, carnet, suivi }: { rando: Randonnee; carnet: Carnet; suivi: Suivi }) {
+export default function CarnetRando({ rando, carnet, suivi, reglages, surReglages }: { rando: Randonnee; carnet: Carnet; suivi: Suivi; reglages: Reglages; surReglages: (r: Reglages) => void }) {
   const [ouvert, setOuvert] = useState(false);
-  const [jours, setJours] = useState<Journee[]>([]);
+  const [points, setPoints] = useState<PointJournal[]>([]);
   const [etat, setEtat] = useState('');
   const { photos } = carnet;
   const troncon = Math.floor(suivi.d / 500);
@@ -22,11 +23,16 @@ export default function CarnetRando({ rando, carnet, suivi }: { rando: Randonnee
   useEffect(() => {
     if (!ouvert) return;
     let abandonne = false;
-    void lireJournal(rando.id).then((p) => !abandonne && setJours(journees(p, rando.profil))).catch(noterDans('trace marchée'));
+    void lireJournal(rando.id).then((p) => !abandonne && setPoints(p)).catch(noterDans('trace marchée'));
     return () => {
       abandonne = true;
     };
-  }, [ouvert, rando.id, rando.profil, troncon]);
+  }, [ouvert, rando.id, troncon]);
+  const jours = useMemo(() => journees(points, rando.profil), [points, rando.profil]);
+  const ecarts = useMemo(() => new Map(jours.map((j) => [j.date, comparerJour(points.filter((p) => p.date >= j.debut && p.date <= j.fin), rando.profil, reglages)])), [jours, points, rando.profil, reglages]);
+  // Toutes les journées ensemble : une seule, par mauvais temps ou avec des enfants, ne dit pas l'allure habituelle.
+  const [reel, prevu] = [...ecarts.values()].reduce(([r, p], e) => [r + (e?.reel ?? 0), p + (e?.prevu ?? 0)], [0, 0]);
+  const facteur = prevu > 0 ? reel / prevu : 1;
 
   async function essayer(attente: string, echec: string, action: () => Promise<string>) {
     setEtat(attente);
@@ -77,6 +83,7 @@ export default function CarnetRando({ rando, carnet, suivi }: { rando: Randonnee
         <section key={p.date}>
           <h4>{formaterJour(p.date)}</h4>
           {p.journee && <p>{resumer(p.journee)}</p>}
+          {ecarts.get(p.date) && <p>{direEcart(ecarts.get(p.date)!)}</p>}
           {p.photos.map((f) => (
             <figure key={f.id}>
               <img src={f.adresse} alt={f.legende || 'Photo de la rando'} loading="lazy" />
@@ -98,6 +105,12 @@ export default function CarnetRando({ rando, carnet, suivi }: { rando: Randonnee
           ))}
         </section>
       ))}
+      {Math.abs(facteur - 1) >= 0.1 && (
+        <div className="alerte">
+          Sur cette rando, hors pauses, vous avez marché {Math.round(Math.abs(facteur - 1) * 100)} % plus {facteur > 1 ? 'lentement' : 'vite'} que vos réglages.{' '}
+          <button type="button" className="btn" onClick={() => surReglages(adapterReglages(reglages, facteur))}>Adapter mes temps</button>
+        </div>
+      )}
       <p className="note">Copies réduites, sur ce téléphone seulement : gardez vos originaux et exportez le carnet.</p>
     </details>
   );

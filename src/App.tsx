@@ -2,6 +2,7 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Barriere from './components/Barriere';
 import Calques from './components/Calques';
+import ChercherLieu from './components/ChercherLieu';
 import Icone from './components/Icone';
 import Mesure from './components/Mesure';
 import Carte from './components/Map';
@@ -67,6 +68,7 @@ export default function App() {
   /** Points touchés pendant une mesure ; null quand on ne mesure pas. */
   const [mesure, setMesure] = useState<Position[] | null>(null);
   const [ensemble, setEnsemble] = useState<Vue[] | null>(null);
+  const [recherche, setRecherche] = useState(false);
   const [suivre, setSuivre] = useState(true);
   const [orientee, setOrientee] = useState(false);
   const [avisBoussole, setAvisBoussole] = useState('');
@@ -124,6 +126,7 @@ export default function App() {
       await recharger();
       clearTimeout(attente);
       setMuette(false);
+      void db.viderVieilleCorbeille().catch(noterDans('corbeille'));
       void viderReserve(); // laissée par un téléchargement coupé net
       setReglages(await db.lireReglages());
       setCalques(lireChoix(await db.lireValeur('calques')));
@@ -275,6 +278,11 @@ export default function App() {
     setMesure(null);
   }, [ligne, mode, dessin.actif]);
   const marchee = useMemo(() => couperTrace(suivi.marchee).map((m) => m.map((p) => p.position)).filter((m) => m.length > 1), [suivi.marchee]);
+  const connus = useMemo(() => [
+    ...(rando?.lieux ?? []).map((l) => ({ nom: l.nom, detail: `${l.nature}, km ${(l.d / 1000).toFixed(1).replace('.', ',')}`, position: l.position })),
+    ...(rando?.pois ?? []).map((p) => ({ nom: p.nom, detail: `${p.detail}, km ${(p.d / 1000).toFixed(1).replace('.', ',')}`, position: p.position })),
+    ...(rando?.sommets ?? []).map((x) => ({ nom: x.nom, detail: 'sommet', position: x.position })),
+  ], [rando?.lieux, rando?.pois, rando?.sommets]);
   const mesurer = useCallback((p: Position) => setMesure((m) => m && [...m, p]), []);
 
   return (
@@ -320,7 +328,11 @@ export default function App() {
             curseur={curseur}
             mesure={mesure ?? AUCUN_POINT}
             ensemble={rando || trace || comparees || dessin.actif ? null : ensemble}
-            surOuvrir={(id) => choisirRando(randos.find((r) => r.id === id) ?? null)}
+            surOuvrir={(id) => {
+              const boucle = ensemble?.find((v) => v.id === id)?.trace;
+              if (boucle) setTrace(boucle);
+              else choisirRando(randos.find((r) => r.id === id) ?? null);
+            }}
             releve={suivi.releve}
             suivre={suivre || orientee}
             orientee={orientee}
@@ -335,8 +347,19 @@ export default function App() {
           <div className="surcarte">
             {rando && !dessin.actif && <button type="button" className="btn" onClick={() => setEn3D(true)}>Vue 3D</button>}
             <Calques choix={calques} surChoix={choisirCalques} presents={presents} />
-            {!dessin.actif && !pose && !orientee && <button type="button" className="btn" aria-label="Mesurer sur la carte" title="Mesurer" aria-pressed={mesure !== null} onClick={() => setMesure(mesure ? null : [])}><Icone nom="mesure" /></button>}
+            {!dessin.actif && !pose && !orientee && <button type="button" className="btn" aria-label="Mesurer sur la carte" title="Mesurer" aria-pressed={mesure !== null} onClick={() => { setRecherche(false); setMesure(mesure ? null : []); }}><Icone nom="mesure" /></button>}
+            {!dessin.actif && !pose && !orientee && <button type="button" className="btn" aria-label="Chercher un lieu sur la carte" title="Chercher un lieu" aria-pressed={recherche} onClick={() => { setMesure(null); setRecherche(!recherche); }}><Icone nom="loupe" /></button>}
           </div>
+          {recherche && !dessin.actif && !pose && !orientee && (
+            <div className="avisfond recherche">
+              <ChercherLieu connus={connus} surChoix={(position) => {
+                surCentrer(position);
+                setRecherche(false);
+                setMesure([position]); // un repère, avec l'altitude, la distance et la direction
+              }} />
+              <button type="button" className="btn" onClick={() => setRecherche(false)}>Fermer</button>
+            </div>
+          )}
           {mesure && !pose && !orientee && <Mesure points={mesure} ligne={ligne} ici={suivi.releve?.position ?? suivi.touche?.position ?? null} surPoints={setMesure} />}
           {avisBoussole && <p className="avisfond" role="status">{avisBoussole} <button type="button" className="btn" onClick={() => setAvisBoussole('')}>OK</button></p>}
           {avisFond && <p className="avisfond" role="status">Ce fond ne répond pas : retour au Plan IGN. <button type="button" className="btn" onClick={() => setAvisFond(false)}>OK</button></p>}
@@ -404,7 +427,7 @@ export default function App() {
                 await recharger();
               }}
               surSupprimer={async (id) => {
-                await db.supprimerRandonnee(id);
+                await db.mettreALaCorbeille(id);
                 choisirRando(null);
                 await recharger();
               }}
@@ -417,7 +440,7 @@ export default function App() {
             />
             </Barriere>
           </div>
-          {rando && !dessin.actif && <Barriere key={rando.id} partie="le carnet"><CarnetRando rando={rando} carnet={carnet} suivi={suivi} /></Barriere>}
+          {rando && !dessin.actif && <Barriere key={rando.id} partie="le carnet"><CarnetRando rando={rando} carnet={carnet} suivi={suivi} reglages={reglages} surReglages={changerReglages} /></Barriere>}
         </div>
       </main>
       {en3D && rando && (

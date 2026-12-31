@@ -272,12 +272,12 @@ export default function Carte({ fond, choix, surFondEnPanne, surManque, morceaux
     const groupe = calques.current.ensemble.clearLayers();
     if (!ensemble) return;
     for (const v of ensemble) {
-      const boite = bulle({ nom: v.nom, detail: v.marchee ? 'Marchée' : 'Préparée' });
+      const boite = bulle({ nom: v.nom, detail: v.detail ?? (v.marchee ? 'Marchée' : 'Préparée') });
       const bouton = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: 'Ouvrir' });
       bouton.onclick = () => actions.current.surOuvrir(v.id);
       boite.append(bouton);
       for (const l of v.lignes) {
-        L.polyline(l.map(latlng), { color: v.marchee ? '#1f5c45' : '#55655d', weight: v.marchee ? 5 : 3, ...(v.marchee ? {} : { dashArray: '6 6' }), interactive: false }).addTo(groupe);
+        L.polyline(l.map(latlng), { color: v.couleur ?? (v.marchee ? '#1f5c45' : '#55655d'), weight: v.marchee || v.couleur ? 5 : 3, ...(v.marchee || v.couleur ? {} : { dashArray: '6 6' }), interactive: false }).addTo(groupe);
         // Une ligne fine se touche mal avec un doigt : une plus large, invisible, prend l'appui.
         L.polyline(l.map(latlng), { weight: 26, opacity: 0 }).bindPopup(boite).addTo(groupe);
       }

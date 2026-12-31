@@ -7,6 +7,12 @@ const entier = (n: number) => String(Math.round(n)).replace('-', '−');
 export default function LigneMeteo({ prevision, incertaine = false }: { prevision: Prevision; incertaine?: boolean }) {
   const { alt, jour: j } = prevision;
   const risques = aSurveiller(j);
+  const details = [
+    j.zero != null && `il gèle au-dessus de ${(Math.round(j.zero / 100) * 100).toLocaleString('fr-FR')} m`,
+    // Le vent n'y change rien : redire presque la même température encombrerait.
+    j.ressenti != null && j.tmin !== null && j.tmin - j.ressenti >= 4 && j.ressenti < 5 && `ressenti ${entier(j.ressenti)} °C`,
+    j.uv != null && j.uv >= 3 && `UV ${entier(j.uv)}`,
+  ].filter(Boolean);
   return (
     <span className={risques.length ? 'meteo risque' : 'meteo'}>
       {decrireTemps(j.code)}
@@ -14,7 +20,7 @@ export default function LigneMeteo({ prevision, incertaine = false }: { previsio
       {j.rafales !== null && ` · rafales ${entier(j.rafales)} km/h`}
       {j.pluie !== null && j.pluie >= 0.1 && ` · ${j.pluie.toFixed(j.pluie < 10 ? 1 : 0).replace('.', ',')} mm`}
       {j.proba !== null && j.proba >= 20 && ` · précipitations ${j.proba} %`}
-      <small>à {alt.toLocaleString('fr-FR')} m{risques.length > 0 && ` · ⚠ ${risques.join(', ')}`}{prevision.incomplete && ' · ⚠ prévision incomplète'}{incertaine && ' · prévue 4 jours à l’avance ou plus : peu sûre'}</small>
+      <small>à {alt.toLocaleString('fr-FR')} m{details.map((x) => ` · ${x}`)}{risques.length > 0 && ` · ⚠ ${risques.join(', ')}`}{prevision.incomplete && ' · ⚠ prévision incomplète'}{incertaine && ' · prévue 4 jours à l’avance ou plus : peu sûre'}</small>
     </span>
   );
 }

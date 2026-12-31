@@ -56,9 +56,22 @@ export interface MeteoJour {
   rafales: number | null;
   /** Première et dernière heure d'orage du jour, à l'heure du lieu. */
   orage?: { de: number; a: number };
+  /** Neige fraîche, en cm. */
+  neige?: number | null;
+  /** Température ressentie la plus basse, vent compris. */
+  ressenti?: number | null;
+  /** Indice UV le plus fort. */
+  uv?: number | null;
+  /** Altitude la plus basse où il gèle entre 8 h et 18 h. */
+  zero?: number | null;
+  /** Seulement les premiers jours : plus tard, l'heure n'est plus fiable. */
+  heures?: MeteoHeures;
   /** De 20 h ce jour-là à 8 h le lendemain ; absente si la prévision s'arrête avant. */
   nuit?: MeteoNuit;
 }
+
+/** Vingt-quatre valeurs par ligne : la première va de minuit à 1 h. */
+export type MeteoHeures = Record<'code' | 't' | 'ressenti' | 'pluie' | 'neige' | 'proba' | 'rafales' | 'uv', (number | null)[]>;
 
 export interface MeteoNuit {
   tmin: number;
@@ -297,6 +310,8 @@ export interface Randonnee {
   reperes?: Repere[];
   /** Lue dans OpenStreetMap ; absente tant qu'elle ne l'a pas été. */
   difficulte?: Difficulte;
+  /** Niveau des rivières, relu souvent. */
+  rivieres?: Rivieres;
   reservations?: Reservation[];
   parkings?: { depart: Parking[]; arrivee: Parking[] };
   /** Alpages et landes pâturées traversés, en mètres depuis le départ. */
@@ -328,6 +343,28 @@ export interface Difficulte {
   passages: Delicat[];
   /** Mètres du parcours à chaque niveau, de T1 à T6 ; le reste n'est pas renseigné. */
   metres: number[];
+}
+
+/** Station de mesure près du parcours. */
+export interface Riviere {
+  id: string;
+  nom: string;
+  cours: string;
+  /** Débit en litres par seconde, ou hauteur en millimètres. */
+  grandeur: 'debit' | 'hauteur';
+  position: Position;
+  d: number;
+  ecart: number;
+  le: number;
+  valeur: number;
+  /** Vingt-quatre heures plus tôt. */
+  hier: number | null;
+  /** Médiane des trente derniers jours. */
+  habituel: number | null;
+}
+export interface Rivieres {
+  luLe: number;
+  stations: Riviere[];
 }
 
 /** Réservation d'une nuit, tenue à la main. */

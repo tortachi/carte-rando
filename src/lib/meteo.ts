@@ -1,16 +1,16 @@
 // Météo Open-Meteo (CC BY 4.0, usage non commercial), relevée avant le départ et lue sans réseau.
-import type { Meteo, MeteoJour, MeteoNuit, PointMeteo, PointProfil, Position } from '../types';
+import type { Meteo, MeteoHeures, MeteoJour, MeteoNuit, PointMeteo, PointProfil, Position } from '../types';
 import { aujourdHui } from './dates';
 import { positionA } from './geo';
 import { lireJson } from './http';
 import { meteo as validerMeteo } from './partage';
 
 const API = 'https://api.open-meteo.com/v1/forecast';
-const CHAMPS = 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_gusts_10m_max';
+const CHAMPS = 'weather_code,temperature_2m_max,temperature_2m_min,precipitation_sum,precipitation_probability_max,wind_gusts_10m_max,snowfall_sum,apparent_temperature_min,uv_index_max';
 
-const PAR_HEURE = 'weather_code,temperature_2m,precipitation,wind_gusts_10m';
+const PAR_HEURE = 'weather_code,temperature_2m,precipitation,wind_gusts_10m,apparent_temperature,snowfall,precipitation_probability,uv_index,freezing_level_height';
 /** Refroidissement moyen de l'air avec l'altitude, en °C par mètre. */
-const GRADIENT = 0.0065;
+export const GRADIENT = 0.0065;
 
 type PointHaut = Omit<PointMeteo, 'jours'>;
 
@@ -39,14 +39,14 @@ interface Reponse {
     precipitation_sum: (number | null)[];
     precipitation_probability_max: (number | null)[];
     wind_gusts_10m_max: (number | null)[];
-  };
+  } & Partial<Record<'snowfall_sum' | 'apparent_temperature_min' | 'uv_index_max', (number | null)[]>>;
   hourly?: {
     time: string[];
     weather_code: (number | null)[];
     temperature_2m: (number | null)[];
     precipitation: (number | null)[];
     wind_gusts_10m: (number | null)[];
-  };
+  } & Partial<Record<'apparent_temperature' | 'snowfall' | 'precipitation_probability' | 'uv_index' | 'freezing_level_height', (number | null)[]>>;
 }
 
 const estOrage = (code: number | null | undefined): boolean => (code ?? 0) >= 95;
@@ -72,6 +72,22 @@ function heuresDuJour(h: NonNullable<Reponse['hourly']>, date: string): Pick<Met
   };
 }
 
+/** Au-delà, l'heure annoncée ne vaut plus rien, et tout garder pèserait lourd. */
+const JOURS_HEURES = 5;
+
+function parHeure(h: NonNullable<Reponse['hourly']>, date: string, rang: number): Pick<MeteoJour, 'zero' | 'heures'> {
+  const debut = h.time.indexOf(`${date}T00:00`);
+  if (debut < 0) return {};
+  /** Une valeur instantanée se lit au début de l'heure ; un cumul est écrit à sa fin. */
+  const ligne = (v: (number | null)[] | undefined, decale: 0 | 1) => Array.from({ length: 24 }, (_, i) => v?.[debut + i + decale] ?? null);
+  const gel = ligne(h.freezing_level_height, 0).slice(8, 19).filter((x) => x !== null);
+  const heures: MeteoHeures = {
+    code: ligne(h.weather_code, 1), t: ligne(h.temperature_2m, 0), ressenti: ligne(h.apparent_temperature, 0), pluie: ligne(h.precipitation, 1),
+    neige: ligne(h.snowfall, 1), proba: ligne(h.precipitation_probability, 1), rafales: ligne(h.wind_gusts_10m, 1), uv: ligne(h.uv_index, 0),
+  };
+  return { ...(gel.length ? { zero: Math.min(...gel) } : {}), ...(rang < JOURS_HEURES ? { heures } : {}) };
+}
+
 const versJours = ({ daily: j, hourly }: Reponse): MeteoJour[] =>
   j.time.map((date, i) => ({
     date,
@@ -81,7 +97,10 @@ const versJours = ({ daily: j, hourly }: Reponse): MeteoJour[] =>
     pluie: j.precipitation_sum[i] ?? null,
     proba: j.precipitation_probability_max[i] ?? null,
     rafales: j.wind_gusts_10m_max[i] ?? null,
-    ...(hourly ? heuresDuJour(hourly, date) : {}),
+    ...(j.snowfall_sum ? { neige: j.snowfall_sum[i] ?? null } : {}),
+    ...(j.apparent_temperature_min ? { ressenti: j.apparent_temperature_min[i] ?? null } : {}),
+    ...(j.uv_index_max ? { uv: j.uv_index_max[i] ?? null } : {}),
+    ...(hourly ? { ...heuresDuJour(hourly, date), ...parHeure(hourly, date, i) } : {}),
   }));
 
 export async function releverMeteo(points: PointHaut[]): Promise<Meteo> {
@@ -130,6 +149,7 @@ export function meteoEtape(meteo: Meteo | undefined, date: string, de: number, a
   const tous = (dedans.length ? dedans : [point]).flatMap((p) => p.jours.find((j) => j.date === date) ?? []);
   const attendus = dedans.length || 1;
   const incomplete = tous.length < attendus || tous.some((j) => j.code === null || j.pluie === null || j.rafales === null);
+  const [neige, froid, uv] = [plusGrand(tous.map((j) => j.neige ?? null)), plusGrand(tous.map((j) => (j.ressenti == null ? null : -j.ressenti))), plusGrand(tous.map((j) => j.uv ?? null))];
   const orages = tous.flatMap((j) => j.orage ?? []);
   return {
     alt: point.alt,
@@ -138,6 +158,7 @@ export function meteoEtape(meteo: Meteo | undefined, date: string, de: number, a
       ...jour,
       code: tous.reduce((m, j) => (gravite(j.code) > gravite(m) ? j.code : m), jour.code),
       pluie: plusGrand(tous.map((j) => j.pluie)), proba: plusGrand(tous.map((j) => j.proba)), rafales: plusGrand(tous.map((j) => j.rafales)),
+      ...(neige === null ? {} : { neige }), ...(froid === null ? {} : { ressenti: -froid }), ...(uv === null ? {} : { uv }),
       ...(orages.length ? { orage: { de: Math.min(...orages.map((o) => o.de)), a: Math.max(...orages.map((o) => o.a)) } } : {}),
     },
   };
@@ -187,9 +208,11 @@ export function aSurveiller(j: MeteoJour): string[] {
   return [
     (estOrage(j.code) || j.orage) && (j.orage ? `orage entre ${j.orage.de} h et ${j.orage.a} h` : 'orage'),
     j.code !== null && [56, 57, 66, 67].includes(j.code) && 'verglas',
-    neige && 'neige',
+    (neige || (j.neige ?? 0) >= 1) && ((j.neige ?? 0) >= 1 ? `neige, ${Math.round(j.neige!)} cm` : 'neige'),
     (j.rafales ?? 0) >= 60 && 'vent fort',
     (j.tmin ?? 1) <= 0 && 'gel',
+    (j.ressenti ?? 0) <= -10 && `froid ressenti jusqu’à −${Math.abs(Math.round(j.ressenti!))} °C`,
+    (j.uv ?? 0) >= 8 && 'UV très forts',
     (j.pluie ?? 0) >= 10 && 'fortes précipitations',
   ].filter((x): x is string => Boolean(x));
 }
