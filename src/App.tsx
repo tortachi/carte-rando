@@ -2,6 +2,8 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Barriere from './components/Barriere';
 import Calques from './components/Calques';
+import Icone from './components/Icone';
+import Mesure from './components/Mesure';
 import Carte from './components/Map';
 import CarnetRando from './components/CarnetRando';
 import Dessiner from './components/Dessiner';
@@ -22,7 +24,9 @@ import { contientLien, LIEN_ABIME, lireLien } from './lib/lien';
 import { assainir } from './lib/partage';
 import { demanderSansRando, sansRando } from './lib/relance';
 import { viderReserve } from './lib/reserve';
-import { longueur } from './lib/geo';
+import type { Vue } from './lib/ensemble';
+import { longueur, positionA } from './lib/geo';
+import { couperTrace } from './lib/gpx';
 import { verifierCartes } from './lib/cartes';
 import { FOND_EN_LIGNE, FOND_MARCHE, fondPour } from './lib/fonds';
 import { REGLAGES_PAR_DEFAUT, type Lieu, type PoiSurTrace, type Position, type Randonnee, type Reglages, type Repere, type Sortie, type Trace } from './types';
@@ -32,6 +36,7 @@ const AUCUN_POI: PoiSurTrace[] = [];
 const AUCUN_LIEU: Lieu[] = [];
 const AUCUNE_SORTIE: Sortie[] = [];
 const AUCUN_REPERE: Repere[] = [];
+const AUCUN_POINT: Position[] = [];
 const AUCUN_TRACE: Position[][] = [];
 
 // Chargée à la demande : la 3D pèse plus lourd que tout le reste de l'appli.
@@ -58,6 +63,10 @@ export default function App() {
   /** Calques dont des images manquent à l'écran. */
   const [manques, setManques] = useState<('relief' | 'pentesIgn')[]>([]);
   const surManque = useCallback((id: 'relief' | 'pentesIgn', oui: boolean) => setManques((m) => (m.includes(id) === oui ? m : oui ? [...m, id] : m.filter((x) => x !== id))), []);
+  const [curseur, setCurseur] = useState<Position | null>(null);
+  /** Points touchés pendant une mesure ; null quand on ne mesure pas. */
+  const [mesure, setMesure] = useState<Position[] | null>(null);
+  const [ensemble, setEnsemble] = useState<Vue[] | null>(null);
   const [suivre, setSuivre] = useState(true);
   const [orientee, setOrientee] = useState(false);
   const [avisBoussole, setAvisBoussole] = useState('');
@@ -245,8 +254,9 @@ export default function App() {
     if (rando?.zones?.length) p.add('zones');
     if (rando?.reperes?.length) p.add('reperes');
     if (carnet.photos.some((x) => x.position)) p.add('photos');
+    if (suivi.marchee.length > 1) p.add('marche');
     return p;
-  }, [rando, transports, carnet.photos]);
+  }, [rando, transports, carnet.photos, suivi.marchee.length]);
 
   // Les références stables évitent que la carte se recadre à chaque rendu.
   const ligne = useFigee(rando)?.ligne;
@@ -255,6 +265,17 @@ export default function App() {
     [ligne, trace, dessin.actif, dessin.base, comparees],
   );
   const preparer = mode === 'preparer';
+  const surProfil = useCallback((d: number | null) => {
+    // Sinon, le prochain relevé du GPS ramènerait la carte sur soi ; « Recentrer » le refait.
+    if (d !== null) setSuivre(false);
+    setCurseur(d === null || !ligne ? null : positionA(ligne, d));
+  }, [ligne]);
+  useEffect(() => {
+    setCurseur(null);
+    setMesure(null);
+  }, [ligne, mode, dessin.actif]);
+  const marchee = useMemo(() => couperTrace(suivi.marchee).map((m) => m.map((p) => p.position)).filter((m) => m.length > 1), [suivi.marchee]);
+  const mesurer = useCallback((p: Position) => setMesure((m) => m && [...m, p]), []);
 
   return (
     <div className="appli">
@@ -294,12 +315,18 @@ export default function App() {
             zones={rando?.zones}
             photos={carnet.photos}
             reperes={rando?.reperes ?? AUCUN_REPERE}
+            marchee={marchee}
+            rejoindre={suivi.hors ? suivi.proche : null}
+            curseur={curseur}
+            mesure={mesure ?? AUCUN_POINT}
+            ensemble={rando || trace || comparees || dessin.actif ? null : ensemble}
+            surOuvrir={(id) => choisirRando(randos.find((r) => r.id === id) ?? null)}
             releve={suivi.releve}
             suivre={suivre || orientee}
             orientee={orientee}
             surNord={quitterOrientation}
             surDeplacement={() => setSuivre(false)}
-            surAppui={dessin.actif ? dessin.toucher : pose ? (p) => { setPose(null); pose(p); } : preparer ? undefined : suivi.situerA}
+            surAppui={dessin.actif ? dessin.toucher : pose ? (p) => { setPose(null); pose(p); } : mesure ? mesurer : preparer ? undefined : suivi.situerA}
             dessin={dessin.actif ? dessin.dessin : undefined}
             surPointDeplace={dessin.bouger}
             centre={centre}
@@ -308,10 +335,12 @@ export default function App() {
           <div className="surcarte">
             {rando && !dessin.actif && <button type="button" className="btn" onClick={() => setEn3D(true)}>Vue 3D</button>}
             <Calques choix={calques} surChoix={choisirCalques} presents={presents} />
+            {!dessin.actif && !pose && !orientee && <button type="button" className="btn" aria-label="Mesurer sur la carte" title="Mesurer" aria-pressed={mesure !== null} onClick={() => setMesure(mesure ? null : [])}><Icone nom="mesure" /></button>}
           </div>
+          {mesure && !pose && !orientee && <Mesure points={mesure} ligne={ligne} ici={suivi.releve?.position ?? suivi.touche?.position ?? null} surPoints={setMesure} />}
           {avisBoussole && <p className="avisfond" role="status">{avisBoussole} <button type="button" className="btn" onClick={() => setAvisBoussole('')}>OK</button></p>}
           {avisFond && <p className="avisfond" role="status">Ce fond ne répond pas : retour au Plan IGN. <button type="button" className="btn" onClick={() => setAvisFond(false)}>OK</button></p>}
-          {!avisFond && !avisBoussole && manques.length > 0 && <p className="avisfond" role="status">⚠ {manques.includes('pentesIgn') ? 'Pentes IGN incomplètes ici : une zone sans couleur n’est pas forcément douce.' : 'Relief incomplet ici.'}</p>}
+          {!avisFond && !avisBoussole && !mesure && manques.length > 0 && <p className="avisfond" role="status">⚠ {manques.includes('pentesIgn') ? 'Pentes IGN incomplètes ici : une zone sans couleur n’est pas forcément douce.' : 'Relief incomplet ici.'}</p>}
         </div>
         <div className="panneau">
           {mode === 'marche' && rando && (
@@ -332,6 +361,7 @@ export default function App() {
               surOrienter={orienter}
               surPoser={surPoser}
               surCentrer={surCentrer}
+              surProfil={surProfil}
             />
             </Barriere>
           )}
@@ -381,6 +411,9 @@ export default function App() {
               surPartir={() => choisirMode('marche')}
               surPoser={surPoser}
               surCentrer={surCentrer}
+              surProfil={surProfil}
+              ensemble={ensemble}
+              surEnsemble={setEnsemble}
             />
             </Barriere>
           </div>

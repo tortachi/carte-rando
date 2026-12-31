@@ -2,13 +2,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Position, Randonnee, Reglages } from '../types';
 import { alerter, preparerSon } from '../lib/alertes';
-import { ajouterAuJournal, ecrireValeur, effacerSuivi, lireValeur } from '../lib/db';
+import { ajouterAuJournal, ecrireValeur, effacerSuivi, lireJournal, lireValeur, type PointJournal } from '../lib/db';
 import { noter, noterDans } from '../lib/erreurs';
-import { cumul, distance, situer } from '../lib/geo';
+import { cumul, distance, positionA, projeter, situer } from '../lib/geo';
+import { azimutVers } from '../lib/panorama';
 import { dire, preparerVoix } from '../lib/voix';
 import type { Touche } from '../lib/secours';
 import { useEcranAllume } from './useEcranAllume';
-import { creerDetecteur, distanceAuTrace, suivrePosition, type Releve } from '../lib/gps';
+import { creerDetecteur, suivrePosition, type Releve } from '../lib/gps';
 
 const RAPPEL_MS = 60_000;
 /** Inutile d'écrire l'avancement chaque seconde : cela use la batterie. */
@@ -38,6 +39,11 @@ export interface Suivi {
   touche?: Touche | null;
   releve: Releve | null;
   ecart: number | null;
+  /** Point du tracé le plus proche, et sa direction en degrés depuis le nord. */
+  proche: Position | null;
+  cap: number | null;
+  /** Chemin réellement marché sur cette rando, dans l'ordre. */
+  marchee: PointJournal[];
   hors: boolean;
   message: string;
   /** Distance parcourue le long du tracé, en mètres. */
@@ -57,6 +63,8 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
   const [tracePerdue, setTracePerdue] = useState(false);
   const [releve, setReleve] = useState<Releve | null>(null);
   const [ecart, setEcart] = useState<number | null>(null);
+  const [proche, setProche] = useState<{ position: Position; cap: number } | null>(null);
+  const [marchee, setMarchee] = useState<PointJournal[]>([]);
   const [hors, setHors] = useState(false);
   const [message, setMessage] = useState('');
   const [d, setD] = useState(0);
@@ -76,6 +84,7 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
     setRepris(false);
     setReleve(null);
     setEcart(null);
+    setProche(null);
     setHors(false);
     setMessage('');
   }, []);
@@ -92,8 +101,12 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
     setD(0);
     setTouche(null);
     dernier.current = { d: null, enregistre: -Infinity, journal: null, alerte: 0, utile: 0, marque: 0, prevenu: false };
+    setMarchee([]);
     if (id === undefined) return;
     let abandonne = false;
+    // Des points ont pu s'ajouter pendant la lecture : ils suivent ceux qui étaient gardés.
+    void lireJournal(id).then((gardes) => !abandonne && setMarchee((neufs) => (neufs[0] ? [...gardes.filter((p) => p.date < neufs[0]!.date), ...neufs] : gardes)))
+      .catch(noterDans('chemin parcouru'));
     void (async () => {
       const x = await lireValeur<number>(`avancement:${id}`);
       const marche = await lireValeur<EnMarche | null>('enMarche');
@@ -154,8 +167,11 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
           dernier.current.utile = Date.now();
           dernier.current.prevenu = false;
         }
-        const e = distanceAuTrace(r.position, rando.ligne);
+        const { ecart: e, d: auPlusPres } = projeter(rando.ligne, r.position);
         setEcart(e);
+        const but = positionA(rando.ligne, auPlusPres);
+        // Plus près que l'erreur du GPS, la direction serait un hasard.
+        setProche(e > Math.max(15, r.precision) ? { position: but, cap: azimutVers(r.position, but) } : null);
         const etat = detecter(e, r.precision);
         setHors(etat.hors);
         if (etat.hors && (etat.alerte || (e > etat.seuil && r.date - dernier.current.alerte > RAPPEL_MS))) {
@@ -168,10 +184,12 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
         const avant = dernier.current.journal;
         if (r.precision <= 50 && (!avant || distance(avant, r.position) > 10)) {
           dernier.current.journal = r.position;
-          void ajouterAuJournal({
+          const point: PointJournal = {
             rando: rando.id, date: r.date, position: r.position, precision: r.precision,
             ...(situe ? { d: dernier.current.d! } : {}),
-          }).then(() => setTracePerdue(false), (e) => {
+          };
+          setMarchee((m) => [...m, point]);
+          void ajouterAuJournal(point).then(() => setTracePerdue(false), (e) => {
             setTracePerdue(true);
             noter('trace marchée', e);
           });
@@ -243,7 +261,8 @@ export function useSuivi(rando: Randonnee | null, reglages: Reglages): Suivi {
     await effacerSuivi(rando.id);
     dernier.current = { d: null, enregistre: -Infinity, journal: null, alerte: 0, utile: 0, marque: 0, prevenu: false };
     setD(0);
+    setMarchee([]);
   }, [rando, arreter]);
 
-  return { actif, repris, activerAlertes, tracePerdue, touche, releve, ecart, hors, message, d, demarrer, arreter, situerA, recommencer };
+  return { actif, repris, activerAlertes, tracePerdue, touche, releve, ecart, proche: proche?.position ?? null, cap: proche?.cap ?? null, marchee, hors, message, d, demarrer, arreter, situerA, recommencer };
 }

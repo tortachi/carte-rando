@@ -29,9 +29,9 @@ export default function Troncons({ trace, ouvert, surTrace, setEtat }: Props) {
     setOccupe(true);
     setEtat('Raccord des tracés…');
     try {
-      const { ligne, altitudes, trous } = await reunir(choisis, async (de, a, maxM) => (await cheminAPied(de, a, maxM, 100))?.ligne);
+      const { ligne, altitudes, heures, trous } = await reunir(choisis, async (de, a, maxM) => (await cheminAPied(de, a, maxM, 100))?.ligne);
       const { troncons: _, ...reste } = trace;
-      surTrace({ ...reste, ...(choisis.length === 1 ? { nom: choisis[0]!.nom } : {}), morceaux: [ligne], altitudes });
+      surTrace({ ...reste, ...(choisis.length === 1 ? { nom: choisis[0]!.nom } : {}), morceaux: [ligne], altitudes, heures });
       const droits = trous.filter((t) => !t.chemin);
       setEtat([
         choisis.length > 1 ? `${choisis.length} tracés réunis.` : 'Tracé choisi.',

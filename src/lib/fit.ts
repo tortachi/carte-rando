@@ -76,7 +76,7 @@ function parcourir(octets: Uint8Array, lire: (message: number, v: Valeurs, petit
 const TYPES_POINT: Record<number, 'note' | 'eau' | 'danger'> = { 0: 'note', 1: 'note', 2: 'note', 3: 'eau', 4: 'note', 5: 'danger', 9: 'note' };
 
 export function lireFit(octets: Uint8Array, nomParDefaut: string): Trace {
-  const segment: { p: Position; alt: number | null }[] = [];
+  const segment: { p: Position; alt: number | null; t: number | null }[] = [];
   const points: NonNullable<Trace['points']> = [];
   let debut: number | undefined;
   let nom: string | undefined;
@@ -100,7 +100,7 @@ export function lireFit(octets: Uint8Array, nomParDefaut: string): Trace {
         const heure = entier(v.get(253), petit);
         if (debut === undefined && heure !== null) debut = (heure + EPOQUE_S) * 1000;
         const alt = entier(v.get(78), petit) ?? entier(v.get(2), petit);
-        segment.push({ p, alt: alt === null ? null : alt / 5 - 500 });
+        segment.push({ p, alt: alt === null ? null : alt / 5 - 500, t: heure === null ? null : (heure + EPOQUE_S) * 1000 });
       }
     });
   } catch (e) {

@@ -9,6 +9,10 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Chercher un itinéraire à l'IGN et parmi les GR d'OpenStreetMap à la fois (« GR 107 », « gr107 »), ou importer un ou plusieurs GPX, KML, KMZ, TCX ou FIT (ou un ZIP qui en contient) ;
   choisir les tracés d'un fichier et les réunir, les trous remplis par un chemin de l'IGN ou signalés.
 - Sur Android, appli installée : ouvrir un tracé reçu par « Partager » → Carte rando. L'iPhone ne le permet pas.
+- Ajouter une rando déjà marchée (GPX, TCX, FIT ou KML avec ses heures) : elle entre dans le carnet et les chiffres.
+- Renommer ses randos, les ranger par étiquettes, les voir toutes sur la carte.
+- Glisser le doigt sur le profil : altitude, pente et endroit sur la carte ; pentes raides colorées.
+- Mesurer sur la carte : altitude, distance et direction.
 - Exporter en GPX avec altitudes, refuges, eau et passages délicats, d'un bloc ou un fichier par étape.
   Le GR français d'abord, ses homonymes étrangers dans un volet à part.
   Pour un GR, un lien mène à sa fiche sur gr-infos.com, où l'on peut télécharger une trace (usage privé : rien n'en est recopié).
@@ -46,7 +50,8 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 
 - Carte, position GPS et recentrage automatique.
 - L'essentiel en premier : état du GPS, temps jusqu'à la nuit, orage, vent, eau, montée, puis les secours. Toucher un repère mène au détail.
-- Alerte hors tracé (30 m par défaut, après deux relevés GPS de suite) : bandeau, son, vibration.
+- Alerte hors tracé (30 m par défaut, après deux relevés GPS de suite) : bandeau, son, vibration, direction du tracé (flèche avec la boussole, ligne sur la carte, voix).
+- Chemin déjà parcouru dessiné sur la carte, pour revenir sur ses pas.
 - Alerte après 5 min sans position exploitable, et reprise du GPS si le téléphone a fermé l’appli en marche (moins de 3 h).
 - Temps restant jusqu'au prochain refuge, à l'étape du soir et à l'arrivée.
 - Secours : coordonnées à dicter, appel au 112, SMS prérempli (114 ou un proche), et l'abri le plus rapide à rejoindre,
@@ -255,6 +260,7 @@ src/
     catalogue.ts      fiches préparées par scripts/catalogue.ts
     actualiser.ts     refuges et météo relus avant le départ
     formats.ts, fit.ts, recus.ts   KML, KMZ, TCX, FIT ; fichiers reçus par « Partager »
+    dejaMarchee.ts, ensemble.ts, profil.ts, mesure.ts   rando ajoutée après coup, toutes sur la carte, pentes du profil, mesures
     reunir.ts, exportGpx.ts   plusieurs tracés en un seul ; GPX d'une rando ou d'une étape
     elevation.ts, gpx.ts, alertes.ts, fonds.ts, dates.ts, gr.ts
     sources/          ign.ts, waymarked.ts, refuges.ts, bdtopo.ts, lieux.ts (points d'intérêt), sorties.ts (échappatoires)

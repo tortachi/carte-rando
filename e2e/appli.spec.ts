@@ -465,3 +465,71 @@ test('un fichier envoyé par « Partager » s’ouvre dans l’appli, une seule 
   await page.goto('/?recu');
   await expect(page.getByText(/Aucun fichier reçu/)).toBeVisible();
 });
+
+test('en marche : chemin parcouru dessiné, puis direction du tracé quand on s’en écarte', async ({ page, context }) => {
+  await context.grantPermissions(['geolocation']);
+  await context.setGeolocation({ longitude: 6.8, latitude: 45.4, accuracy: 5 });
+  await importer(page, 'a.json', partage({ ligne: Array.from({ length: 41 }, (_, i) => [6.8 + i * 0.001, 45.4]) }));
+  await page.getByRole('button', { name: 'En rando', exact: true }).click();
+  const pas = page.locator('path[stroke="#14213d"]');
+  await expect(pas).toHaveCount(0);
+  await page.getByRole('button', { name: 'Démarrer le GPS' }).click();
+  const aller = async (longitude: number, latitude: number) => {
+    await context.setGeolocation({ longitude, latitude, accuracy: 5 });
+    await page.waitForTimeout(200);
+  };
+  for (let i = 1; i <= 4; i++) await aller(6.8 + i * 0.001, 45.4);
+  await expect(pas).toHaveCount(1);
+  for (let i = 1; i <= 4; i++) await aller(6.804, 45.4 - i * 0.0005);
+  await expect(page.getByRole('alert').filter({ hasText: /Hors du tracé : \d+ m, au nord/ })).toBeVisible();
+  await expect(page.locator('path[stroke="#a32015"]')).toHaveCount(1);
+  if (process.env.PHOTOS) await page.screenshot({ path: `${process.env.PHOTOS}/n-hors.png` });
+  // Rouverte, l'appli retrouve le chemin parcouru.
+  await page.reload();
+  await expect(pas).toHaveCount(1);
+});
+
+test('le profil se glisse, la carte se mesure, la rando se renomme et se range, puis tout s’affiche ensemble', async ({ page }) => {
+  const d = (i: number) => new Date(Date.parse('2025-07-10T08:00:00Z') + i * 60_000).toISOString();
+  const trace = `<gpx><trk><trkseg>${Array.from({ length: 41 }, (_, i) => `<trkpt lat="45.4" lon="${6.8 + i * 0.0005}"><ele>${1000 + (i < 20 ? i * 10 : 200)}</ele><time>${d(i)}</time></trkpt>`).join('')}</trkseg></trk></gpx>`;
+  await importer(page, 'Lac.gpx', trace);
+  await page.getByRole('checkbox', { name: /déjà marchée, le 10 juillet 2025/ }).check();
+  await page.getByRole('button', { name: 'Ajouter à mes randos' }).click();
+  const profil = page.getByRole('slider', { name: 'Point du profil' });
+  await expect(profil).toBeVisible({ timeout: 20_000 });
+  await expect(page.locator('path[stroke="#14213d"]')).toHaveCount(1); // la trace importée, déjà sur la carte
+  const cadre = (await profil.boundingBox())!;
+  await page.mouse.move(cadre.x + cadre.width * 0.1, cadre.y + 40);
+  await page.mouse.down();
+  await page.mouse.move(cadre.x + cadre.width * 0.25, cadre.y + 40);
+  await page.mouse.up();
+  await expect(page.getByText(/Km 0,4 : 1100 m, monte à 2\d %/)).toBeVisible();
+  await expect(page.locator('path[fill="#14213d"]')).toHaveCount(1);
+  if (process.env.PHOTOS) await page.screenshot({ path: `${process.env.PHOTOS}/n-profil.png` });
+  await page.getByRole('button', { name: 'Mesurer sur la carte' }).click();
+  await page.locator('.carte').click({ position: { x: 120, y: 120 } });
+  await page.locator('.carte').click({ position: { x: 240, y: 150 } });
+  await expect(page.getByText(/Du point précédent : \d+ m, à l’est/)).toBeVisible();
+  if (process.env.PHOTOS) await page.screenshot({ path: `${process.env.PHOTOS}/n-mesure.png` });
+  await page.locator('.avisfond').getByRole('button', { name: 'Fermer' }).click();
+  await page.getByRole('button', { name: 'Renommer ou ranger' }).click();
+  await page.getByLabel('Nom de la rando').fill('Tour du lac');
+  await page.getByRole('button', { name: 'Avec enfants' }).click();
+  await expect(page.getByRole('button', { name: 'Avec enfants' })).toHaveAttribute('aria-pressed', 'true');
+  if (process.env.PHOTOS) await page.screenshot({ path: `${process.env.PHOTOS}/n-ranger.png` });
+  await page.getByRole('button', { name: 'Renommer', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Tour du lac' })).toBeVisible();
+  await page.getByRole('button', { name: '← Mes randos' }).click();
+  await importer(page, 'a.json', partage({ nom: 'Autre' }));
+  await expect(page.getByRole('heading', { name: 'Autre' })).toBeVisible();
+  await page.getByRole('button', { name: '← Mes randos' }).click();
+  await page.getByRole('button', { name: 'Voir sur la carte' }).click();
+  await expect(page.locator('path[stroke="#1f5c45"]')).toHaveCount(1);
+  await expect(page.locator('path[stroke="#55655d"]')).toHaveCount(1);
+  if (process.env.PHOTOS) await page.screenshot({ path: `${process.env.PHOTOS}/n-ensemble.png` });
+  await page.getByRole('group', { name: 'Montrer' }).getByRole('button', { name: 'Faite' }).click();
+  await expect(page.locator('.randos li')).toHaveCount(1);
+  await expect(page.locator('path[stroke="#55655d"]')).toHaveCount(0);
+  await page.getByText('Mes randos en chiffres').click();
+  await expect(page.locator('.bilan')).toContainText('2025');
+});

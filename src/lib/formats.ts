@@ -67,7 +67,10 @@ function lireKml(doc: Document, nomParDefaut: string): Trace {
   const reperes = elements(doc, 'Placemark');
   const groupes = reperes.flatMap((r): Groupe[] => {
     const lignes = elements(r, 'LineString').map((l) => (texteDe(l, 'coordinates') ?? '').split(/\s+/).map((c) => coordonnees(c, ',')));
-    const suivis = elements(r, 'Track').map((t) => elements(t, 'coord').map((c) => coordonnees(c.textContent!.trim(), /\s+/)));
+    const suivis = elements(r, 'Track').map((t) => {
+      const heures = elements(t, 'when').map((w) => Date.parse(w.textContent!.trim()));
+      return elements(t, 'coord').map((c, i) => ({ ...coordonnees(c.textContent!.trim(), /\s+/), t: heures[i] ?? null }));
+    });
     const segments = [...lignes, ...suivis].filter((s) => s.length > 1);
     const quand = elements(r, 'Track')[0];
     return segments.length ? [{ nom: texteDe(r, 'name'), debut: Date.parse((quand && texteDe(quand, 'when')) ?? ''), segments }] : [];
@@ -88,6 +91,7 @@ function lireTcx(doc: Document, nomParDefaut: string): Trace {
     segments: elements(a, 'Track').map((t) => elements(t, 'Trackpoint').map((pt) => ({
       p: [Number.parseFloat(texteDe(pt, 'LongitudeDegrees') ?? ''), Number.parseFloat(texteDe(pt, 'LatitudeDegrees') ?? '')] as Position,
       alt: Number.parseFloat(texteDe(pt, 'AltitudeMeters') ?? ''),
+      t: Date.parse(texteDe(pt, 'Time') ?? ''),
     }))),
   }));
   return versTrace(groupes, nomParDefaut);

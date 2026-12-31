@@ -11,6 +11,7 @@ interface Props {
 }
 
 const NOMS: [id: CalqueId, nom: string][] = [
+  ['marche', '👣 Chemin parcouru'],
   ['refuges', '🏠 Refuges, gîtes, campings et eau'], ['commerces', '🛒 Ravitaillement'], ['transports', '🚆 Gares et arrêts de car'], ['eau', '💧 Eau (IGN)'], ['vue', '👁 Points de vue'], ['nature', '🏞 Nature à voir'], ['patrimoine', '🏛 Patrimoine'],
   ['passage', '⛰ Cols et sommets'], ['sorties', '↗ Échappatoires'], ['pentes', '⛰️ Pentes raides du parcours'], ['delicats', '🪜 Difficulté et passages délicats'], ['zones', '🛡️ Zones réglementées'], ['photos', '📷 Mes photos'], ['reperes', '📍 Mes repères'],
 ];

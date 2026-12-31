@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import ModePoche, { APPUI_LONG_MS, DELAI_SORTIE_MS } from '../src/components/ModePoche';
 import type { Suivi } from '../src/hooks/useSuivi';
 
-const suivi: Suivi = { actif: true, releve: null, ecart: 0, hors: false, message: '', d: 0, demarrer: vi.fn(), arreter: vi.fn(), situerA: vi.fn(), recommencer: vi.fn() };
+const suivi: Suivi = { actif: true, releve: null, ecart: 0, proche: null, cap: null, marchee: [], hors: false, message: '', d: 0, demarrer: vi.fn(), arreter: vi.fn(), situerA: vi.fn(), recommencer: vi.fn() };
 afterEach(() => {
   cleanup();
   vi.useRealTimers();

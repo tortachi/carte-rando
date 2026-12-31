@@ -77,6 +77,8 @@ export async function chercherPentes(relief: Relief, ligne: Position[]): Promise
 }
 
 const VERSANTS = ['nord', 'nord-est', 'est', 'sud-est', 'sud', 'sud-ouest', 'ouest', 'nord-ouest'];
+/** « au nord-est », « à l’ouest » : où aller, dit en marchant. */
+export const versOu = (azimut: number): string => `${/^[eo]/.test(nomVersant(azimut)) ? 'à l’' : 'au '}${nomVersant(azimut)}`;
 export const nomVersant = (azimut: number): string => VERSANTS[Math.round(azimut / 45) % 8]!;
 
 export const longueurPentes = (p: Pentes, type: Pente['type']): number => p.passages.reduce((s, x) => s + (x.type === type ? x.a - x.de : 0), 0);

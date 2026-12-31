@@ -231,6 +231,8 @@ export interface Troncon {
   altitudes?: (number | null)[] | undefined;
   /** Heure du premier point, si la trace a été enregistrée en marchant (ms). */
   debut?: number | undefined;
+  /** Heure de chaque point (ms), quand le fichier la donne presque partout. */
+  heures?: (number | null)[] | undefined;
 }
 
 export interface Trace {
@@ -240,6 +242,8 @@ export interface Trace {
   morceaux: Position[][];
   /** Altitudes du premier morceau, quand le fichier GPX les fournit. */
   altitudes?: (number | null)[] | undefined;
+  /** Heures du premier morceau : la rando a déjà été marchée. */
+  heures?: (number | null)[] | undefined;
   /** Tous les tracés du ou des fichiers, dans leur ordre, s'il y en a plusieurs : on choisit lesquels réunir. */
   troncons?: Troncon[] | undefined;
   /** Points isolés du fichier GPX : ils deviennent des repères. */
@@ -287,6 +291,8 @@ export interface Randonnee {
   zones?: Zone[];
   commerces?: Commerce[];
   signalements?: Signalement[];
+  /** Pour ranger ses randos : « À faire », « Faite »… ou un mot à soi. */
+  etiquettes?: string[] | undefined;
   /** Points posés par l'utilisateur, dans l'ordre de marche. */
   reperes?: Repere[];
   /** Lue dans OpenStreetMap ; absente tant qu'elle ne l'a pas été. */
