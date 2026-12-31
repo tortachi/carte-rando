@@ -68,6 +68,11 @@ export default defineConfig(({ mode }) => {
     // Chemins relatifs : fonctionne à la racine comme sous https://compte.github.io/depot/.
     base: './',
     worker: { format: 'es' },
+    // Les bibliothèques à part de l'appli : elles changent rarement, et une mise à jour ne les retélécharge pas (voir src/sw.js).
+    build: { rolldownOptions: { output: { codeSplitting: { groups: [
+      { name: 'maplibre', test: /node_modules\/maplibre-gl\// },
+      { name: 'bibliotheques', test: /node_modules\/(react|react-dom|scheduler|leaflet[^/]*)\// },
+    ] } } } },
     define: { __VERSION_APPLI__: JSON.stringify(versionAppli()) },
     plugins: [react(), securite(perso?.origin ?? ''), serviceWorker(perso?.hostname ?? 'data.geopf.fr')],
     test: { environment: 'jsdom', include: ['tests/**/*.test.{ts,tsx}'], setupFiles: ['tests/nettoyer.ts'] },
