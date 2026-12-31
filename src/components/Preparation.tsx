@@ -1,5 +1,5 @@
 // Préparation, avec réseau : chercher ou importer un tracé, choisir la portion et les nuits.
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import type { DureeCherchee, Position, Randonnee, Trace } from '../types';
 import Alertes, { resumerAlertes } from './Alertes';
 import AvantDepart from './AvantDepart';
@@ -126,13 +126,21 @@ interface Props {
   surProfil: (d: number | null) => void;
   ensemble: Vue[] | null;
   surEnsemble: (v: Vue[] | null) => void;
+  /** Hors de l'écran, en marche : gardée en vie pour ses téléchargements. */
+  cachee: boolean;
 }
 
 /** Lu d'un bloc en mémoire. Une trace d'un point par seconde pendant dix jours reste au-dessous. */
 const FICHIER_MAX = 50e6;
 const FORMATS_LUS = '.gpx,.kml,.kmz,.tcx,.fit,.zip,.gz,.json,application/gpx+xml,application/json';
 
-export default function Preparation(p: Props) {
+/** Cachée, elle ne se redessine que si ses données changent : chaque relevé GPS la recalculait en entier, pour rien. */
+const inchangee = (avant: Props, apres: Props): boolean =>
+  avant.cachee && apres.cachee && (Object.keys(apres) as (keyof Props)[]).every((k) => typeof apres[k] === 'function' || Object.is(avant[k], apres[k]));
+
+export default memo(Preparation, inchangee);
+
+function Preparation(p: Props) {
   const [texte, setTexte] = useState('');
   const [resultats, setResultats] = useState<Resultat[]>([]);
   const [toutes, setToutes] = useState(false);
@@ -316,11 +324,11 @@ export default function Preparation(p: Props) {
 
   return (
     <div className="volet">
-      {etat && <p role="status">{etat}</p>}
+      {(p.rando || !p.trace) && <p role="status">{etat}</p>}
       {p.rando ? (
         <MaRando key={p.rando.id} {...p} rando={p.rando} />
       ) : p.trace ? (
-        <Apercu key={`${p.trace.nom}-${p.trace.source}-${p.trace.morceaux[0]!.length}`} {...p} trace={p.trace} ouverte={ouverte.trace === p.trace ? ouverte : {}} setEtat={setEtat} />
+        <Apercu key={`${p.trace.nom}-${p.trace.source}-${p.trace.morceaux[0]!.length}`} {...p} trace={p.trace} ouverte={ouverte.trace === p.trace ? ouverte : {}} etat={etat} setEtat={setEtat} />
       ) : (
         <>
           {randosDAbord && mesRandos}
@@ -425,7 +433,7 @@ interface Ouverte {
   depart?: string | undefined;
 }
 
-function Apercu({ trace, ouverte, reglages, surDessiner, surTrace, surRando, surChangement, setEtat }: Props & { trace: Trace; ouverte: Ouverte; setEtat: (s: string) => void }) {
+function Apercu({ trace, ouverte, reglages, surDessiner, surTrace, surRando, surChangement, etat, setEtat }: Props & { trace: Trace; ouverte: Ouverte; etat: string; setEtat: (s: string) => void }) {
   const ligne = trace.morceaux[0]!;
   const total = useMemo(() => longueur(ligne), [ligne]);
   const ecarte = useMemo(() => trace.morceaux.slice(1).reduce((s, m) => s + longueur(m), 0), [trace]);
@@ -530,6 +538,7 @@ function Apercu({ trace, ouverte, reglages, surDessiner, surTrace, surRando, sur
         </>
       )}
       {!marchee && <label className="coche"><input type="checkbox" checked={inverse} onChange={(e) => setInverse(e.target.checked)} />Marcher dans l’autre sens</label>}
+      <p className="colle bas" role="status">{etat}</p>
       <button className="btn main" disabled={occupe}>{marchee ? 'Ajouter à mes randos' : 'Créer ma rando'}</button>
     </form>
   );
@@ -557,6 +566,8 @@ function MaRando({ rando, randos, reglages, surDessiner, surReglages, surTrace, 
   const [heures, setHeures] = useState(String(reglages.heuresParJour));
   const [proposition, setProposition] = useState('');
   const [actu, setActu] = useState('');
+  /** Un échec venu de n'importe quelle partie : montré par-dessus, pas seulement en haut. */
+  const [echec, setEchec] = useState('');
   const [enCours, setEnCours] = useState(false);
   // Une réponse qui arrive après « ← Mes randos » ne doit pas rouvrir la rando.
   const affichee = useRef(true);
@@ -666,7 +677,7 @@ function MaRando({ rando, randos, reglages, surDessiner, surReglages, surTrace, 
     surRando({ ...rando, ...changement }); // tout de suite : une case contrôlée par React reviendrait sinon en arrière
     void modifierRandonnee(rando.id, () => changement).then(surChangement).catch((e) => {
       noter('modifier la rando', e);
-      setActu('Enregistrement impossible : le téléphone manque peut-être de place.');
+      setEchec('Enregistrement impossible : le téléphone manque peut-être de place.');
     });
   }
 
@@ -811,6 +822,7 @@ function MaRando({ rando, randos, reglages, surDessiner, surReglages, surTrace, 
 
   return (
     <>
+      {echec && <p className="colle haut" role="alert">{echec} <button type="button" className="btn" onClick={() => setEchec('')}>OK</button></p>}
       <button type="button" className="btn" onClick={() => surRando(null)} disabled={arret !== null || calquesEnCours}>← Mes randos</button>
       <Ranger rando={rando} randos={randos} surModifier={modifier} />
       {rando.profil.some((x) => x.alt !== null)
@@ -952,12 +964,12 @@ function MaRando({ rando, randos, reglages, surDessiner, surReglages, surTrace, 
         <LienGr numero={rando.gr ?? numeroGr(rando.nom)} />
         <ExportGpx rando={rando} etapes={etapes} />
         <div className="ligne">
-          <button type="button" className="btn" onClick={() => void ouvrirNouvelle(dupliquer(rando)).catch((e) => { noter('dupliquer', e); setActu('Copie impossible : le téléphone manque peut-être de place.'); })}>Dupliquer</button>
+          <button type="button" className="btn" onClick={() => void ouvrirNouvelle(dupliquer(rando)).catch((e) => { noter('dupliquer', e); setEchec('Copie impossible : le téléphone manque peut-être de place.'); })}>Dupliquer</button>
           <button type="button" className="btn" onClick={() => window.print()}>Imprimer la fiche</button>
           <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.rando.json`, ecrirePartage(rando), 'application/json')}>Partager par fichier</button>
           <button type="button" className="btn" disabled={arret !== null || calquesEnCours} onClick={() => confirm('Mettre cette rando à la corbeille ? Ses cartes sont effacées ; sa trace et ses photos y restent 30 jours.') && void surSupprimer(rando.id).catch((e) => {
             noter('retirer une rando', e);
-            setActu('Suppression incomplète. Réessayez.');
+            setEchec('Suppression incomplète. Réessayez.');
           })}>Retirer</button>
         </div>
         <PartagerLien rando={rando} />

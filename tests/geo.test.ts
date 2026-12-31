@@ -1,5 +1,6 @@
+import { lineSliceAlong, lineString } from '@turf/turf';
 import { expect, it } from 'vitest';
-import { assembler, chainerDansLOrdre, cumul, extraire, longueur, projeter, situer } from '../src/lib/geo';
+import { assembler, chainerDansLOrdre, cumul, distance, extraire, longueur, projeter, situer } from '../src/lib/geo';
 import { ecrireGpx, lireGpx } from '../src/lib/gpx';
 import type { Position } from '../src/types';
 
@@ -24,6 +25,18 @@ it('n’invente pas de chemin entre deux tronçons éloignés', () => {
 });
 it('extrait une portion à la bonne longueur', () => {
   expect(longueur(extraire([a, b, c], 100, 900))).toBeCloseTo(800, 0);
+});
+it('extrait la même portion que Turf, bouts compris', () => {
+  const ligne: Position[] = Array.from({ length: 600 }, (_, i) => [6.8 + Math.sin(i / 20) * 0.01, 45.3 + i * 0.0002]);
+  const total = longueur(ligne);
+  for (const [de, a] of [[0, 400], [1234, 1250], [total / 3, total / 2], [total - 500, total], [0, total], [500, total + 1000]] as const) {
+    const attendu = lineSliceAlong(lineString(ligne), de, a, { units: 'meters' }).geometry.coordinates as Position[];
+    const obtenu = extraire(ligne, de, a);
+    expect(Math.abs(longueur(obtenu) - longueur(attendu))).toBeLessThan(0.5);
+    expect(distance(obtenu[0]!, attendu[0]!)).toBeLessThan(0.5);
+    expect(distance(obtenu.at(-1)!, attendu.at(-1)!)).toBeLessThan(0.5);
+  }
+  expect(() => extraire(ligne, total + 1, total + 2)).toThrow();
 });
 it('sur un aller-retour, suit le bon passage', () => {
   const ligne = [a, b, c, b, a];

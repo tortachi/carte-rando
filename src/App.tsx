@@ -424,6 +424,7 @@ export default function App() {
           <div hidden={!preparer || dessin.actif}>
             <Barriere partie="la préparation" secours={<button type="button" className="btn" onClick={() => { demanderSansRando(); location.reload(); }}>Revenir à mes randos</button>}>
             <Preparation
+              cachee={!preparer || dessin.actif}
               surDessiner={dessin.commencer}
               surReprendre={() => void dessin.reprendre().then((position) => position && setCentre({ position }))}
               brouillon={brouillon}

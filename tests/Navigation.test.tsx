@@ -1,5 +1,5 @@
 import 'fake-indexeddb/auto';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import Navigation from '../src/components/Navigation';
 import type { Suivi } from '../src/hooks/useSuivi';
@@ -51,6 +51,16 @@ it('montre l’essentiel d’abord : le but du soir, les dangers, puis les secou
   const ordre = ['Refuge du soir', '⛈️ 0 h', 'Secours et repli', 'Refuge du haut', 'Arrêter le GPS'].map((t) => texte.indexOf(t));
   expect(ordre).toEqual([...ordre].sort((a, b) => a - b));
   expect(ordre[0]).toBeGreaterThan(0);
+});
+it('le bouton SOS ouvre les secours, où le 112 vient en premier', () => {
+  Element.prototype.scrollIntoView = vi.fn();
+  const { container } = afficher();
+  const secours = container.querySelector<HTMLDetailsElement>('details.secours')!;
+  expect(secours.open).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: /SOS/ }));
+  expect(secours.open).toBe(true);
+  expect(document.activeElement).toBe(secours.querySelector('summary'));
+  expect(secours.querySelector('a')!.getAttribute('href')).toBe('tel:112');
 });
 it('compte les pauses dans l’heure d’arrivée', () => {
   vi.useFakeTimers({ now: new Date(2027, 6, 1, 10, 0), toFake: ['Date'] });

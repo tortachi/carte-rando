@@ -1,5 +1,5 @@
 // Géométrie des tracés : longueurs, assemblage, position le long du parcours.
-import { lineSliceAlong, lineString, nearestPointOnLine, point } from '@turf/turf';
+import { lineString, nearestPointOnLine, point } from '@turf/turf';
 import type { Position } from '../types';
 
 const M = { units: 'meters' } as const;
@@ -50,9 +50,25 @@ export function positionA(ligne: Position[], d: number): Position {
   return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
 }
 
-/** Partie de la ligne entre deux distances. */
+/** Rang du premier sommet à `d` mètres ou plus ; strictement au-delà si `apres`. */
+function rangA(dist: number[], d: number, apres: boolean): number {
+  let [bas, haut] = [0, dist.length];
+  while (bas < haut) {
+    const m = (bas + haut) >> 1;
+    if (apres ? dist[m]! <= d : dist[m]! < d) bas = m + 1;
+    else haut = m;
+  }
+  return bas;
+}
+
+/** Partie de la ligne entre deux distances. Par dichotomie : Turf repart du début à chaque appel, et il y en a un par pente raide. */
 export function extraire(ligne: Position[], de: number, a: number): Position[] {
-  return lineSliceAlong(lineString(ligne), de, a, M).geometry.coordinates as Position[];
+  const dist = cumulGarde(ligne);
+  const total = dist.at(-1)!;
+  if (de > total) throw new Error('Portion hors du tracé');
+  const debut = Math.max(0, de);
+  const fin = Math.max(debut, Math.min(a, total));
+  return [positionA(ligne, debut), ...ligne.slice(rangA(dist, debut, true), rangA(dist, fin, false)), positionA(ligne, fin)];
 }
 
 interface Bloc {

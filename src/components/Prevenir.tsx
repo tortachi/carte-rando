@@ -1,5 +1,5 @@
 // Prévenir un proche : le message de départ, puis le rappel tant qu'il attend des nouvelles.
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { noter } from '../lib/erreurs';
 import { ecrireLien } from '../lib/lien';
 import { direInstant, MARGE_H, messageDepart, messageRetard, messageRetour, pourChamp, prevoirRetour, rappel } from '../lib/prevenir';
@@ -18,7 +18,8 @@ export default function Prevenir({ rando, reglages, surModifier }: Props) {
   const [avecLien, setAvecLien] = useState(false);
   const [etat, setEtat] = useState('');
   const alerte = choisie ?? prevu.alerte;
-  const lien = ecrireLien(rando, location.href.split(/[?#]/)[0]!);
+  // Long à écrire pour un grand parcours : refait seulement quand la rando change.
+  const lien = useMemo(() => ecrireLien(rando, location.href.split(/[?#]/)[0]!), [rando]);
   const message = messageDepart(rando, reglages, alerte, avecLien ? lien : null);
   const passe = alerte.getTime() < Date.now();
   const tropTot = !passe && alerte <= prevu.retour;

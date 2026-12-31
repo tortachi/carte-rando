@@ -72,7 +72,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Chemin déjà parcouru dessiné sur la carte, pour revenir sur ses pas.
 - Alerte après 5 min sans position exploitable, et reprise du GPS si le téléphone a fermé l’appli en marche (moins de 3 h).
 - Temps restant jusqu'au prochain refuge, à l'étape du soir et à l'arrivée.
-- Secours : coordonnées à dicter, appel au 112, SMS prérempli (114 ou un proche), et l'abri le plus rapide à rejoindre,
+- Secours : bouton SOS toujours à l'écran en marche, coordonnées à dicter, appel au 112, SMS prérempli (114 ou un proche), et l'abri le plus rapide à rejoindre,
   en continuant ou en faisant demi-tour.
 - Échappatoires : le chemin le plus rapide vers une route, par les sentiers, en pointillés violets sur la carte.
 - « Quels sont ces sommets ? » : panorama dessiné tout autour de soi, avec le nom des montagnes visibles à 20 km à la ronde. Au centre, la direction du chemin.
