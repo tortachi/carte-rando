@@ -157,19 +157,25 @@ test('petit téléphone : le refus de créer une rando se lit à côté du bouto
   await expect(page.getByText('Choisissez une portion d’au moins 200 m.')).toBeInViewport({ ratio: 1 });
 });
 
-test('vus de loin, les repères ne se chevauchent plus ; de près, ils sont tous là', async ({ page }) => {
-  const ligne = Array.from({ length: 101 }, (_, i) => [6.8 + i * 0.001, 45.4]);
-  const lieux = Array.from({ length: 60 }, (_, i) => ({ id: `l${i}`, nom: `Lieu ${i}`, nature: 'Cascade', categorie: 'nature', position: [6.8 + i * 0.0016, 45.4005], d: i * 125, ecart: 40 }));
-  await importer(page, 'a.json', partage({ ligne, lieux }));
-  const reperes = page.locator('.repere:visible');
-  await expect(page.locator('.repere')).toHaveCount(60);
-  const loin = await reperes.count();
-  expect(loin).toBeGreaterThan(3);
-  expect(loin).toBeLessThan(20);
-  const x = (await reperes.evaluateAll((l) => l.map((e) => e.getBoundingClientRect().x))).sort((a, b) => a - b);
-  expect(x.every((v, i) => i === 0 || v - x[i - 1]! >= 28)).toBe(true);
-  await page.getByRole('button', { name: 'Agrandir la carte' }).click();
-  await expect.poll(() => reperes.count()).toBeGreaterThan(loin);
+// Sans service worker : ses requêtes échappent au blocage des services extérieurs, et de vrais repères arriveraient en route.
+test.describe('repères de la carte', () => {
+  test.use({ serviceWorkers: 'block' });
+  test('vus de loin, les repères ne se chevauchent plus ; de près, ils sont tous là', async ({ page }) => {
+    const ligne = Array.from({ length: 101 }, (_, i) => [6.8 + i * 0.001, 45.4]);
+    const lieux = Array.from({ length: 60 }, (_, i) => ({ id: `l${i}`, nom: `Lieu ${i}`, nature: 'Cascade', categorie: 'nature', position: [6.8 + i * 0.0016, 45.4005], d: i * 125, ecart: 40 }));
+    // À la même longitude qu'un lieu montré, mais bien plus au nord : il ne le touche pas.
+    const gares = [{ id: 'g', nom: 'Gare', type: 'train', position: [6.8, 45.43], d: 0, ecart: 3300 }];
+    await importer(page, 'a.json', partage({ ligne, lieux, gares }));
+    const reperes = page.locator('.repere:visible');
+    await expect(page.locator('.repere')).toHaveCount(61);
+    const loin = await reperes.count();
+    expect(loin).toBeGreaterThan(3);
+    expect(loin).toBeLessThan(20);
+    const places = await reperes.evaluateAll((l) => l.map((e) => { const { x, y } = e.getBoundingClientRect(); return { x, y }; }));
+    expect(places.filter((a, i) => places.some((b, j) => j > i && Math.hypot(a.x - b.x, a.y - b.y) < 28))).toEqual([]);
+    await page.getByRole('button', { name: 'Agrandir la carte' }).click();
+    await expect.poll(() => reperes.count()).toBeGreaterThan(loin);
+  });
 });
 
 test('« En rando » sans rando ouverte dit quoi faire', async ({ page }) => {
