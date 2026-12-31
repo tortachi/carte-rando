@@ -231,7 +231,7 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Gîtes et campings** : IGN, à moins de 1 km, sans téléphone ni ouverture. OpenStreetMap complète
   quand le nom ou l'endroit correspond (`src/lib/sources/contacts.ts`), en montrant le nom trouvé ; à appeler avant d'y compter. Les refuges non gardés connus du seul IGN
   sont laissés de côté. Un camping n'est jamais proposé d'office ni donné comme abri de secours.
-- **Cartes** : France (IGN), Espagne et Andorre (IGN espagnol). Seul ce plan marche hors ligne ; les autres fonds demandent du réseau.
+- **Cartes** : France (IGN), Espagne et Andorre (IGN espagnol). En Suisse, la carte nationale (swisstopo) s'affiche avec du réseau seulement : ses conditions ne confirment pas le droit de la garder ; sans réseau, l'appli dessine la sienne. Seul ce plan marche hors ligne ; les autres fonds demandent du réseau.
   Niveaux 9 à 17, 12 000 images au plus.
 - Le navigateur peut effacer les données d'un site peu utilisé ou si le téléphone manque de place.
 

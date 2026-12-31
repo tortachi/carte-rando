@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { demanderTuile } from '../src/lib/demander';
 import { lireAdressePlan } from '../src/lib/espagne';
 import { FOND_EN_LIGNE, FOND_MARCHE, fondPour } from '../src/lib/fonds';
+import { imageSuisse, relaisSuisse } from '../src/lib/suisse';
 import { provenance } from '../src/lib/lieux';
 import { adoucir, courbe, ecartCourbes } from '../src/lib/planMonde';
 import { toutLeLong } from '../src/lib/sources/commerces';
@@ -71,5 +72,27 @@ describe('altitudes mondiales', () => {
     await lire(1, 2, 3);
     await lire(1, 2, 3);
     expect(f).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('carte suisse', () => {
+  const plan = (p: Position, z = 15) => cleTuile(FOND_EN_LIGNE.url, tuileDe(p, z));
+  const repondre = (octets: number) => vi.fn(async () => ({ ok: true, headers: new Headers({ 'content-type': 'image/jpeg' }), blob: async () => new Blob(['x'.repeat(octets)]) }));
+  it('prend la suite autour de la Suisse seulement', () => {
+    expect(relaisSuisse(plan([7.7491, 46.0207]))).toMatch(/pixelkarte-farbe\/default\/current\/3857\/15\/17089\/\d+\.jpeg$/);
+    expect(relaisSuisse(plan([2.35, 48.85]))).toBeNull();
+    expect(relaisSuisse('https://exemple.test/15/1/1.png')).toBeNull();
+  });
+  it('écarte l’image vide rendue hors du pays', async () => {
+    vi.stubGlobal('fetch', repondre(668));
+    expect(await imageSuisse(plan([7.7491, 46.0207]))).toBeNull();
+    vi.stubGlobal('fetch', repondre(30_000));
+    expect((await imageSuisse(plan([7.7491, 46.0207])))?.size).toBe(30_000);
+  });
+  it('n’est jamais gardée hors ligne', async () => {
+    const f = vi.fn(async (_url: string) => new Response('', { status: 404 }));
+    vi.stubGlobal('fetch', f);
+    await demanderTuile(plan([7.7491, 46.0207]));
+    expect(f.mock.calls.some(([u]) => u.includes('geo.admin.ch'))).toBe(false);
   });
 });

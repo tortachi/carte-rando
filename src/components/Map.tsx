@@ -8,6 +8,7 @@ import { FONDS_EN_LIGNE, SENTIERS, SIGNES_TRANSPORT, type CalqueId, type ChoixCa
 import { suivreBoussole, tour } from '../lib/boussole';
 import { dessinerPour } from '../lib/demander';
 import { relaisEspagnol } from '../lib/espagne';
+import { imageSuisse } from '../lib/suisse';
 import type { PhotoAffichee } from '../hooks/useCarnet';
 import { CALQUE_PENTES, CALQUE_RELIEF, type Fond } from '../lib/fonds';
 import { agrandirParent, grain } from '../lib/finesse';
@@ -210,9 +211,9 @@ export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, sur
         image.src = relais;
         return;
       }
-      // Plus loin encore : l'appli la dessine, d'après OpenStreetMap.
+      // En Suisse, la carte nationale. Plus loin encore : l'appli la dessine, d'après OpenStreetMap.
       image.dataset.dessin = 'oui';
-      void dessinerPour(adresse).then((b) => {
+      void imageSuisse(adresse).then((b) => b ?? dessinerPour(adresse)).then((b) => {
         // Image sortie de l'écran entre-temps : son adresse ne serait jamais libérée.
         if (b && image.isConnected) image.src = URL.createObjectURL(b);
       }).catch(noterDans('carte dessinée'));
