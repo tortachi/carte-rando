@@ -5,13 +5,17 @@ import urlWorker from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import { getBlobByKey } from 'leaflet.offline';
 import { useFigee } from '../hooks/useFigee';
-import { noter } from '../lib/erreurs';
-import { lireRelief } from '../lib/db';
+import { noter, noterDans } from '../lib/erreurs';
+import { finesseUtile } from '../lib/finesse';
+import { auPlus } from '../lib/http';
+import { LONGUEUR_MAX_M } from '../lib/partage';
+import { memoire } from '../lib/sources/terrarium';
+import { enregistrerRelief, lireRelief, lireTuileRelief } from '../lib/db';
 import { demanderTuile } from '../lib/demander';
 import { FOND_MARCHE, fondPour } from '../lib/fonds';
-import { cumul, echantillonner } from '../lib/geo';
+import { cumul, echantillonner, longueur } from '../lib/geo';
 import { CATEGORIES } from '../lib/lieux';
-import type { Relief } from '../lib/relief';
+import { demanderRelief, finsSous, tuilesReliefFin, type Relief } from '../lib/relief';
 import { loinDeFrance } from '../lib/territoires';
 import { cleTuile } from '../lib/tiles';
 import type { Position, Randonnee } from '../types';
@@ -19,19 +23,23 @@ import type { Position, Randonnee } from '../types';
 setWorkerUrl(urlWorker);
 
 const COTE = 256;
+/** À partir de ce niveau d'image, le relief fin se voit. */
+const ZOOM_FIN = 12;
+const ATTENTE_MS = 6000;
 const PHOTOS =
   'https://data.geopf.fr/wmts?SERVICE=WMTS&REQUEST=GetTile&VERSION=1.0.0&LAYER=ORTHOIMAGERY.ORTHOPHOTOS' +
   '&STYLE=normal&TILEMATRIXSET=PM&FORMAT=image/jpeg&TILEMATRIX={z}&TILECOL={x}&TILEROW={y}';
 /** Durée du survol, en secondes, selon la longueur. */
 const dureeSurvol = (m: number) => Math.min(120, Math.max(25, m / 250));
 
-const lireAdresse = (url: string) => {
+interface Adresse { z: number; x: number; y: number }
+const lireAdresse = (url: string): Adresse => {
   const [z, x, y] = url.split('://')[1]!.split('/').map(Number);
   return { z: z!, x: x!, y: y! };
 };
 
 /** Tuile d'altitudes au format « terrarium » attendu par MapLibre, calculée depuis le relief gardé. */
-async function tuileRelief(relief: Relief, { z, x, y }: { z: number; x: number; y: number }): Promise<ImageBitmap> {
+function tuileRelief(relief: Relief, { z, x, y }: Adresse): ImageData {
   const image = new ImageData(COTE, COTE);
   const n = 2 ** z;
   let connue = 0;
@@ -48,16 +56,37 @@ async function tuileRelief(relief: Relief, { z, x, y }: { z: number; x: number; 
       image.data[k + 3] = 255;
     }
   }
-  return createImageBitmap(image);
+  return image;
+}
+
+/** Relief fin sous une image, lu sur le téléphone ou, avec du réseau, demandé une seule fois et gardé. */
+function affineur(relief: Relief, ligne: Position[], reseau: boolean): (a: Adresse) => Promise<unknown> {
+  const utiles = new Set(loinDeFrance(ligne) || longueur(ligne) > LONGUEUR_MAX_M ? [] : tuilesReliefFin(ligne));
+  const lus = new Map<string, Promise<void>>();
+  const lire = async (k: string) => {
+    let t = await lireTuileRelief(k);
+    if (!t && reseau && navigator.onLine) {
+      t = await demanderRelief(k);
+      await enregistrerRelief(k, t).catch(noterDans('relief fin gardé')); // téléphone plein : il sert quand même
+    }
+    if (t) relief.affiner(k, t);
+  };
+  return (a) => Promise.all(finsSous(a).filter((k) => utiles.has(k)).map((k) => {
+    // Sans réponse à temps, le relief ordinaire suffit.
+    if (!lus.has(k)) lus.set(k, lire(k).catch(noterDans('relief fin')));
+    return auPlus(ATTENTE_MS, lus.get(k)!, undefined);
+  }));
 }
 
 interface Props {
   rando: Randonnee;
+  /** En marche : rien de plus à télécharger. */
+  leger: boolean;
   position: Position | null;
   surFermer: () => void;
 }
 
-export default function Vue3D({ rando: recue, position, surFermer }: Props) {
+export default function Vue3D({ rando: recue, leger, position, surFermer }: Props) {
   const rando = useFigee(recue);
   const conteneur = useRef<HTMLDivElement>(null);
   const carte = useRef<Carte3D | null>(null);
@@ -70,11 +99,22 @@ export default function Vue3D({ rando: recue, position, surFermer }: Props) {
     let abandonne = false;
     let m: Carte3D | undefined;
     const fond = fondPour(FOND_MARCHE, rando.ligne);
+    const fin = !leger && navigator.onLine && finesseUtile();
+    const relief3D = { type: 'raster-dem' as const, tiles: ['relief://{z}/{x}/{y}'], tileSize: COTE, encoding: 'terrarium' as const, minzoom: 7, maxzoom: 14 };
     void (async () => {
       const relief = await lireRelief(rando.ligne);
       if (abandonne) return;
       if (!relief) return setEtat('Relief pas encore sur le téléphone : touchez « Actualiser » dans « Préparer », avec du réseau.');
-      addProtocol('relief', async ({ url }) => ({ data: await tuileRelief(relief, lireAdresse(url)) }));
+      const affiner = affineur(relief, rando.ligne, fin);
+      // Le terrain et son ombrage lisent les mêmes images.
+      const lireImage = memoire(async (z, x, y) => {
+        if (z >= ZOOM_FIN) await affiner({ z, x, y });
+        return tuileRelief(relief, { z, x, y });
+      }, 40);
+      addProtocol('relief', async ({ url }) => {
+        const { z, x, y } = lireAdresse(url);
+        return { data: await createImageBitmap(await lireImage(z, x, y)) };
+      });
       addProtocol('plan', async ({ url }) => {
         const cle = cleTuile(fond.url, lireAdresse(url));
         const gardee = await getBlobByKey(cle);
@@ -99,15 +139,17 @@ export default function Vue3D({ rando: recue, position, surFermer }: Props) {
         style: {
           version: 8,
           sources: {
-            relief: { type: 'raster-dem', tiles: ['relief://{z}/{x}/{y}'], tileSize: COTE, encoding: 'terrarium', minzoom: 7, maxzoom: 12 },
-            plan: { type: 'raster', tiles: ['plan://{z}/{x}/{y}'], tileSize: COTE, minzoom: fond.zoomMin!, maxzoom: fond.zoomMax, attribution: fond.attribution },
-            photo: { type: 'raster', tiles: [PHOTOS], tileSize: COTE, minzoom: 6, maxzoom: 18, attribution: '© IGN' },
+            relief: relief3D,
+            ombre: relief3D,
+            plan: { type: 'raster', tiles: ['plan://{z}/{x}/{y}'], tileSize: fin && fond === FOND_MARCHE ? 192 : COTE, minzoom: fond.zoomMin!, maxzoom: fond.zoomMax, attribution: fond.attribution },
+            photo: { type: 'raster', tiles: [PHOTOS], tileSize: fin ? COTE / 2 : COTE, minzoom: 6, maxzoom: 19, attribution: '© IGN' },
             trace: { type: 'geojson', data: { type: 'Feature', properties: {}, geometry: { type: 'LineString', coordinates: rando.ligne } } },
             ici: { type: 'geojson', data: { type: 'FeatureCollection', features: [] } },
           },
           layers: [
             { id: 'fond', type: 'background', paint: { 'background-color': '#dfe6dc' } },
             { id: 'plan', type: 'raster', source: 'plan' },
+            { id: 'ombre', type: 'hillshade', source: 'ombre', paint: { 'hillshade-exaggeration': 0.2, 'hillshade-shadow-color': '#39433f' } },
             { id: 'photo', type: 'raster', source: 'photo', layout: { visibility: 'none' } },
             { id: 'bord', type: 'line', source: 'trace', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#fff', 'line-width': 8 } },
             { id: 'trace', type: 'line', source: 'trace', layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': '#b4235a', 'line-width': 4 } },
@@ -143,7 +185,7 @@ export default function Vue3D({ rando: recue, position, surFermer }: Props) {
       removeProtocol('relief');
       removeProtocol('plan');
     };
-  }, [rando]);
+  }, [rando, leger]);
 
   useEffect(() => {
     if (etat) return;

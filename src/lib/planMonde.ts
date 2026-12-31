@@ -8,8 +8,12 @@ import { COTE_TERRAIN, creerToile, lireTerrain, memoire, ZOOM_TERRAIN } from './
 
 type Dessin = ReturnType<typeof creerToile>['dessin'];
 
-/** Deux fois plus fine que les images de l'IGN : nette sur un téléphone, et un niveau de zoom en moins à garder. */
+/** Unité de dessin : deux fois la taille affichée. */
 const COTE = 512;
+/** Points vraiment dessinés par unité : trois fois la taille affichée, la finesse d'un téléphone, et un niveau de zoom en moins à garder. */
+const GRAIN = 1.5;
+/** Six fois plus léger que le PNG, sans défaut visible à cette finesse. */
+const FORMAT = { type: 'image/jpeg', quality: 0.85 };
 export const ZOOM_MAX_MONDE = 15;
 export const MAX_TUILES_MONDE = 3000;
 /** Mesuré sur l'île de Skye, arrondi au-dessus. */
@@ -75,6 +79,10 @@ export function courbe(grille: Float32Array, n: number, niveau: number): [number
   return sortie;
 }
 
+/** Courbe douce (Catmull-Rom) qui passe par `b` et `c` : en ligne droite, l'ombrage montrerait des facettes. */
+export const adoucir = (a: number, b: number, c: number, d: number, t: number): number =>
+  b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a)));
+
 async function terrain(z: number, x: number, y: number): Promise<{ grille: Float32Array; n: number }> {
   const zt = Math.min(z, ZOOM_TERRAIN);
   const cote = COTE_TERRAIN / 2 ** (z - zt);
@@ -84,7 +92,7 @@ async function terrain(z: number, x: number, y: number): Promise<{ grille: Float
   const [ox, oy] = [x * cote - 0.5, y * cote - 0.5];
   // Au bord d'une tuile, le point suivant est chez la voisine : sans elle, une couture apparaît sur la carte.
   const tuiles = new Map<string, Float32Array>();
-  const [i0, i1, j0, j1] = [ox, ox + cote + 1, oy, oy + cote + 1].map((v) => Math.floor(v / COTE_TERRAIN)) as [number, number, number, number];
+  const [i0, i1, j0, j1] = [ox - 1, ox + cote + 2, oy - 1, oy + cote + 2].map((v) => Math.floor(v / COTE_TERRAIN)) as [number, number, number, number];
   await Promise.all(Array.from({ length: (i1 - i0 + 1) * (j1 - j0 + 1) }, async (_, k) => {
     const [a, b] = [i0 + (k % (i1 - i0 + 1)), j0 + Math.floor(k / (i1 - i0 + 1))];
     const m = 2 ** zt;
@@ -100,7 +108,8 @@ async function terrain(z: number, x: number, y: number): Promise<{ grille: Float
       const [X, Y] = [ox + i * pas, oy + j * pas];
       const [a, b] = [Math.floor(X), Math.floor(Y)];
       const [u, v] = [X - a, Y - b];
-      grille[j * n + i] = (lire(a, b) * (1 - u) + lire(a + 1, b) * u) * (1 - v) + (lire(a, b + 1) * (1 - u) + lire(a + 1, b + 1) * u) * v;
+      const rang = (k: number) => adoucir(lire(a - 1, k), lire(a, k), lire(a + 1, k), lire(a + 2, k), u);
+      grille[j * n + i] = adoucir(rang(b - 1), rang(b), rang(b + 1), rang(b + 2), v);
     }
   }
   return { grille, n };
@@ -124,6 +133,7 @@ function ombrer(g: Dessin, { grille, n }: { grille: Float32Array; n: number }, m
   }
   dessin.putImageData(image, 0, 0);
   g.imageSmoothingEnabled = true;
+  g.imageSmoothingQuality = 'high';
   g.drawImage(toile, 0, 0, COTE, COTE);
 }
 
@@ -153,7 +163,8 @@ export async function dessinerTuile(z: number, x: number, y: number): Promise<Bl
   const zv = Math.min(z, ZOOM_VECTEUR);
   const f = 2 ** (z - zv);
   const [vecteurs, relief] = await Promise.all([lireVecteurs(zv, Math.floor(x / f), Math.floor(y / f)), terrain(z, x, y)]);
-  const { toile, dessin: g } = creerToile(COTE);
+  const { toile, dessin: g } = creerToile(COTE * GRAIN);
+  g.scale(GRAIN, GRAIN);
   const [dx, dy] = [x % f, y % f];
 
   const objets = function* (couche: string): Generator<{ o: VectorTileFeature; e: number; p: Record<string, unknown> }> {
@@ -282,6 +293,6 @@ export async function dessinerTuile(z: number, x: number, y: number): Promise<Bl
   if (z >= 12) for (const { nom, px, py } of points('water_name')) if (nom) ecrire(nom, px, py, 18, '#2f6690', 'italic');
 
   return 'convertToBlob' in toile
-    ? toile.convertToBlob({ type: 'image/png' })
-    : new Promise((ok, ko) => toile.toBlob((b) => (b ? ok(b) : ko(new Error('Image impossible.'))), 'image/png'));
+    ? toile.convertToBlob(FORMAT)
+    : new Promise((ok, ko) => toile.toBlob((b) => (b ? ok(b) : ko(new Error('Image impossible.'))), FORMAT.type, FORMAT.quality));
 }

@@ -3,7 +3,7 @@ import { demanderTuile } from '../src/lib/demander';
 import { lireAdressePlan } from '../src/lib/espagne';
 import { FOND_EN_LIGNE, FOND_MARCHE, fondPour } from '../src/lib/fonds';
 import { provenance } from '../src/lib/lieux';
-import { courbe, ecartCourbes } from '../src/lib/planMonde';
+import { adoucir, courbe, ecartCourbes } from '../src/lib/planMonde';
 import { toutLeLong } from '../src/lib/sources/commerces';
 import { decoder, interpoler, memoire } from '../src/lib/sources/terrarium';
 import { cleTuile, tuileDe } from '../src/lib/tiles';
@@ -44,6 +44,10 @@ describe('carte dessinée', () => {
     expect(fondPour(FOND_EN_LIGNE, [[55.5, -21.1]])).toBe(FOND_EN_LIGNE);
     expect(fondPour(FOND_MARCHE, skye)).toMatchObject({ zoomMax: 15, zoomMin: 9, url: FOND_MARCHE.url });
     expect(fondPour(FOND_MARCHE, skye)).toBe(fondPour(FOND_MARCHE, skye));
+  });
+  it('adoucit le terrain sans déplacer les points mesurés', () => {
+    expect([adoucir(0, 10, 40, 50, 0), adoucir(0, 10, 40, 50, 1)]).toEqual([10, 40]);
+    expect(adoucir(0, 10, 20, 30, 0.3)).toBeCloseTo(13);
   });
   it('trace les courbes de niveau au bon endroit', () => {
     // Pente régulière vers l'est : 0, 10, 20 m ; la courbe 15 m passe au milieu de la seconde case.
