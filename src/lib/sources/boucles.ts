@@ -153,7 +153,7 @@ function decrire({ noeuds, aretes }: Reseau, depart: number, suite: number[], al
 }
 
 /** Jusqu'à trois boucles différentes d'environ `heures`, les plus agréables d'abord. */
-export function trouverBoucles(entites: Entite[], depart: Position, heures: number, allure: Allure): Boucle[] {
+export function trouverBoucles(entites: Entite[], depart: Position, heures: number, allure: Allure, monteeMax = Infinity): Boucle[] {
   const reseau = lireReseau(entites);
   const { noeuds, voisins } = reseau;
   // Le carrefour le plus proche peut être un bout de chemin isolé : on prend le premier qui mène quelque part.
@@ -185,7 +185,7 @@ export function trouverBoucles(entites: Entite[], depart: Position, heures: numb
     if (!va || !vient?.length) continue;
     const boucle = decrire(reseau, ici, [...va, ...vient], allure);
     const ecart = Math.abs(boucle.heures / heures - 1);
-    if (ecart > 0.25 || boucle.repasse > 0.25) continue;
+    if (ecart > 0.25 || boucle.repasse > 0.25 || boucle.plus > monteeMax) continue;
     candidates.push({ boucle, troncons: new Set([...va, ...vient]), note: boucle.sentiers - 1.5 * boucle.repasse - ecart });
   }
   const retenues: typeof candidates = [];
@@ -204,7 +204,7 @@ export function tuilesAutour([lon, lat]: Position, heures: number, { vitesseKmh 
   return Array.from({ length: n * n }, (_, i): Emprise => [ouest + (i % n) * x, sud + Math.floor(i / n) * y, ouest + ((i % n) + 1) * x, sud + (Math.floor(i / n) + 1) * y]);
 }
 
-export async function bouclesAutour([depart]: Position[], { heures, ...allure }: Allure & { heures: number }): Promise<Boucle[]> {
+export async function bouclesAutour([depart]: Position[], { heures, monteeMax, ...allure }: Allure & { heures: number; monteeMax?: number | undefined }): Promise<Boucle[]> {
   const lots = await parLots(tuilesAutour(depart!, heures, allure), (e) => lireCouche('troncon_de_route', e, FILTRE, CHAMPS), 4);
-  return trouverBoucles(lots.flat(), depart!, heures, allure);
+  return trouverBoucles(lots.flat(), depart!, heures, allure, monteeMax);
 }

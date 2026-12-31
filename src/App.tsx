@@ -382,7 +382,7 @@ export default function App() {
           {avisFond && <p className="avisfond" role="status">Ce fond ne répond pas : retour au Plan IGN. <button type="button" className="btn" onClick={() => setAvisFond(false)}>OK</button></p>}
           {!avisFond && !avisBoussole && !mesure && manques.length > 0 && <p className="avisfond" role="status">⚠ {manques.includes('pentesIgn') ? 'Pentes IGN incomplètes ici : une zone sans couleur n’est pas forcément douce.' : 'Relief incomplet ici.'}</p>}
         </div>
-        <div className="panneau">
+        <div className={`panneau${reglages.texte > 1.2 ? ' tres-grand' : reglages.texte > 1 ? ' grand' : ''}`}>
           {mode === 'marche' && rando && (
             // Une erreur ailleurs dans l'écran ne doit emporter ni le suivi du tracé, ni la position à donner aux secours.
             <Barriere partie="le guidage" secours={<Barriere partie="le secours"><Secours rando={rando} suivi={suivi} total={longueur(rando.ligne)} reglages={reglages} /></Barriere>}>

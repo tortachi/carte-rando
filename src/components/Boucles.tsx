@@ -29,6 +29,7 @@ export const vuesDe = (boucles: Boucle[]): Vue[] =>
 
 export default function Boucles({ reglages, boucles, surBoucles, surPoser, surCentrer, surOuvrir, surMontrer }: Props) {
   const [heures, setHeures] = useState('3');
+  const [montee, setMontee] = useState('');
   const [etat, setEtat] = useState('');
   const [occupe, setOccupe] = useState(false);
   const [attente, setAttente] = useState(false);
@@ -51,11 +52,11 @@ export default function Boucles({ reglages, boucles, surBoucles, surPoser, surCe
     setEtat('Lecture des sentiers et recherche de boucles…');
     surCentrer(depart);
     try {
-      const trouvees = await bouclesAutour([depart], { heures: h, vitesseKmh: reglages.vitesseKmh, monteeMh: reglages.monteeMh });
+      const trouvees = await bouclesAutour([depart], { heures: h, vitesseKmh: reglages.vitesseKmh, monteeMh: reglages.monteeMh, ...(Number(montee) > 0 ? { monteeMax: Number(montee) } : {}) });
       if (!monte.current) return;
       surBoucles(trouvees);
       surMontrer(trouvees.length ? vuesDe(trouvees) : null);
-      setEtat(trouvees.length ? '' : 'Aucune boucle de cette durée ici. Essayez une autre durée, ou un départ plus près des sentiers.');
+      setEtat(trouvees.length ? '' : 'Aucune boucle de cette durée ici. Essayez une autre durée' + (Number(montee) > 0 ? ', plus de montée' : '') + ', ou un départ plus près des sentiers.');
     } catch (e) {
       if (!monte.current) return;
       if (e instanceof SansDepart) setEtat('Pas de sentier à moins de 500 m de ce point en France. Choisissez un autre départ.');
@@ -85,6 +86,7 @@ export default function Boucles({ reglages, boucles, surBoucles, surPoser, surCe
   return (
     <section className="boucles" aria-label="Proposer une boucle">
       <label>Durée de marche (h)<input type="number" min="1" max={HEURES_MAX} step="0.5" value={heures} onChange={(e) => setHeures(e.target.value)} /></label>
+      <label>Montée au plus (m)<input type="number" min="50" max="3000" step="50" value={montee} placeholder="sans limite" onChange={(e) => setMontee(e.target.value)} /></label>
       <p>D’où partez-vous ?</p>
       <div className="ligne">
         <button type="button" className="btn" disabled={occupe} onClick={partirDIci}>De ma position</button>

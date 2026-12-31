@@ -40,6 +40,10 @@ import { RappelProche } from './Prevenir';
 import Reperes, { type Poser } from './Reperes';
 import Secours from './Secours';
 import Sources from './Sources';
+import SurveillerMarche from './SurveillerMarche';
+import Clinometre from './Clinometre';
+import AlluresTypes from './AlluresTypes';
+import TailleTexte from './TailleTexte';
 import VersLeTrace from './VersLeTrace';
 
 interface Props {
@@ -265,6 +269,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
           }}>{reglages.voix ? '🔊 Voix activée' : '🔇 Activer la voix'}</button>
         )}
       </div>
+      <SurveillerMarche key={rando.id} rando={rando} suivi={suivi} reglages={reglages} heuresBut={enPoche.heures} surReglages={surReglages} />
       {!rando.cartes && <p className="alerte">⚠ Cartes hors ligne incomplètes : sans réseau, la carte aura des trous. Téléchargez-les dans « Préparer ».</p>}
       {poche && <ModePoche suivi={suivi} but={{ nom: prochain?.nom ?? 'Arrivée', ...enPoche }} surSortir={() => setPoche(false)} />}
 
@@ -349,6 +354,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
         <Reperes key={rando.id} rando={rando} surModifier={surModifier} surPoser={surPoser} surCentrer={surCentrer} releve={suivi.releve} d={suivi.d} />
       </details>
       <Barriere partie="le panorama"><Panorama rando={rando} position={suivi.releve?.position ?? suivi.touche?.position ?? null} d={suivi.d} /></Barriere>
+      <Clinometre />
       <ChangerPlan rando={rando} reglages={reglages} d={suivi.d} surModifier={surModifier} />
       <Profil profil={rando.profil} position={suivi.d} surPoint={surProfil} />
       <p className="note">Parcouru : {formaterDistance(suivi.d)} sur {formaterDistance(total)}. Durées sans les pauses, heures d’arrivée avec 15 min de pause par heure. L’écran doit rester allumé.</p>
@@ -359,6 +365,8 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
       <details>
         <summary>Réglages</summary>
         <div className="reglages">
+          <AlluresTypes reglages={reglages} surReglages={surReglages} />
+          <TailleTexte reglages={reglages} surReglages={surReglages} />
           {nombre('vitesseKmh', 'Vitesse à plat (km/h)', 1, 8, 0.1)}
           {nombre('monteeMh', 'Montée (m par heure)', 100, 1500, 10)}
           {nombre('seuilM', 'Alerte hors tracé (m)', 10, 500, 5)}
