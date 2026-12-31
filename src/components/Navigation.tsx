@@ -28,6 +28,7 @@ import { noter, noterDans } from '../lib/erreurs';
 import { dire, taire, voixDisponible } from '../lib/voix';
 import Barriere from './Barriere';
 import Changements from './Changements';
+import { allerA } from './Partie';
 import PlansB from './PlansB';
 import ChangerPlan from './ChangerPlan';
 import { DelicatsDevant } from './Difficulte';
@@ -76,6 +77,11 @@ const SUR_PLACE_M = 300;
 /** À partir de cette heure, on ne repart plus d'un endroit où l'on doit dormir. */
 const SOIR_H = 16;
 
+/** Ouvre les secours, et y place le clavier ou le lecteur d'écran. */
+const versSecours = () => {
+  allerA('nav-secours');
+  document.querySelector<HTMLElement>('#nav-secours summary, #nav-secours button')?.focus({ preventScroll: true });
+};
 const aller = (ou: string) => document.getElementById(`nav-${ou}`)?.scrollIntoView({ block: 'start' });
 
 export default function Navigation({ rando, suivi, reglages, surReglages, surModifier, suivre, surRecentrer, orientee = false, surOrienter, surPoser, surCentrer, surProfil }: Props) {
@@ -240,7 +246,10 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
 
   return (
     <div className="volet">
-      <p className={`bandeau${suivi.hors ? ' hors' : bandeau.startsWith('Sur le tracé') ? ' bon' : ''}`} role={suivi.hors ? 'alert' : 'status'}>{bandeau}</p>
+      <div className="tete">
+        <p className={`bandeau${suivi.hors ? ' hors' : bandeau.startsWith('Sur le tracé') ? ' bon' : ''}`} role={suivi.hors ? 'alert' : 'status'}>{bandeau}</p>
+        <button type="button" className="btn urgence" aria-label="SOS : secours et repli" onClick={versSecours}>SOS</button>
+      </div>
       {suivi.actif && suivi.hors && suivi.cap !== null && suivi.releve && Date.now() - suivi.releve.recu < POSITION_VIEILLE_MS && <VersLeTrace cap={suivi.cap} />}
       {suivi.repris && (
         <p className="alerte" role="status">
@@ -262,7 +271,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
       <div className="reperes">
         {reperes.map((r) => <button key={r.texte} type="button" className={r.danger ? 'repere-nav danger' : 'repere-nav'} onClick={() => aller(r.ou)}>{r.texte}</button>)}
       </div>
-      <Barriere partie="le secours"><Secours rando={rando} suivi={suivi} total={total} reglages={reglages} /></Barriere>
+      <div id="nav-secours"><Barriere partie="le secours"><Secours rando={rando} suivi={suivi} total={total} reglages={reglages} /></Barriere></div>
       <div className="ligne">
         {suivi.actif && !suivre && <button type="button" className="btn" onClick={surRecentrer}>Recentrer</button>}
         {suivi.actif && suivi.releve && surOrienter && boussolePossible() && <button type="button" className="btn" aria-pressed={orientee} onClick={() => surOrienter(!orientee)}>{orientee ? 'Remettre le nord en haut' : 'Tourner la carte avec moi'}</button>}

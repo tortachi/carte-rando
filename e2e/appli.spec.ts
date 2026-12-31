@@ -133,6 +133,30 @@ test('toucher la carte hors du tracé donne aux secours l’endroit touché', as
   await expect(page.getByText(/ces temps partent du point du tracé le plus proche/)).toBeVisible();
 });
 
+test('petit téléphone : le 112 est à un appui, d’où que l’on soit dans l’écran', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  await importer(page, 'a.json', partage({}));
+  await page.getByRole('button', { name: 'En rando', exact: true }).click();
+  const sos = page.getByRole('button', { name: /SOS/ });
+  const appel = page.getByRole('link', { name: 'Appeler le 112' }).filter({ visible: true });
+  await expect(sos).toBeInViewport({ ratio: 1 });
+  await page.locator('.panneau').evaluate((p) => p.scrollTo(0, p.scrollHeight));
+  await expect(sos).toBeInViewport({ ratio: 1 });
+  await sos.click();
+  await expect(appel).toBeInViewport({ ratio: 1 });
+  // Le bandeau collé en haut ne doit pas couvrir le bouton : un vrai appui l'atteint.
+  await appel.click({ trial: true });
+});
+
+test('petit téléphone : le refus de créer une rando se lit à côté du bouton', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 667 });
+  const points = Array.from({ length: 50 }, (_, i) => `<trkpt lat="45.4" lon="${6.8 + i * 0.001}"/>`).join('');
+  await importer(page, 'a.gpx', `<gpx><trk><name>Essai</name><trkseg>${points}</trkseg></trk></gpx>`);
+  await page.getByLabel('au km').fill('0.1');
+  await page.getByRole('button', { name: 'Créer ma rando' }).click();
+  await expect(page.getByText('Choisissez une portion d’au moins 200 m.')).toBeInViewport({ ratio: 1 });
+});
+
 test('un repère se pose sur la carte, puis en marche à la position GPS, et survit à la fermeture', async ({ page, context }) => {
   await context.grantPermissions(['geolocation']);
   await context.setGeolocation({ longitude: 6.81, latitude: 45.4, accuracy: 10 });

@@ -58,6 +58,7 @@ export default function Secours({ rando, suivi, total, reglages }: Props) {
   return (
     <details className="secours">
       <summary>🆘 Secours et repli</summary>
+      <a className="btn urgence large" href="tel:112">Appeler le 112</a>
       {lieu.origine === 'inconnue' ? (
         <p className="coordonnees">Position inconnue</p>
       ) : (
@@ -73,7 +74,6 @@ export default function Secours({ rando, suivi, total, reglages }: Props) {
       </p>
       {!suivi.actif && <button type="button" className="btn main" onClick={suivi.demarrer}>Trouver ma position GPS</button>}
       <div className="ligne">
-        <a className="btn urgence" href="tel:112">Appeler le 112</a>
         {enFrance && <a className="btn" href={lienSms('114', message)}>SMS au 114 (France)</a>}
         <a className="btn" href={lienSms('', pourUnProche)}>SMS à un proche</a>
         <button type="button" className="btn" onClick={() => void copier()}>Copier</button>
