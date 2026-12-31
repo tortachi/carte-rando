@@ -7,6 +7,7 @@ const PREFIXE = 'carte-rando-appli-';
 const APPLI = `${PREFIXE}${VERSION}`;
 const TUILES = 'carte-rando-tuiles-vues';
 const MAX_TUILES_VUES = 400;
+const RECUS = 'carte-rando-recus'; // le même nom que dans src/lib/recus.ts
 
 self.addEventListener('install', (e) => {
   // « reload » : ne pas reprendre dans le cache HTTP du navigateur une page de la version précédente.
@@ -62,8 +63,23 @@ async function fichier(requete) {
   return fetch(requete);
 }
 
+/** Fichiers envoyés par « Partager » (Android, voir manifest.json) : mis de côté, puis lus par l'appli qui s'ouvre. */
+async function recevoir(requete) {
+  try {
+    const fichiers = (await requete.formData()).getAll('fichiers').filter((f) => typeof f !== 'string');
+    await caches.delete(RECUS);
+    const cache = await caches.open(RECUS);
+    for (const [i, f] of fichiers.entries()) await cache.put(`./recu-${i}`, new Response(f, { headers: { 'x-nom': encodeURIComponent(f.name) } }));
+  } catch { /* téléphone plein, envoi illisible : l'appli s'ouvre et dit n'avoir rien reçu */ }
+  return Response.redirect(new URL('./?recu', requete.url).href, 303);
+}
+
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
+  if (e.request.method === 'POST' && url.origin === self.location.origin && url.pathname.endsWith('/partage')) {
+    e.respondWith(recevoir(e.request));
+    return;
+  }
   if (e.request.method !== 'GET') return;
   // Les téléchargements du worker (fetch) vont dans IndexedDB : inutile de les garder deux fois.
   if (url.hostname === HOTE_TUILES && e.request.destination === 'image') {

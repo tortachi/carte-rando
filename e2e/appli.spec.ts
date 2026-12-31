@@ -443,3 +443,25 @@ test('deux GPX choisis ensemble se réunissent en une rando', async ({ page }) =
   await expect(page.getByText(/2 tracés réunis.*ligne droite de 1,6 km après « jour 1 »/)).toBeVisible();
   await expect(page.getByText('9,4 km', { exact: true })).toBeVisible();
 });
+
+test('un fichier envoyé par « Partager » s’ouvre dans l’appli, une seule fois, même sans réseau', async ({ page, context }) => {
+  await pretHorsLigne(page);
+  await context.setOffline(true);
+  // Ce qu'Android envoie à l'adresse « share_target » de manifest.json.
+  const arrivee = await page.evaluate(async () => {
+    const manifeste = await (await fetch('./manifest.json')).json();
+    const { action, method, params } = manifeste.share_target;
+    const envoi = new FormData();
+    envoi.append(params.files[0].name, new File(['<kml xmlns="http://www.opengis.net/kml/2.2"><Placemark><name>Été au lac</name><LineString><coordinates>6,45 6.02,45</coordinates></LineString></Placemark></kml>'], 'été.kml'));
+    return (await fetch(action, { method, body: envoi, redirect: 'manual' })).type;
+  });
+  expect(arrivee).toBe('opaqueredirect');
+  await page.goto('/?recu');
+  await expect(page.getByRole('heading', { name: 'Été au lac' })).toBeVisible();
+  expect(new URL(page.url()).search).toBe('');
+  await page.reload();
+  await expect(page.getByText('Aucune rando préparée.')).toBeVisible();
+  // Rien n'est arrivé : c'est dit.
+  await page.goto('/?recu');
+  await expect(page.getByText(/Aucun fichier reçu/)).toBeVisible();
+});
