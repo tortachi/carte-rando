@@ -33,7 +33,7 @@ export function suivrePosition(surReleve: (r: Releve) => void, surErreur: (e: Er
   return () => navigator.geolocation.clearWatch(veille);
 }
 
-/** Distance minimale entre la position et la polyligne du tracé, en mètres (turf, voir geo.ts). */
+/** Distance minimale entre la position et la polyligne du tracé, en mètres (voir geo.ts). */
 export const distanceAuTrace = (position: Position, ligne: Position[]): number => projeter(ligne, position).ecart;
 
 /** Android compte l'altitude au-dessus d'une Terre lissée : en France, 45 à 55 m de trop, sans que ce soit une erreur. */

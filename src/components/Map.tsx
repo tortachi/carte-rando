@@ -95,9 +95,13 @@ const ECART_REPERES_PX = 32;
 const ZOOM_TOUS = 17;
 const rangs = new WeakMap<L.Layer, number>();
 
+/** Sinon le lecteur d'écran lit le dessin : « goutte, bouton » au lieu de « Source des Chamois, bouton ». */
+const nommer = (m: L.Marker, nom: string) => m.on('add', () => m.getElement()!.setAttribute('aria-label', nom));
+
 function poser(ou: L.LatLngTuple, signe: string, nom: string, rang: number, classe = ''): L.Marker {
   const cote = classe === 'mien' ? 32 : 28;
   const m = L.marker(ou, { icon: L.divIcon({ className: `repere ${classe}`.trim(), html: droit(signe), iconSize: [cote, cote] }), title: nom, alt: nom, ...(classe === 'mien' ? { zIndexOffset: 500 } : {}) });
+  nommer(m, nom);
   rangs.set(m, rang);
   return m;
 }

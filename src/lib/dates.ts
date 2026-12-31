@@ -16,10 +16,18 @@ export function ajouterMinutes(heure: string, minutes: number): { heure: string;
   return { heure: `${deux(Math.floor(reste / 60))}:${deux(reste % 60)}`, jour };
 }
 
+// Préparés une fois : en créer un par date prend plus de temps que tout le reste de l'écran.
+const JOUR = new Intl.DateTimeFormat('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const horloges = new Map<string, Intl.DateTimeFormat>();
+function horloge(fuseau: string): Intl.DateTimeFormat {
+  let h = horloges.get(fuseau);
+  if (!h) horloges.set(fuseau, (h = new Intl.DateTimeFormat('en-GB', { timeZone: fuseau, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })));
+  return h;
+}
+
 /** « mer. 30 déc. » */
 export const formaterJour = (date: string): string =>
-  new Date(`${date}T12:00:00Z`)
-    .toLocaleDateString('fr-FR', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' })
+  JOUR.format(new Date(`${date}T12:00:00Z`))
     .replace(/ 1 /, ' 1er ');
 
 export const formaterInstant = (t: number): string =>
@@ -30,7 +38,7 @@ export function instantA(date: string, heure: string, fuseau?: string | undefine
   if (!fuseau) return new Date(`${date}T${heure}:00`);
   const utc = Date.parse(`${date}T${heure}:00Z`);
   const decalage = (t: number): number => {
-    const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: fuseau, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).formatToParts(t).map((x) => [x.type, x.value]));
+    const p = Object.fromEntries(horloge(fuseau).formatToParts(t).map((x) => [x.type, x.value]));
     return Date.parse(`${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}:00Z`) - t;
   };
   return new Date(utc - decalage(utc - decalage(utc)));

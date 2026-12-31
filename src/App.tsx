@@ -5,6 +5,7 @@ import Calques from './components/Calques';
 import { useEnLigne } from './hooks/useEnLigne';
 import { reliefFinGarde } from './lib/cartes';
 import { finesseUtile } from './lib/finesse';
+import { reprendre } from './lib/partager';
 import ChercherLieu from './components/ChercherLieu';
 import Icone from './components/Icone';
 import Mesure from './components/Mesure';
@@ -59,7 +60,8 @@ const Vue3D = lazy(() =>
 export default function App() {
   const [mode, setMode] = useState<Mode>('preparer');
   const [trace, setTrace] = useState<Trace | null>(null);
-  const [rando, setRando] = useState<Randonnee | null>(null);
+  const [rando, changerRando] = useState<Randonnee | null>(null);
+  const setRando = useCallback((r: Randonnee | null | ((avant: Randonnee | null) => Randonnee | null)) => changerRando((avant) => reprendre(avant, typeof r === 'function' ? r(avant) : r)), []);
   const [randos, setRandos] = useState<Randonnee[]>([]);
   const [reglages, setReglages] = useState<Reglages>(REGLAGES_PAR_DEFAUT);
   const [calques, setCalques] = useState<ChoixCalques>(CALQUES_PAR_DEFAUT);
@@ -157,7 +159,7 @@ export default function App() {
       setPanne(true);
     });
     return () => clearTimeout(attente);
-  }, [recharger, recu, partage]);
+  }, [recharger, recu, partage, setRando]);
 
   // Un lien touché alors que l'appli est déjà ouverte. Le tracé à la main est gardé ; le GPS, lui, s'arrêterait.
   const enSuivi = suivi.actif;
@@ -186,7 +188,7 @@ export default function App() {
       }).catch(noterDans('contrôle des cartes'));
     }, 1000);
     return () => clearTimeout(attente);
-  }, [rando?.id, rando?.cartes, mode, recharger]);
+  }, [rando?.id, rando?.cartes, mode, recharger, setRando]);
 
   // « En rando » touché sans rando ouverte : dire quoi faire, jusqu'à ce que l'écran change.
   const [avisRando, setAvisRando] = useState(false);

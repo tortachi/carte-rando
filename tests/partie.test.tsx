@@ -24,3 +24,16 @@ it('ouvre tout ce qui cache l’endroit demandé, et le reste après un aller-re
   render(partie());
   expect((document.getElementById('p') as HTMLDetailsElement).open).toBe(true);
 });
+
+it('un contenu différé attend la première ouverture, puis reste une fois la partie refermée', async () => {
+  const defiler = (Element.prototype.scrollIntoView = vi.fn());
+  render(<Partie id="q" rando="r" titre="Mes étapes" differe><p id="long">Calcul</p></Partie>);
+  const p = document.getElementById('q') as HTMLDetailsElement;
+  expect(document.getElementById('long')).toBeNull();
+  allerA('q');
+  await vi.waitFor(() => expect(document.getElementById('long')).not.toBeNull());
+  await vi.waitFor(() => expect(defiler).toHaveBeenCalledTimes(2)); // de nouveau, une fois le contenu là
+  p.open = false;
+  await new Promise((r) => setTimeout(r, 20));
+  expect(document.getElementById('long')).not.toBeNull();
+});

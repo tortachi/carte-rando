@@ -13,6 +13,7 @@ header { display: flex; justify-content: space-between; align-items: center; gap
 h1 { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 20px; font-weight: 800; }
 h2 { font-size: 23px; font-weight: 800; line-height: 1.2; text-wrap: balance; margin: 20px 0 6px; }
 h3 { font-size: 16px; margin: 18px 0 6px; }
+.attente { margin: auto; color: var(--gris); }
 .modes { display: flex; padding: 3px; border-radius: 10px; background: #0003; }
 .modes button { min-height: 44px; padding: 0 14px; border: 0; border-radius: 8px; background: none; color: #fff; font: 700 15px var(--police); cursor: pointer; }
 .modes button[aria-pressed='true'] { background: #fff; color: #1f5c45; }

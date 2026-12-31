@@ -1,11 +1,8 @@
 // Géométrie des tracés : longueurs, assemblage, position le long du parcours.
-import { lineString, nearestPointOnLine, point } from '@turf/turf';
 import type { Position } from '../types';
 
-const M = { units: 'meters' } as const;
-
 const RAD = Math.PI / 180;
-/** Rayon moyen de la Terre, le même que Turf : les deux calculs se mélangent. */
+/** Rayon moyen de la Terre, le même que Turf, à qui les tests comparent. */
 const TERRE_M = 6_371_008.8;
 /** À vol d'oiseau, en mètres (haversine) ; écrite ici car Turf vérifie ses entrées à chaque appel, et on l'appelle des millions de fois. */
 export function distance(a: Position, b: Position): number {
@@ -100,6 +97,29 @@ function blocsDe(ligne: Position[]): Bloc[] {
   return blocs;
 }
 
+/** Le plus proche dans un bloc : trouvé sur un plan local (Turf, segment par segment, figeait le téléphone près d'une seconde), puis mesuré pour de vrai. */
+function projeterBloc({ ligne, depart, sud, nord }: Bloc, p: Position): { ecart: number; d: number } {
+  // Une longitude est plus courte vers le nord : on prend la latitude à mi-chemin entre le point et le bloc.
+  const k = Math.cos(((p[1] + borner(p[1], sud, nord)) / 2) * RAD);
+  let mini = Infinity;
+  let i = 0;
+  let t = 0;
+  for (let j = 0; j < ligne.length - 1; j++) {
+    const [a, b] = [ligne[j]!, ligne[j + 1]!];
+    const ax = (a[0] - p[0]) * k;
+    const ay = a[1] - p[1];
+    const vx = (b[0] - a[0]) * k;
+    const vy = b[1] - a[1];
+    const carre = vx * vx + vy * vy;
+    const u = carre ? borner(-(ax * vx + ay * vy) / carre, 0, 1) : 0;
+    const m = (ax + u * vx) ** 2 + (ay + u * vy) ** 2;
+    if (m < mini) [mini, i, t] = [m, j, u];
+  }
+  const [a, b] = [ligne[i]!, ligne[i + 1]!];
+  const d = cumulGarde(ligne);
+  return { ecart: distance(p, [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])]), d: depart + d[i]! + t * (d[i + 1]! - d[i]!) };
+}
+
 /**
  * Point du tracé le plus proche : écart au tracé et distance depuis le départ.
  * Seuls les blocs assez proches sont examinés : un long itinéraire a plus de 10 000 points.
@@ -111,8 +131,8 @@ export function projeter(ligne: Position[], p: Position): { ecart: number; d: nu
   let meilleur = { ecart: Infinity, d: 0 };
   for (const { b, mini } of candidats) {
     if (mini > meilleur.ecart) break;
-    const { properties } = nearestPointOnLine(lineString(b.ligne), point(p), M);
-    if (properties.pointDistance < meilleur.ecart) meilleur = { ecart: properties.pointDistance, d: b.depart + properties.totalDistance };
+    const r = projeterBloc(b, p);
+    if (r.ecart < meilleur.ecart) meilleur = r;
   }
   return meilleur;
 }

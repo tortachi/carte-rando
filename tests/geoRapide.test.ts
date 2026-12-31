@@ -1,6 +1,6 @@
-import { along, distance as distanceTurf, lineString } from '@turf/turf';
+import { along, distance as distanceTurf, lineString, nearestPointOnLine, point } from '@turf/turf';
 import { expect, it } from 'vitest';
-import { distance, longueur, positionA } from '../src/lib/geo';
+import { distance, longueur, positionA, projeter } from '../src/lib/geo';
 import type { Position } from '../src/types';
 
 const M = { units: 'meters' } as const;
@@ -25,4 +25,22 @@ it('refait la mesure quand la ligne s’allonge', () => {
   l.push([6.02, 45]);
   expect(longueur(l)).toBeCloseTo(avant * 2, 3);
   expect([longueur([]), longueur([[6, 45]])]).toEqual([0, 0]);
+});
+
+it('trouve le même point le plus proche que Turf, sur le tracé comme loin de lui', () => {
+  const l = lineString(ligne);
+  const auHasard = (n: number) => { const x = Math.sin(n * 12.9898) * 43758.5453; return x - Math.floor(x); };
+  for (const large of [0.001, 0.02, 0.6]) {
+    for (let i = 0; i < 60; i++) {
+      const [x, y] = ligne[Math.floor(auHasard(i) * ligne.length)]!;
+      const p: Position = [x + (auHasard(i + 0.3) - 0.5) * large, y + (auHasard(i + 0.6) - 0.5) * large];
+      const turf = nearestPointOnLine(l, point(p), M).properties;
+      const ici = projeter(ligne, p);
+      expect(Math.abs(ici.ecart - turf.pointDistance)).toBeLessThan(0.05 + turf.pointDistance * 1e-4);
+      // De loin, deux endroits du tracé peuvent être à la même distance : seul l'écart est alors comparé.
+      if (turf.pointDistance < 500) expect(Math.abs(ici.d - turf.totalDistance)).toBeLessThan(1);
+    }
+  }
+  expect(projeter(ligne, ligne[0]!)).toEqual({ ecart: 0, d: 0 });
+  expect(projeter([[6, 45]], [6, 45]).ecart).toBe(Infinity);
 });

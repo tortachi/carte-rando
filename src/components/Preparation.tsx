@@ -900,7 +900,7 @@ function MaRando({ rando, randos, reglages, surDessiner, surReglages, surTrace, 
           <Reservations rando={rando} liste={aReserver} surModifier={modifier} />
         </Partie>
       )}
-      <Partie rando={rando.id} id="prep-etapes" icone="etapes" titre="Mes étapes" resume={!nuits && longues ? 'à découper : choisissez vos nuits' : `${etapes.length} jour${etapes.length > 1 ? 's' : ''}${longues ? ` · ⚠ ${longues} de plus de ${reglages.heuresParJour} h` : ''}`} alerte={longues > 0} ouverte={nuits > 0}>
+      <Partie rando={rando.id} id="prep-etapes" differe icone="etapes" titre="Mes étapes" resume={!nuits && longues ? 'à découper : choisissez vos nuits' : `${etapes.length} jour${etapes.length > 1 ? 's' : ''}${longues ? ` · ⚠ ${longues} de plus de ${reglages.heuresParJour} h` : ''}`} alerte={longues > 0} ouverte={nuits > 0}>
         <div className="ligne">
           <label>Départ à<input type="time" value={rando.heureDepart ?? '08:00'} onChange={(e) => e.target.value && modifier({ heureDepart: e.target.value })} /></label>
           <label>Départ le<input type="date" value={rando.depart ?? aujourdHui()} onChange={(e) => e.target.value && modifier({ depart: e.target.value })} /></label>
@@ -912,7 +912,7 @@ function MaRando({ rando, randos, reglages, surDessiner, surReglages, surTrace, 
         <details className="fiche"><summary>Allure du groupe</summary><AlluresTypes reglages={reglages} surReglages={surReglages} /><p className="note">Change les temps de toutes vos randos.</p></details>
         <button type="button" className="btn" onClick={() => telechargerFichier(`${nomFichier(rando.nom)}.ics`, ecrireAgenda(rando, etapes), 'text/calendar')}>Ajouter les étapes à mon agenda</button>
       </Partie>
-      <Partie rando={rando.id} id="prep-cartes" icone="carte" titre="Cartes hors ligne" resume={avance !== null ? `téléchargement, ${Math.floor((100 * avance) / tuiles.length)} %` : manquantes === null ? undefined : manquantes === 0 ? '✓ sur le téléphone' : `${presentes ? 'incomplètes' : 'pas téléchargées'}, ${direPoids(manquantes * octets)}`} alerte={!arret && presentes > 0 && !!manquantes}>
+      <Partie rando={rando.id} id="prep-cartes" differe icone="carte" titre="Cartes hors ligne" resume={avance !== null ? `téléchargement, ${Math.floor((100 * avance) / tuiles.length)} %` : manquantes === null ? undefined : manquantes === 0 ? '✓ sur le téléphone' : `${presentes ? 'incomplètes' : 'pas téléchargées'}, ${direPoids(manquantes * octets)}`} alerte={!arret && presentes > 0 && !!manquantes}>
         <p>{tuiles.length} images, environ {Math.ceil((tuiles.length * octets) / 1e6)} Mo.{!arret && manquantes === 0 && ' ✓ Toutes sur le téléphone.'}{place && <small className="note"> {place}</small>}</p>
         {!arret && !cartes && manquantes !== null && manquantes > 0 && (rando.cartes !== undefined || presentes > tuiles.length / 10) && (
           <p className="alerte" role="status">⚠ {presentes ? `${presentes} images sur ${tuiles.length}` : 'Les cartes ne'} sont {presentes ? '' : 'pas '}sur le téléphone : la carte aura des trous. Relancez le téléchargement.</p>
@@ -967,7 +967,7 @@ function MaRando({ rando, randos, reglages, surDessiner, surReglages, surTrace, 
         {rando.estives && (rando.estives.length > 0 || alertes.territoires?.departements.length !== 0) && <Troupeaux estives={rando.estives} />}
         {rando.pentes && <PentesRaides pentes={rando.pentes} avalanches={avalanches} />}
       </Partie>
-      <Partie rando={rando.id} id="prep-prevenir" icone="partage" titre="Prévenir un proche" resume={rappel(rando.prevenu) ? `sans nouvelles : secours le ${direInstant(new Date(rando.prevenu!))}` : 'itinéraire, retour prévu, quand s’inquiéter'}>
+      <Partie rando={rando.id} id="prep-prevenir" differe icone="partage" titre="Prévenir un proche" resume={rappel(rando.prevenu) ? `sans nouvelles : secours le ${direInstant(new Date(rando.prevenu!))}` : 'itinéraire, retour prévu, quand s’inquiéter'}>
         <Prevenir key={rando.id} rando={rando} reglages={reglages} surModifier={modifier} />
       </Partie>
       <Partie rando={rando.id} id="prep-reperes" icone="repere" titre="Mes repères" resume={rando.reperes?.length ? `${rando.reperes.length} posé${rando.reperes.length > 1 ? 's' : ''}` : 'bivouac, source, danger : à noter soi-même'}>

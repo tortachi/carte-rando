@@ -113,9 +113,8 @@ test('les cartes se téléchargent, et l’écran n’est jamais bloqué', async
   const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=', 'base64');
   await context.route((u) => u.hostname === 'data.geopf.fr' && /GetTile/i.test(u.search), (r) => r.fulfill({ contentType: 'image/png', headers: { 'access-control-allow-origin': '*' }, body: image }));
   await importer(page, 'a.json', partage({ ligne: [[6.8, 45.4], [6.803, 45.402]] }));
-  // Le bouton est dans une partie repliée, que l'on ouvre d'abord.
-  const lancer = page.getByRole('button', { name: 'Télécharger les cartes', includeHidden: true });
-  await lancer.evaluate((b) => b.closest('details')!.setAttribute('open', ''));
+  await page.locator('#prep-cartes > summary').click();
+  const lancer = page.getByRole('button', { name: 'Télécharger les cartes' });
   await lancer.click();
   await expect(page.getByText('✓ Cartes complètes').filter({ visible: true }).first()).toBeVisible({ timeout: 15_000 });
   await expect(page.getByRole('button', { name: '← Mes randos' })).toBeEnabled();
@@ -168,6 +167,8 @@ test.describe('repères de la carte', () => {
     await importer(page, 'a.json', partage({ ligne, lieux, gares }));
     const reperes = page.locator('.repere:visible');
     await expect(page.locator('.repere')).toHaveCount(61);
+    // lu par son nom, pas par son dessin (« goutte, bouton »)
+    for (const nom of await page.locator('.repere').evaluateAll((l) => l.map((e) => e.getAttribute('aria-label')))) expect(nom).toMatch(/\p{L}{2}/u);
     const loin = await reperes.count();
     expect(loin).toBeGreaterThan(3);
     expect(loin).toBeLessThan(20);
@@ -176,6 +177,22 @@ test.describe('repères de la carte', () => {
     await page.getByRole('button', { name: 'Agrandir la carte' }).click();
     await expect.poll(() => reperes.count()).toBeGreaterThan(loin);
   });
+});
+
+test('l’en-tête se montre avant l’appli, et ne bouge pas quand elle arrive', async ({ page }) => {
+  const places = () => page.locator('header, header h1, header button').evaluateAll((l) => l.map((e) => { const { x, y, width, height } = e.getBoundingClientRect(); return [x, y, width, height].map(Math.round); }));
+  let laisser = () => {};
+  const attendre = new Promise<void>((r) => (laisser = r));
+  await page.route(/assets\/index-.*\.js/, async (route) => { await attendre; await route.continue(); });
+  await page.goto('/', { waitUntil: 'commit' });
+  await expect(page.getByRole('status')).toHaveText('Chargement…');
+  await expect(page.getByRole('button')).toHaveCount(0); // pas encore de quoi répondre : rien à annoncer
+  await page.evaluate(() => document.fonts.ready);
+  const avant = await places();
+  laisser();
+  await expect(page.getByRole('button', { name: 'Préparer', exact: true })).toBeVisible();
+  expect(await places()).toEqual(avant);
+  await expect(page.locator('.attente')).toHaveCount(0);
 });
 
 test('« En rando » sans rando ouverte dit quoi faire', async ({ page }) => {
