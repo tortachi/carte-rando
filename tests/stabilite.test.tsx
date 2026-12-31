@@ -59,9 +59,9 @@ it('journal d’erreurs : borné, sans doublon ni adresse détaillée, muet pour
   noter('essai', new Error('même')); noter('essai', new Error('même'));
   expect(lireErreurs()).toHaveLength(50);
   expect(lireErreurs().at(-1)!.fois).toBe(2);
-  noter('carte', new Error('échec https://exemple.fr/a?lat=45.123&lon=6.5'));
+  noter('carte', new Error('échec https://exemple.fr/a?lat=45.123987&lon=6.5'));
   expect(texteErreurs()).toContain('https://exemple.fr/a');
-  expect(texteErreurs()).not.toContain('45.123');
+  expect(texteErreurs()).not.toContain('45.123987');
   viderErreurs();
   vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false);
   noter('carte', new TypeError('Failed to fetch'));

@@ -276,7 +276,11 @@ export async function lireValeur<T>(nom: string): Promise<T | undefined> {
 }
 
 export async function ecrireValeur(nom: string, valeur: unknown): Promise<void> {
-  await (await ouvrir()).put('valeurs', valeur, nom);
+  // Validée sans attendre la réponse : sinon, appli fermée ou rechargée aussitôt, le dernier réglage se perdrait.
+  const t = (await ouvrir()).transaction('valeurs', 'readwrite');
+  void t.store.put(valeur, nom).catch(() => {}); // l'échec est dit par « done »
+  t.commit();
+  await t.done;
 }
 
 export async function lireReglages(): Promise<Reglages> {

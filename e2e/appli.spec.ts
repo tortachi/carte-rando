@@ -240,6 +240,14 @@ test('la poignée agrandit la carte, et la hauteur choisie est gardée', async (
   await page.mouse.up();
   const choisie = await hauteur();
   expect(Math.abs(choisie - moitie - 107)).toBeLessThan(12);
+  // Rechargée dans la même milliseconde, la page pourrait couper l'écriture : on attend que la hauteur soit gardée.
+  await expect.poll(() => page.evaluate(() => new Promise<number>((ok) => {
+    const q = indexedDB.open('carte-rando');
+    q.onsuccess = () => {
+      const lu = q.result.transaction('valeurs').objectStore('valeurs').get('hauteurCarte');
+      lu.onsuccess = () => { q.result.close(); ok(lu.result?.preparer); };
+    };
+  }))).toBeGreaterThan(55);
   await page.reload();
   await expect.poll(async () => Math.abs((await hauteur()) - choisie)).toBeLessThan(6);
   await poignee.press('ArrowUp');
