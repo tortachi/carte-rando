@@ -13,12 +13,14 @@ const rando: Randonnee = {
   pois: [
     { id: 'n', nom: 'Refuge du col', type: 'refuge', detail: '', position: [6.96, 45.45], d: 5000, ecart: 10 },
     { id: 'e', nom: 'Source', type: 'eau', detail: '', position: [6.92, 45.45], d: 1500, ecart: 10 },
+    { id: 'f', nom: 'Fontaine', type: 'eau', detail: '', position: [6.95, 45.45], d: 4000, ecart: 10 },
   ],
   lieux: [
     { id: 'v', nom: 'Belvédère', categorie: 'vue', nature: 'Point de vue', position: [6.94, 45.45], d: 3500, ecart: 200 },
     { id: 'c', nom: 'Petite chapelle', categorie: 'patrimoine', nature: 'Chapelle', position: [6.94, 45.45], d: 3600, ecart: 20 },
   ],
 };
+// Une fontaine plus loin : la source n'est pas la dernière avant longtemps.
 const total = longueur(rando.ligne);
 const prevues = annoncesPrevues(rando, total, REGLAGES_PAR_DEFAUT);
 const texte = (id: string) => prevues.find((a) => a.id === id)?.texte;
@@ -31,7 +33,7 @@ describe('annonces prévues', () => {
     expect(texte('montee-0')).toBe('Début de montée : 300 mètres de dénivelé, environ une heure 25 minutes.');
     expect(texte('v-150')).toBe('Point de vue : Belvédère, à 200 mètres du chemin.');
     const lac = { ...rando.pois[1]!, nom: "Point d'eau Lac Vert" };
-    expect(annoncesPrevues({ ...rando, pois: [lac] }, total, REGLAGES_PAR_DEFAUT).find((a) => a.id === 'eau-1500-200')?.texte).toBe('Point d’eau dans 200 mètres : Lac Vert.');
+    expect(annoncesPrevues({ ...rando, pois: [lac, rando.pois[2]!] }, total, REGLAGES_PAR_DEFAUT).find((a) => a.id === 'eau-1500-200')?.texte).toBe('Point d’eau dans 200 mètres : Lac Vert.');
     expect(texte('c-150')).toBeUndefined();
     expect(direDuree(2)).toBe('2 heures');
   });

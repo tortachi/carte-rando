@@ -1,12 +1,12 @@
-// Relief LiDAR et pentes de l'IGN à garder sur le téléphone, en plus de la carte.
-import { useCallback, useEffect, useState } from 'react';
+// Alentours, relief LiDAR et pentes de l'IGN à garder sur le téléphone, en plus de la carte.
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useEcranAllume } from '../hooks/useEcranAllume';
-import { assezDePlace, cleLot, compterManquantes, direBilan, direPoids, SURCOUCHES, telechargerLot, tuilesSurcouche, type SurcoucheId } from '../lib/cartes';
+import { assezDePlace, cleLot, compterManquantes, direBilan, direPoids, SURCOUCHES, telechargerLot, tuilesAutour, tuilesSurcouche, type SurcoucheId } from '../lib/cartes';
 import { supprimerCartes } from '../lib/db';
 import { noter, noterDans } from '../lib/erreurs';
 import { loinDeFrance } from '../lib/territoires';
-import { MAX_TUILES } from '../lib/tiles';
-import type { Randonnee } from '../types';
+import { MAX_TUILES, OCTETS_PAR_TUILE } from '../lib/tiles';
+import type { Randonnee, Tuile } from '../types';
 
 interface Props {
   rando: Randonnee;
@@ -15,9 +15,9 @@ interface Props {
   surOccupe: (oui: boolean) => void;
 }
 
-function Ligne({ id, rando, occupe, surOccupe }: Props & { id: SurcoucheId }) {
-  const { nom, detail, octets } = SURCOUCHES[id];
-  const [{ gabarit, tuiles }] = useState(() => tuilesSurcouche(id, rando.ligne));
+interface Lot { id: SurcoucheId | 'autour'; nom: string; detail: string; octets: number; gabarit: string; tuiles: Tuile[] }
+
+function Ligne({ lot: { id, nom, detail, octets, gabarit, tuiles }, rando, occupe, surOccupe }: Props & { lot: Lot }) {
   const [manquantes, setManquantes] = useState<number | null>(null);
   const [arret, setArret] = useState<AbortController | null>(null);
   const [avance, setAvance] = useState(0);
@@ -78,15 +78,18 @@ function Ligne({ id, rando, occupe, surOccupe }: Props & { id: SurcoucheId }) {
 
 export default function CalquesHors({ rando, occupe, surOccupe }: Props) {
   const [enCours, setEnCours] = useState(false);
-  if (loinDeFrance(rando.ligne)) return null;
+  const { ligne, sorties, plansB, pois } = rando;
+  const surcouches = useMemo(() => (loinDeFrance(ligne) ? [] : (Object.keys(SURCOUCHES) as SurcoucheId[]).map((id): Lot => ({ id, ...SURCOUCHES[id], ...tuilesSurcouche(id, ligne) }))), [ligne]);
+  const autour = useMemo((): Lot => ({ id: 'autour', nom: 'Échappatoires et refuges à l’écart', detail: 'la carte autour des sorties, des plans B et des refuges loin du tracé', octets: OCTETS_PAR_TUILE, ...tuilesAutour({ ligne, sorties, plansB, pois }) }), [ligne, sorties, plansB, pois]);
+  if (!surcouches.length) return null;
   const signaler = (oui: boolean) => { setEnCours(oui); surOccupe(oui); };
   return (
     <>
       <h4>En plus, sans réseau</h4>
       <ul className="liste">
-        {(Object.keys(SURCOUCHES) as SurcoucheId[]).map((id) => <Ligne key={id} id={id} rando={rando} occupe={occupe || enCours} surOccupe={signaler} />)}
+        {[...(autour.tuiles.length ? [autour] : []), ...surcouches].map((lot) => <Ligne key={lot.id} lot={lot} rando={rando} occupe={occupe || enCours} surOccupe={signaler} />)}
       </ul>
-      <p className="note">À afficher avec le bouton « Calques » de la carte.</p>
+      <p className="note">Relief et pentes : à afficher avec le bouton « Calques » de la carte.</p>
     </>
   );
 }

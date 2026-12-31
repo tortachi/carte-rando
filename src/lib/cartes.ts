@@ -1,7 +1,8 @@
 // Les cartes hors ligne d'une rando : lesquelles il faut, lesquelles sont vraiment sur le téléphone.
-import type { Position, Randonnee, Tuile } from '../types';
+import type { Parties, Position, Randonnee, Tuile } from '../types';
 import { associerTuiles, clesTuiles, enregistrerTuile, modifierRandonnee, tuilePresente } from './db';
 import { noter, noterDans } from './erreurs';
+import { positionA } from './geo';
 import { auPlus } from './http';
 import { garderReserve, type Reserve } from './reserve';
 import { CALQUE_PENTES, CALQUE_RELIEF, FOND_HORS_LIGNE, fondPour } from './fonds';
@@ -25,8 +26,25 @@ export function tuilesSurcouche(id: SurcoucheId, ligne: Position[]): { gabarit: 
   return { gabarit: url, tuiles: tuilesCouloir(ligne, ZOOMS.filter((z) => z >= zoomMin && z <= zoomMax)) };
 }
 
+/** Un refuge plus proche que cela est déjà sur la carte du parcours. */
+const REFUGE_LOIN_M = 400;
+
+/** La carte autour des échappatoires, des plans B et des refuges à l'écart, sans ce que le parcours a déjà. */
+export function tuilesAutour(rando: Parties<'ligne' | 'sorties' | 'plansB' | 'pois'>): { gabarit: string; tuiles: Tuile[] } {
+  const { gabarit, tuiles } = tuilesPour(rando.ligne);
+  const cle = ({ z, x, y }: Tuile) => `${z}/${x}/${y}`;
+  const deja = new Set(tuiles.map(cle));
+  const lignes = [
+    ...(rando.sorties ?? []).map((s) => s.trace), ...(rando.plansB ?? []).map((p) => p.ligne),
+    ...rando.pois.filter((p) => p.type === 'refuge' && p.ecart > REFUGE_LOIN_M).map((p) => [positionA(rando.ligne, p.d), p.position]),
+  ].filter((l) => l.length > 1);
+  const vues = new Map<string, Tuile>();
+  for (const l of lignes) for (const t of tuilesCouloir(l, [12, 13, 14, 15, 16], () => 300)) if (!deja.has(cle(t))) vues.set(cle(t), t);
+  return { gabarit, tuiles: [...vues.values()] };
+}
+
 /** Les images de chaque calque sont rangées à part de celles de la carte : on retire l'un sans l'autre. */
-export const cleLot = (rando: string, id: SurcoucheId): string => `${rando}:${id}`;
+export const cleLot = (rando: string, id: SurcoucheId | 'autour'): string => `${rando}:${id}`;
 
 /** Le relief très fin est gardé tout le long : la carte peut le montrer sans réseau. */
 export async function reliefFinGarde(ligne: Position[]): Promise<boolean> {

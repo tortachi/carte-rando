@@ -16,6 +16,7 @@ export const TYPES_DELICAT: Record<Delicat['type'], { signe: string; nom: string
   cable: { signe: '⛓️', nom: 'Câble ou chaîne' },
   echelle: { signe: '🪜', nom: 'Échelle ou barreaux' },
   gue: { signe: '🌊', nom: 'Passage à gué' },
+  ferme: { signe: '🚧', nom: 'Interdit à pied ou en travaux' },
   flou: { signe: '🌫️', nom: 'Sentier peu visible' },
 };
 

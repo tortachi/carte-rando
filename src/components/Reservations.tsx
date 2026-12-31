@@ -35,6 +35,7 @@ function Ligne({ n, rando, surModifier }: Omit<Props, 'liste'> & { n: Nuitee }) 
           </label>
         )}
       </div>
+      {r.etat !== 'inutile' && r.etat !== 'paye' && <label className="coche"><input type="checkbox" checked={r.carte === true} aria-label={`${poi.nom} prend la carte bancaire`} onChange={(e) => noter({ carte: e.target.checked })} />Prend la carte</label>}
       {r.etat !== 'inutile' && (
         <label className="bloc">Un mot (nom donné, arrhes, repas…)
           <input key={r.note ?? ''} type="text" maxLength={200} defaultValue={r.note ?? ''} aria-label={`Note pour ${poi.nom}`} onBlur={(e) => e.target.value.trim() !== (r.note ?? '') && noter({ note: e.target.value.trim() })} />

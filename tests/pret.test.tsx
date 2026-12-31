@@ -16,7 +16,7 @@ const camping: PoiSurTrace = { id: 'c', nom: 'Camping du Lac', type: 'refuge', d
 /** 20 km tout plats, deux jours, tout est lu. */
 const prete: Randonnee = {
   id: 'r', nom: 'Essai', creeLe: 1000, manques: [], ligne: [[6, 45], [6.2542, 45]], profil: [{ d: 0, alt: 500 }, { d: 20_000, alt: 500 }],
-  pois: [camping], nuits: ['c'], reservations: [{ nuit: 'c', etat: 'reserve', date: JOUR, nuits: 1 }], depart: JOUR, cartes: true, lieux: [], sorties: [], zones: [],
+  pois: [camping], nuits: ['c'], reservations: [{ nuit: 'c', etat: 'reserve', date: JOUR, nuits: 1 }], depart: JOUR, cartes: true, lieux: [], sorties: [{ id: 's', d: 10_000, route: 'D1', metres: 500, plus: 0, moins: 0, trace: [] }], zones: [],
   gares: [gare('A', 'depart'), gare('B', 'arrivee')], meteo: { releveLe: MAINTENANT - 3_600_000, points: [{ d: 9000, alt: 500, position: [6.1, 45], jours: jours() }] },
 };
 const tel: Telephone = { manquantes: 0, sauvegarde: MAINTENANT - 86_400_000, horsLigne: true, position: 'granted' };
