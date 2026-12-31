@@ -15,6 +15,11 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Renommer ses randos, les ranger par étiquettes, les voir toutes sur la carte.
 - Glisser le doigt sur le profil : altitude, pente et endroit sur la carte ; pentes raides colorées.
 - Mesurer sur la carte : altitude, distance et direction.
+- Aller à un lieu : col, village, ou coordonnées et lien de carte collés (`src/lib/coordonnees.ts`). Les lieux de la rando et les coordonnées se trouvent sans réseau.
+- Proposer une boucle : un départ et une durée, jusqu'à trois idées par les sentiers de l'IGN (`src/lib/sources/boucles.ts`).
+- Météo heure par heure les cinq premiers jours, à l'endroit et à l'altitude où l'on sera ; altitude du gel, neige, froid ressenti, UV.
+- Niveau des rivières mesurées à moins de 8 km (Hub'Eau) : débit, tendance sur 24 h, écart avec l'habitude du mois.
+- Corbeille : une rando retirée se reprend pendant 30 jours, avec sa trace et ses photos, sans ses cartes.
 - Exporter en GPX avec altitudes, refuges, eau et passages délicats, d'un bloc ou un fichier par étape.
 - Choisir ses calques : fond (Plan IGN, photos aériennes, OpenTopoMap, IGN espagnol, carte de 1950), sentiers balisés, relief LiDAR, pentes, lieux. Relief et pentes IGN téléchargeables avec les cartes.
 - Garder une portion (du km … au km …), dans un sens ou dans l'autre.
@@ -51,6 +56,8 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Carte, position GPS et recentrage automatique.
 - L'essentiel en premier : état du GPS, temps jusqu'à la nuit, orage, vent, eau, montée, puis les secours. Toucher un repère mène au détail.
 - Alerte hors tracé (30 m par défaut, après deux relevés GPS de suite) : bandeau, son, vibration, direction du tracé (flèche avec la boussole, ligne sur la carte, voix).
+- Avant un gué : la rivière mesurée la plus proche, et si elle monte.
+- Dans le carnet, chaque journée face au temps prévu, pauses à part, et de quoi corriger ses réglages.
 - Chemin déjà parcouru dessiné sur la carte, pour revenir sur ses pas.
 - Alerte après 5 min sans position exploitable, et reprise du GPS si le téléphone a fermé l’appli en marche (moins de 3 h).
 - Temps restant jusqu'au prochain refuge, à l'étape du soir et à l'arrivée.
@@ -157,6 +164,8 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
   elle ne veut pas dire « facile ». L'état du jour (neige, câble arraché, crue) n'est pas connu.
 - **Réservations** (`src/lib/reservations.ts`) : l'appli ne réserve rien. Notes gardées sur le téléphone et dans la sauvegarde, jamais dans un partage.
 - **Mes GR en plusieurs fois** (`src/lib/mesGr.ts`) : traces reconnues à 150 m du tracé près ; le reste s'ajoute à la main. Itinéraires de plus de 40 km.
+- **Boucles** : sentiers, chemins et petites routes de la BD TOPO ; ni leur état, ni les propriétés privées, ni les troupeaux. Les passages dits difficiles sont évités. France seulement, 8 h de marche au plus.
+- **Rivières** : une mesure sert de repère, pas de feu vert ; un petit torrent monte bien plus vite. Certaines stations ne donnent que la hauteur.
 - **Boussole** (`src/lib/boussole.ts`) : précise à 10 ou 20° près, moins près du métal. L'iPhone demande une autorisation. Carte tournée, on ne la déplace pas au doigt :
   la toucher remet le nord en haut.
 - **Sac** : une aide-mémoire, pas un avis de sécurité.

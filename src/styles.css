@@ -138,11 +138,22 @@ input[type='date'], input[type='time'], input[type='datetime-local'] { display: 
 .repere { display: flex; align-items: center; justify-content: center; width: 28px; height: 28px; padding: 0; border: 1px solid #1f5c45; border-radius: 50%; background: #fff; font-size: 15px; line-height: 1; cursor: pointer; }
 .repere.mien { width: 32px; height: 32px; border: 3px solid #b4235a; font-size: 16px; }
 .leaflet-popup-content small { display: block; color: #55655d; }
-.surcarte { position: absolute; left: 10px; top: 10px; z-index: 1001; display: flex; gap: 8px; }
+.surcarte { position: absolute; left: 10px; right: 64px; top: 10px; z-index: 1001; display: flex; flex-wrap: wrap; gap: 8px; pointer-events: none; }
+.surcarte > * { pointer-events: auto; }
 .calques { position: absolute; left: 0; top: 0; width: min(330px, calc(100vw - 20px)); max-height: calc(100cqh - 20px); overflow: auto; padding: 10px 14px; border-radius: 10px; background: var(--panneau); color: var(--encre); box-shadow: 0 4px 18px rgb(0 0 0 / 35%); }
 .calques .ligne { justify-content: space-between; align-items: center; position: sticky; top: -10px; background: var(--panneau); }
 .calques .coche { min-height: 44px; }
 .avisfond { position: absolute; left: 10px; right: 10px; bottom: 24px; z-index: 900; margin: 0; padding: 8px 12px; border-radius: 8px; background: var(--panneau); color: var(--encre); }
+.avisfond.recherche { top: 10px; bottom: auto; z-index: 1002; max-height: calc(100cqh - 34px); overflow: auto; }
+.heures table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.heures th, .heures td { padding: 6px 4px; border-bottom: 1px solid var(--trait); text-align: left; vertical-align: top; }
+.heures td:nth-child(2) { white-space: nowrap; }
+.heures small { display: block; color: var(--gris); }
+.heures summary { min-height: 44px; display: flex; align-items: center; }
+.pastille { flex: none; width: 14px; height: 40px; border-radius: 4px; }
+.b0 { background: #1f5c45; }
+.b1 { background: #6b21a8; }
+.b2 { background: #b45309; }
 .vue3d { position: fixed; inset: 0; z-index: 1500; background: #dfe6dc; color: #17251f; }
 .vue3d .scene { position: absolute; inset: 0; }
 .vue3d .maplibregl-popup-content { color: #17251f; }

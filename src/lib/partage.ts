@@ -1,5 +1,5 @@
 // Partage d'une rando préparée, par fichier : tout sauf les cartes, trop lourdes, à retélécharger.
-import type { Commerce, ContactOsm, CategorieLieu, Delicat, Desserte, Difficulte, Motif, Parking, Signalement, Fiche, Lieu, Meteo, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Repere, Reservation, Sommet, Sortie, Trace, Transport, Zone } from '../types';
+import type { Commerce, ContactOsm, CategorieLieu, Delicat, Desserte, Difficulte, Motif, Parking, Signalement, Fiche, Lieu, Meteo, MeteoHeures, MeteoJour, PointProfil, PoiSurTrace, Position, Randonnee, Releves, Repere, Rivieres, Reservation, Sommet, Sortie, Trace, Transport, Zone } from '../types';
 import type { Brouillon } from './dessin';
 import { noter } from './erreurs';
 import { longueur } from './geo';
@@ -16,7 +16,7 @@ export const sansCartes = ({ cartes: _cartes, pentes: _pentes, releves, ...rando
 };
 
 export const ecrirePartage = (r: Randonnee): string => {
-  const { sac: _sac, sacPerso: _perso, signalements: _s, reperes: _reperes, prevenu: _p, reservations: _res, etiquettes: _e, ...rando } = sansCartes(r); // le sac, les signalements, les repères, les réservations, les étiquettes et le proche prévenu sont personnels
+  const { sac: _sac, sacPerso: _perso, signalements: _s, reperes: _reperes, prevenu: _p, reservations: _res, etiquettes: _e, rivieres: _riv, ...rando } = sansCartes(r); // le sac, les signalements, les repères, les réservations, les étiquettes et le proche prévenu sont personnels
   return JSON.stringify({ format: FORMAT, version: 1, rando });
 };
 
@@ -67,6 +67,21 @@ const poi = (v: unknown): PoiSurTrace => {
     ...option('fiche', p.fiche, fiche),
   };
 };
+const heures = (v: unknown): MeteoHeures => {
+  const h = objet(v);
+  const ligne = (x: unknown) => liste(x, 24).map(nombreOuNul);
+  return { code: ligne(h.code), t: ligne(h.t), ressenti: ligne(h.ressenti), pluie: ligne(h.pluie), neige: ligne(h.neige), proba: ligne(h.proba), rafales: ligne(h.rafales), uv: ligne(h.uv) };
+};
+const rivieres = (v: unknown): Rivieres => ({
+  luLe: nombre(objet(v).luLe),
+  stations: liste(objet(v).stations).map((x) => {
+    const r = objet(x);
+    return {
+      id: chaine(r.id), nom: chaine(r.nom), cours: chaine(r.cours), grandeur: parmi<'debit' | 'hauteur'>('debit', 'hauteur')(r.grandeur), position: position(r.position),
+      d: nombre(r.d), ecart: nombre(r.ecart), le: nombre(r.le), valeur: nombre(r.valeur), hier: nombreOuNul(r.hier), habituel: nombreOuNul(r.habituel),
+    };
+  }),
+});
 const jour = (v: unknown): MeteoJour => {
   const j = objet(v);
   return {
@@ -75,6 +90,8 @@ const jour = (v: unknown): MeteoJour => {
       const n = objet(x);
       return { tmin: nombre(n.tmin), pluie: nombre(n.pluie), rafales: nombre(n.rafales), orage: n.orage === true };
     }),
+    ...option('neige', j.neige, nombreOuNul), ...option('ressenti', j.ressenti, nombreOuNul), ...option('uv', j.uv, nombreOuNul), ...option('zero', j.zero, nombreOuNul),
+    ...option('heures', j.heures, heures),
     date: date(j.date), code: nombreOuNul(j.code), tmin: nombreOuNul(j.tmin), tmax: nombreOuNul(j.tmax),
     pluie: nombreOuNul(j.pluie), proba: nombreOuNul(j.proba), rafales: nombreOuNul(j.rafales),
   };
@@ -269,6 +286,7 @@ export const essayer = <T>(lire: () => T): T | undefined => {
 export const lireFiche = (r: Objet, id: string): Randonnee => ({
   ...lireRando(r, id, nombre(r.creeLe)),
   ...option('sac', r.sac, (s) => liste(s).map(chaine)),
+  ...option('rivieres', r.rivieres, rivieres),
   ...option('etiquettes', r.etiquettes, (s) => liste(s, 20).map(chaine)),
   ...option('sacPerso', r.sacPerso, (s) => liste(s).map(chaine)),
   ...option('signalements', r.signalements, (s) => liste(s).map(signalement)),

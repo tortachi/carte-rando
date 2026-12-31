@@ -533,3 +533,85 @@ test('le profil se glisse, la carte se mesure, la rando se renomme et se range, 
   await page.getByText('Mes randos en chiffres').click();
   await expect(page.locator('.bilan')).toContainText('2025');
 });
+
+test('une boucle proposée se montre, s’ouvre, puis on revient à la liste', async ({ page, context }) => {
+  const [dx, dy] = [500 / 78_700, 500 / 111_195];
+  const p = (i: number, j: number) => [6.8 + i * dx, 45.4 + j * dy, 1000 + 20 * Math.abs(i)];
+  const troncons: object[] = [];
+  const ajouter = (a: number[], b: number[]) => troncons.push({ properties: { cleabs: `t${troncons.length}`, nature: 'Sentier', importance: '6' }, geometry: { type: 'LineString', coordinates: [a, b] } });
+  for (let i = -10; i <= 10; i++) for (let j = -10; j <= 10; j++) {
+    if (i < 10) ajouter(p(i, j), p(i + 1, j));
+    if (j < 10) ajouter(p(i, j), p(i, j + 1));
+  }
+  await context.route((u) => u.hostname === 'data.geopf.fr' && u.search.includes('troncon_de_route'), (r) => r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { features: troncons } }));
+  await page.goto('/');
+  await page.getByRole('button', { name: /^Boucle/ }).click();
+  await page.getByRole('region', { name: 'Proposer une boucle' }).getByRole('searchbox').fill('45.4, 6.8');
+  await page.getByRole('region', { name: 'Proposer une boucle' }).getByRole('button', { name: 'Aller' }).click();
+  const propositions = page.locator('.boucles .randos li');
+  await expect(propositions).toHaveCount(3);
+  await expect(page.locator('path[stroke="#6b21a8"]')).toHaveCount(1);
+  await propositions.first().scrollIntoViewIfNeeded();
+  await photo(page, 'boucles');
+  await propositions.first().getByRole('button').click();
+  await expect(page.getByRole('button', { name: 'Créer ma rando' })).toBeVisible();
+  await expect(page.locator('path[stroke="#6b21a8"]')).toHaveCount(0);
+  await page.getByRole('button', { name: /^←/ }).first().click();
+  await expect(propositions).toHaveCount(3);
+});
+
+test('des coordonnées collées se trouvent sur la carte, sans réseau', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await importer(page, 'a.json', partage({}));
+  await page.getByRole('button', { name: 'Chercher un lieu sur la carte' }).click();
+  await page.locator('.recherche').getByRole('searchbox').fill('45°24\'0"N 6°48\'0"E');
+  await photo(page, 'recherche');
+  await page.locator('.recherche').getByRole('button', { name: 'Aller' }).click();
+  await expect(page.locator('.recherche')).toHaveCount(0);
+  await expect(page.locator('path[fill="#6b21a8"]')).toHaveCount(1);
+});
+
+test('une rando retirée revient de la corbeille', async ({ page }) => {
+  await importer(page, 'a.json', partage({ nom: 'À garder' }));
+  page.on('dialog', (d) => void d.accept());
+  await page.locator('#prep-fichiers > summary').click();
+  await page.getByRole('button', { name: 'Retirer', exact: true }).click();
+  await expect(page.getByText('« À garder » est dans la corbeille.')).toBeVisible();
+  await photo(page, 'corbeille');
+  await page.reload();
+  await page.getByText('Corbeille (1)').click();
+  await page.getByRole('button', { name: 'Reprendre', exact: true }).click();
+  await expect(page.locator('.randos li')).toHaveCount(1);
+  await expect(page.getByText('Corbeille (1)')).toHaveCount(0);
+});
+
+test('météo heure par heure et rivières, là où l’on sera', async ({ page, context }) => {
+  const cors = { 'access-control-allow-origin': '*' };
+  const jour = new Date();
+  const date = (n: number) => { const d = new Date(jour); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+  const deuxJours = <T,>(f: (h: number) => T) => Array.from({ length: 48 }, (_, i) => f(i % 24));
+  const reponse = {
+    daily: { time: [date(0), date(1)], weather_code: [63, 1], temperature_2m_max: [9, 9], temperature_2m_min: [-2, 2], precipitation_sum: [6, 0], precipitation_probability_max: [80, 0], wind_gusts_10m_max: [45, 20], snowfall_sum: [0, 0], apparent_temperature_min: [-9, 0], uv_index_max: [7, 5] },
+    hourly: {
+      time: Array.from({ length: 48 }, (_, i) => `${date(Math.floor(i / 24))}T${String(i % 24).padStart(2, '0')}:00`),
+      weather_code: deuxJours((h) => (h > 9 && h < 12 ? 63 : 2)), temperature_2m: deuxJours((h) => 2 + h / 3), precipitation: deuxJours((h) => (h > 9 && h < 12 ? 3 : 0)), wind_gusts_10m: deuxJours((h) => 20 + h),
+      apparent_temperature: deuxJours((h) => h / 3 - 3), snowfall: deuxJours(() => 0), precipitation_probability: deuxJours((h) => (h > 9 && h < 12 ? 80 : 5)), uv_index: deuxJours(() => 3), freezing_level_height: deuxJours(() => 2350),
+    },
+  };
+  await context.route((u) => u.hostname === 'api.open-meteo.com', (r) => r.fulfill({ headers: cors, json: new URL(r.request().url()).searchParams.get('latitude')!.split(',').map(() => reponse) }));
+  await context.route((u) => u.hostname === 'hubeau.eaufrance.fr', (r) => r.fulfill({ headers: cors, json: { data: r.request().url().includes('stations')
+    ? [{ code_station: 'W1', libelle_station: 'L’Isère à Val-d’Isère - EDF', libelle_cours_eau: 'L’Isère', longitude_station: 6.81, latitude_station: 45.41 }]
+    : [{ date_obs: new Date(Date.now() - 3_600_000).toISOString(), resultat_obs: 2100 }, { date_obs: new Date(Date.now() - 25 * 3_600_000).toISOString(), resultat_obs: 1400 }] } }));
+  await importer(page, 'a.json', partage({ depart: date(0), heureDepart: '08:00', ligne: Array.from({ length: 151 }, (_, i) => [6.8 + i * 0.001, 45.4]) }));
+  await page.locator('#prep-chemin > summary').click();
+  await expect(page.getByText('2,1 m³/s, monte, + 50 % en 24 h', { exact: false })).toBeVisible();
+  await photo(page, 'rivieres');
+  await page.getByRole('button', { name: 'Actualiser les données' }).click();
+  await page.locator('#prep-etapes > summary').click();
+  await expect(page.getByText(/🌧️ Pluie de 9 h à 11 h : vous serez du km/)).toBeVisible();
+  await expect(page.getByText(/il gèle au-dessus de 2.400 m/)).toBeVisible();
+  await page.getByText('Météo heure par heure').click();
+  await expect(page.locator('.heures tbody tr').first()).toContainText('8 h');
+  await page.locator('.heures table').scrollIntoViewIfNeeded();
+  await photo(page, 'heures');
+});

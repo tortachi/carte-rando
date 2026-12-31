@@ -11,8 +11,12 @@ import { altitudeA, departLimite, direDetour, formaterDistance, formaterDuree, f
 import type { Complet, Randonnee, Reglages } from '../types';
 import { AvisBivouac } from './Bivouac';
 import { meteoNuit, peuSure, vieille } from '../lib/meteo';
+import HeureParHeure from './HeureParHeure';
 import LigneMeteo, { LigneNuit } from './LigneMeteo';
 import Soleil from './Soleil';
+
+/** « 08:30 » : 8,5. */
+const heures = (h: string): number => Number(h.slice(0, 2)) + Number(h.slice(3, 5)) / 60;
 
 function Etapes({ rando, reglages, relief }: { rando: Randonnee; reglages: Reglages; relief: Relief | null }) {
   const { ligne, profil, pois, nuits, depart, meteo } = rando;
@@ -49,6 +53,7 @@ function Etapes({ rando, reglages, relief }: { rando: Randonnee; reglages: Regla
               {estBivouac({ id }) && <AvisBivouac rando={rando} d={a} reglages={reglages} bref />}
               {soleils[i] && <Soleil e={soleils[i]!} fuseau={fuseau} />}
               {prevision ? <LigneMeteo prevision={prevision} incertaine={rando.meteo !== undefined && peuSure(rando.meteo, date)} /> : rando.meteo && <span className="note">Pas de prévision pour ce jour (16 jours au plus).</span>}
+              {!repos && <HeureParHeure rando={rando} reglages={reglages} date={date} de={etape.de} a={a} depart={heures(heure)} />}
               {nuit && <LigneNuit nuit={nuit} />}
             </li>
           );

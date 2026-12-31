@@ -1,6 +1,7 @@
 // En rando, sans réseau : alerte hors tracé, temps restant, position.
 import { useEffect, useMemo, useState } from 'react';
 import type { Suivi } from '../hooks/useSuivi';
+import { useRivieres } from '../hooks/useRivieres';
 import { useMeteoFraiche } from '../hooks/useMeteoFraiche';
 import { useAnnonces } from '../hooks/useAnnonces';
 import { adapterReglages, allureReelle, type Allure } from '../lib/allure';
@@ -28,6 +29,8 @@ import Barriere from './Barriere';
 import ChangerPlan from './ChangerPlan';
 import { DelicatsDevant } from './Difficulte';
 import FicheRefuge from './FicheRefuge';
+import HeureParHeure from './HeureParHeure';
+import { GueDevant } from './NiveauRivieres';
 import LigneMeteo, { LigneNuit } from './LigneMeteo';
 import ModePoche from './ModePoche';
 import Panorama from './Panorama';
@@ -81,6 +84,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
   const total = useMemo(() => longueur(rando.ligne), [rando.ligne]);
   useAnnonces(rando, total, suivi, reglages);
   const { etat: lectureMeteo, lire: lireMeteo } = useMeteoFraiche(rando, surModifier);
+  useRivieres(rando, surModifier);
   const devant = rando.pois.filter((p) => p.d > suivi.d + 50 && p.d < total - 50);
   const refuge = devant.find((p) => p.type === 'refuge' && !estCamping(p));
   const jour = aujourdHui();
@@ -273,6 +277,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
 
       {buts.filter((b) => b !== premier).map((b) => voirBut(b))}
       <DelicatsDevant donnees={rando.difficulte} d={suivi.d} />
+      <GueDevant rivieres={rando.rivieres} difficulte={rando.difficulte} d={suivi.d} />
       {montee && (
         <section id="nav-montee" className="but" aria-label="Montée">
           <small>{montee.dans > 0 ? `Prochaine montée, dans ${formaterDistance(montee.dans)}` : 'Montée en cours : il reste'} ({montee.numero} sur {montee.nombre})</small>
@@ -291,6 +296,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
             <div key={m.titre}>
               <small>{m.titre}</small>
               {m.prevision ? <LigneMeteo prevision={m.prevision} incertaine={peuSure(rando.meteo!, m.prevision.jour.date)} /> : <p className="note">Pas de prévision enregistrée.</p>}
+              {m.titre !== 'Demain' && !surPlace && <HeureParHeure rando={rando} reglages={reglages} date={jour} de={Math.floor(suivi.d / 200) * 200} a={soir?.d ?? total} depart={heureIci + Math.floor(new Date().getMinutes() / 10) / 6} />}
               {m.titre !== 'Demain' && nuit && <LigneNuit nuit={nuit} />}
             </div>
           ))}
