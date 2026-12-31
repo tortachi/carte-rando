@@ -3,7 +3,7 @@ import type { Transport } from '../types';
 import type { Fond } from './fonds';
 
 export type FondId = 'plan' | 'photos' | 'topo' | 'espagne' | 'ancienne';
-export type CalqueId = 'sentiers' | 'relief' | 'pentesIgn' | 'refuges' | 'commerces' | 'transports' | 'eau' | 'vue' | 'nature' | 'patrimoine' | 'passage' | 'sorties' | 'pentes' | 'delicats' | 'zones' | 'photos' | 'reperes';
+export type CalqueId = 'marche' | 'sentiers' | 'relief' | 'pentesIgn' | 'refuges' | 'commerces' | 'transports' | 'eau' | 'vue' | 'nature' | 'patrimoine' | 'passage' | 'sorties' | 'pentes' | 'delicats' | 'zones' | 'photos' | 'reperes';
 
 export interface ChoixCalques {
   fond: FondId;
@@ -35,7 +35,7 @@ export const SENTIERS = { url: 'https://tile.waymarkedtrails.org/hiking/{z}/{x}/
 
 export const CALQUES_PAR_DEFAUT: ChoixCalques = {
   fond: 'plan',
-  actifs: { sentiers: false, relief: false, pentesIgn: false, refuges: true, commerces: true, transports: true, eau: true, vue: true, nature: true, patrimoine: true, passage: true, sorties: true, pentes: true, delicats: true, zones: true, photos: true, reperes: true },
+  actifs: { marche: true, sentiers: false, relief: false, pentesIgn: false, refuges: true, commerces: true, transports: true, eau: true, vue: true, nature: true, patrimoine: true, passage: true, sorties: true, pentes: true, delicats: true, zones: true, photos: true, reperes: true },
 };
 
 /** Relit le choix gardé : un calque ajouté depuis, ou un fond disparu, prend sa valeur d'origine. */

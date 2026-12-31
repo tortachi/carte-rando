@@ -13,11 +13,13 @@ import { noter, noterDans } from '../lib/erreurs';
 import { assezDePlace, compterManquantes, direBilan, direPoids, telechargerLot, tuilesPour } from '../lib/cartes';
 import { useBulletins } from '../hooks/useBulletins';
 import { useEcranAllume } from '../hooks/useEcranAllume';
-import { enregistrerRandonnee, lireRelief, modifierRandonnee, supprimerCartes } from '../lib/db';
+import { enregistrerRandonnee, lireRelief, remplirJournal, modifierRandonnee, supprimerCartes } from '../lib/db';
+import { etiquettesDe, FAITE, versJournal } from '../lib/dejaMarchee';
 import { extraireProfil, profilDepuisAltitudes, profilIgn } from '../lib/elevation';
 import { FOND_HORS_LIGNE, fondPour } from '../lib/fonds';
 import { garderBivouacs, proposerTente } from '../lib/bivouac';
 import { estBivouac, etapesDe, MAX_NUITS_SUR_PLACE, PREFIXE_BIVOUAC, proposerNuits } from '../lib/etapes';
+import type { Vue } from '../lib/ensemble';
 import { Illisible, lireFichierTrace } from '../lib/formats';
 import { extraire, longueur } from '../lib/geo';
 import { nomFichier, telechargerFichier } from '../lib/gpx';
@@ -63,6 +65,7 @@ import Lieux from './Lieux';
 import OuPartir, { type Portion } from './OuPartir';
 import PentesRaides from './PentesRaides';
 import Profil, { Silhouette } from './Profil';
+import Ranger from './Ranger';
 import Ravitaillement from './Ravitaillement';
 import Prevenir from './Prevenir';
 import Bilan from './Bilan';
@@ -70,6 +73,7 @@ import Reperes, { type Poser } from './Reperes';
 import Reservations from './Reservations';
 import Sac from './Sac';
 import Troupeaux from './Troupeaux';
+import ToutesSurCarte from './ToutesSurCarte';
 import Troncons from './Troncons';
 import Voiture from './Voiture';
 import Sauvegarde from './Sauvegarde';
@@ -102,6 +106,9 @@ interface Props {
   surComparer: (r: [Randonnee, Randonnee] | null) => void;
   surPoser: Poser;
   surCentrer: (p: Position) => void;
+  surProfil: (d: number | null) => void;
+  ensemble: Vue[] | null;
+  surEnsemble: (v: Vue[] | null) => void;
 }
 
 /** Lu d'un bloc en mémoire. Une trace d'un point par seconde pendant dix jours reste au-dessous. */
@@ -241,7 +248,12 @@ export default function Preparation(p: Props) {
 
   // Déjà des randos : elles passent en premier, sauf pendant une recherche.
   const randosDAbord = p.randos.length > 0 && resultats.length === 0;
-  const montrees = randosDAbord && !toutes ? p.randos.slice(0, RANDOS_EN_TETE) : p.randos;
+  const [rangement, setRangement] = useState('');
+  const rangements = useMemo(() => etiquettesDe(p.randos), [p.randos]);
+  // La dernière rando d'une étiquette a pu la perdre : sans ce contrôle, la liste resterait vide.
+  const choisie = rangements.includes(rangement) ? rangement : '';
+  const rangees = choisie ? p.randos.filter((r) => r.etiquettes?.includes(choisie)) : p.randos;
+  const montrees = randosDAbord && !toutes ? rangees.slice(0, RANDOS_EN_TETE) : rangees;
   const mesRandos = (
     <>
       <h2>Mes randos</h2>
@@ -251,6 +263,11 @@ export default function Preparation(p: Props) {
           <p>Cherchez un GR ou un tour, ou importez une trace : elle s’enregistre ici, prête à suivre sans réseau.</p>
         </div>
       )}
+      {rangements.length > 0 && (
+        <div className="etiquettes" role="group" aria-label="Montrer">
+          {['', ...rangements].map((e) => <button key={e} type="button" className="btn" aria-pressed={choisie === e} onClick={() => setRangement(e)}>{e || 'Toutes'}</button>)}
+        </div>
+      )}
       <ul className="liste randos">
         {montrees.map((r) => (
           <li key={r.id}>
@@ -258,14 +275,15 @@ export default function Preparation(p: Props) {
               <Silhouette profil={r.profil} />
               <span>
                 <strong>{r.nom}</strong>
-                <small>{resumeDe(r)}</small>
+                <small>{[resumeDe(r), ...(r.etiquettes ?? [])].join(', ')}</small>
               </span>
             </button>
           </li>
         ))}
       </ul>
       <MesGr surOuvrir={(r) => ouvrir(r, undefined, true)} />
-      {montrees.length < p.randos.length && <button type="button" className="btn" onClick={() => setToutes(true)}>Voir toutes mes randos ({p.randos.length})</button>}
+      {montrees.length < rangees.length && <button type="button" className="btn" onClick={() => setToutes(true)}>Voir toutes mes randos ({rangees.length})</button>}
+      {p.randos.length > 0 && <ToutesSurCarte randos={rangees} ensemble={p.ensemble} surEnsemble={p.surEnsemble} />}
       {randosDAbord && <h2>Nouvelle rando</h2>}
     </>
   );
@@ -379,6 +397,7 @@ function Apercu({ trace, ouverte, reglages, surDessiner, surTrace, surRando, sur
   const [de, setDe] = useState(((ouverte.de ?? 0) / 1000).toFixed(1).replace(/\.0$/, ''));
   const [a, setA] = useState((Math.floor((ouverte.a ?? total) / 100) / 10).toFixed(1));
   const [inverse, setInverse] = useState(false);
+  const [marchee, setMarchee] = useState(false);
   const [occupe, setOccupe] = useState(false);
   const gr = numeroGr(trace.ref ?? '') ?? numeroGr(trace.nom);
 
@@ -392,11 +411,12 @@ function Apercu({ trace, ouverte, reglages, surDessiner, surTrace, surRando, sur
     let portion = entiere ? ligne.slice() : extraire(ligne, debut, fin);
     // Au-delà, ni le partage ni la sauvegarde ne pourraient la relire.
     if (portion.length > POINTS_MAX) return setEtat('Tracé trop détaillé : choisissez une portion plus courte.');
+    const journal = marchee && trace.heures ? versJournal('', ligne, trace.heures, entiere ? 0 : debut, entiere ? total : fin) : [];
     setOccupe(true);
     setEtat('Relief et refuges…');
-    if (inverse) portion = portion.reverse();
+    if (inverse && !marchee) portion = portion.reverse();
     // Altitudes du GPX d'abord, portion comprise : relevées sur place, elles valent mieux qu'un modèle.
-    const altitudes = trace.altitudes && extraireProfil(profilDepuisAltitudes(ligne, trace.altitudes), entiere ? 0 : debut, entiere ? total : fin, inverse);
+    const altitudes = trace.altitudes && extraireProfil(profilDepuisAltitudes(ligne, trace.altitudes), entiere ? 0 : debut, entiere ? total : fin, inverse && !marchee);
     const [profil, pois] = await Promise.allSettled([
       altitudes ? Promise.resolve(altitudes) : profilIgn(portion),
       hebergementsLeLong(portion),
@@ -412,12 +432,14 @@ function Apercu({ trace, ouverte, reglages, surDessiner, surTrace, surRando, sur
       manques: [profil.status === 'rejected' ? 'relief' : '', pois.status === 'rejected' ? 'refuges' : pois.value.ignLu ? '' : 'gîtes et campings'].filter(Boolean),
       ...(gr ? { gr } : {}),
       ...(trace.points?.length ? { reperes: reperesDuGpx(portion, trace.points) } : {}),
+      ...(journal[0] ? { depart: aujourdHui(new Date(journal[0].date)), etiquettes: [FAITE] } : {}),
       ...(ouverte.depart ?? trace.depart ? { depart: (ouverte.depart ?? trace.depart)! } : {}),
       origine: { source: trace.source, ...(trace.majLe ? { majLe: trace.majLe } : {}) },
       releves: pois.status === 'fulfilled' ? { refuges: Date.now(), ...(pois.value.ignLu ? { logements: Date.now() } : {}) } : {},
     };
     try {
       const gardee = await enregistrerRandonnee(rando);
+      if (journal.length) await remplirJournal(journal.map((x) => ({ ...x, rando: rando.id })));
       // Un long itinéraire commencé par un bout se poursuit une autre fois.
       if (ouverte.gr && total > LONG_M && !entiere) await commencerGr(ouverte.gr, ligne, total).catch(noterDans('GR en plusieurs fois'));
       await surChangement();
@@ -466,13 +488,19 @@ function Apercu({ trace, ouverte, reglages, surDessiner, surTrace, surRando, sur
           }}
         />
       )}
-      <label className="coche"><input type="checkbox" checked={inverse} onChange={(e) => setInverse(e.target.checked)} />Marcher dans l’autre sens</label>
-      <button className="btn main" disabled={occupe}>Créer ma rando</button>
+      {trace.heures && (
+        <>
+          <label className="coche"><input type="checkbox" checked={marchee} onChange={(e) => setMarchee(e.target.checked)} />Je l’ai déjà marchée, le {new Date(trace.heures.find((h) => h !== null)!).toLocaleDateString('fr-FR', { dateStyle: 'long' })}</label>
+          {marchee && <p className="note">Elle comptera dans « Mes randos en chiffres », avec ses heures. À ne pas faire si l’appli l’a déjà enregistrée : elle compterait double.</p>}
+        </>
+      )}
+      {!marchee && <label className="coche"><input type="checkbox" checked={inverse} onChange={(e) => setInverse(e.target.checked)} />Marcher dans l’autre sens</label>}
+      <button className="btn main" disabled={occupe}>{marchee ? 'Ajouter à mes randos' : 'Créer ma rando'}</button>
     </form>
   );
 }
 
-function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChangement, surSupprimer, surPartir, surPoser, surCentrer }: Props & { rando: Randonnee }) {
+function MaRando({ rando, randos, reglages, surDessiner, surReglages, surRando, surChangement, surSupprimer, surPartir, surPoser, surCentrer, surProfil }: Props & { rando: Randonnee }) {
   const total = useMemo(() => longueur(rando.ligne), [rando.ligne]);
   const fond = useMemo(() => fondPour(FOND_HORS_LIGNE, rando.ligne), [rando.ligne]);
   const monde = fond !== FOND_HORS_LIGNE;
@@ -741,7 +769,7 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
   return (
     <>
       <button type="button" className="btn" onClick={() => surRando(null)} disabled={arret !== null || calquesEnCours}>← Mes randos</button>
-      <h2>{rando.nom}</h2>
+      <Ranger rando={rando} randos={randos} surModifier={modifier} />
       {rando.profil.some((x) => x.alt !== null)
         ? (
           <>
@@ -751,7 +779,7 @@ function MaRando({ rando, reglages, surDessiner, surReglages, surRando, surChang
               <div><dt>Descente</dt><dd>− {moins.toLocaleString('fr-FR')} m</dd></div>
             </dl>
             {rando.profil.some((x) => x.alt === null) && <p className="alerte">Altitudes inconnues par endroits : dénivelé et durées sous-estimés.</p>}
-            <Profil profil={rando.profil} />
+            <Profil profil={rando.profil} surPoint={surProfil} />
           </>
         )
         : <p className="alerte">{formaterDistance(total)}. Altitudes inconnues : les durées ne tiennent pas compte des montées.</p>}

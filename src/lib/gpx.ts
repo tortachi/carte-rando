@@ -10,6 +10,10 @@ const LIEU_AJOUTE = 'Carte rando, lieu';
 export const altitudesSures = (a: (number | null)[]): (number | null)[] | undefined =>
   a.filter((x) => x !== null).length > a.length * 0.9 && a.some((x) => x) ? a : undefined;
 
+/** Un parcours préparé n'a pas d'heures, ou la même partout : il n'a pas été marché. */
+export const heuresSures = (h: (number | null)[]): (number | null)[] | undefined =>
+  h.filter((x) => x !== null).length > h.length * 0.8 && new Set(h).size > h.length / 2 ? h : undefined;
+
 const cle = (p: Position): string => `${p[0]},${p[1]}`;
 
 /** 85° : limite des cartes en projection Web Mercator. */
@@ -19,30 +23,34 @@ export const surCarte = ([lon, lat]: Position): boolean => Math.abs(lon) <= 180 
 export interface Groupe {
   nom?: string | undefined;
   debut?: number | undefined;
-  segments: { p: Position; alt: number | null }[][];
+  segments: { p: Position; alt: number | null; t?: number | null }[][];
 }
 
 /** Assemble les tracés lus, quel que soit le format du fichier. */
 export function versTrace(groupes: Groupe[], nomParDefaut: string, points: NonNullable<Trace['points']> = []): Trace {
   const altitudes = new Map<string, number>();
+  // Par point, et non par endroit : on repasse au même endroit à une autre heure. Les raccords gardent les points tels quels.
+  const heures = new Map<Position, number>();
   const lus = groupes.map((g) => ({
     ...g,
-    lignes: g.segments.map((s) => s.filter(({ p }) => surCarte(p)).map(({ p, alt }) => {
+    lignes: g.segments.map((s) => s.filter(({ p }) => surCarte(p)).map(({ p, alt, t }) => {
+      if (t != null && Number.isFinite(t)) heures.set(p, t);
       if (alt !== null && Number.isFinite(alt)) altitudes.set(cle(p), alt);
       return p;
     })),
   }));
   const morceaux = chainerDansLOrdre(lus.flatMap((g) => g.lignes), 500);
   if (!morceaux.length) throw new Error('Aucun tracé dans ce fichier.');
+  const quand = (ligne: Position[]) => heuresSures(ligne.map((p) => heures.get(p) ?? null));
   const hauteurs = (ligne: Position[]) => altitudesSures(ligne.map((p) => altitudes.get(cle(p)) ?? null));
   // Une pause coupe une trace en segments : raccordés, ils ne font qu'un tracé.
   const troncons = lus.flatMap((g, i): Troncon[] => {
     const titre = g.nom || (lus.length > 1 ? `${nomParDefaut}, tracé ${i + 1}` : nomParDefaut);
     const parties = chainerDansLOrdre(g.lignes, 500, true);
-    return parties.map((ligne, k) => ({ nom: parties.length > 1 ? `${titre} (${k + 1})` : titre, ligne, altitudes: hauteurs(ligne), ...(Number.isFinite(g.debut) ? { debut: g.debut } : {}) }));
+    return parties.map((ligne, k) => ({ nom: parties.length > 1 ? `${titre} (${k + 1})` : titre, ligne, altitudes: hauteurs(ligne), heures: quand(ligne), ...(Number.isFinite(g.debut) ? { debut: g.debut } : {}) }));
   });
   const nom = groupes.find((g) => g.nom)?.nom ?? nomParDefaut;
-  return { nom, source: 'gpx', morceaux, altitudes: hauteurs(morceaux[0]!), troncons, ...(points.length ? { points } : {}) };
+  return { nom, source: 'gpx', morceaux, altitudes: hauteurs(morceaux[0]!), heures: quand(morceaux[0]!), troncons, ...(points.length ? { points } : {}) };
 }
 
 const nombre = (s: string | null | undefined): number => Number.parseFloat(s ?? '');
@@ -52,7 +60,7 @@ export function lireGpx(texte: string, nomParDefaut: string): Trace {
   const doc = new DOMParser().parseFromString(texte, 'application/xml');
   if (doc.getElementsByTagName('parsererror').length) throw new Error('Fichier GPX illisible.');
   const lireSegment = (segment: Element) =>
-    [...segment.querySelectorAll('trkpt, rtept')].map((pt) => ({ p: position(pt), alt: nombre(pt.querySelector('ele')?.textContent) }));
+    [...segment.querySelectorAll('trkpt, rtept')].map((pt) => ({ p: position(pt), alt: nombre(pt.querySelector('ele')?.textContent), t: Date.parse(pt.querySelector('time')?.textContent ?? '') }));
   // Certains logiciels écrivent le même parcours deux fois, en trace et en route : la trace suffit.
   const traces = [...doc.querySelectorAll(doc.querySelector('trkseg trkpt') ? 'trk' : 'rte')];
   const groupes = traces.map((trace): Groupe => ({

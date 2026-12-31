@@ -213,6 +213,13 @@ export async function ajouterAuJournal(p: PointJournal): Promise<void> {
   await (await ouvrir()).put('journal', p);
 }
 
+/** Une trace venue d'un fichier, écrite d'un bloc. */
+export async function remplirJournal(points: PointJournal[]): Promise<void> {
+  const tx = (await ouvrir()).transaction('journal', 'readwrite');
+  for (const p of points) void tx.store.put(p).catch(() => {}); // l'erreur est lue sur la transaction
+  await tx.done;
+}
+
 /** Repart de zéro sur le même parcours : avancement et trace réelle. */
 export async function effacerSuivi(id: string): Promise<void> {
   const db = await ouvrir();

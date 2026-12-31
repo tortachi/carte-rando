@@ -1,7 +1,7 @@
 // Plusieurs tracés, d'un ou de plusieurs GPX, mis bout à bout en une seule rando.
 import type { Position, Trace, Troncon } from '../types';
 import { chainerDansLOrdre, distance } from './geo';
-import { altitudesSures } from './gpx';
+import { altitudesSures, heuresSures } from './gpx';
 import { MAX_REPERES } from './reperes';
 
 /** Un trou plus court se franchit tout droit : bruit du GPS, traversée d'une place. */
@@ -25,16 +25,18 @@ export function rassembler(traces: Trace[]): Trace {
   if (troncons.every((t) => t.debut !== undefined)) troncons.sort((a, b) => a.debut! - b.debut!);
   else troncons.sort((a, b) => nombre.compare(a.nom, b.nom));
   const connues = new Map(troncons.flatMap((t) => t.ligne.map((p, i) => [p.join(), t.altitudes?.[i] ?? null] as const)));
+  const heures = new Map(troncons.flatMap((t) => t.ligne.map((p, i) => [p, t.heures?.[i] ?? null] as const)));
   const morceaux = chainerDansLOrdre(troncons.map((t) => t.ligne), 500);
   const points = traces.flatMap((t) => t.points ?? []).slice(0, MAX_REPERES);
   return {
     nom: troncons[0]!.nom, source: 'gpx', morceaux, troncons,
     altitudes: altitudesSures(morceaux[0]!.map((p) => connues.get(p.join()) ?? null)),
+    heures: heuresSures(morceaux[0]!.map((p) => heures.get(p) ?? null)),
     ...(points.length ? { points } : {}),
   };
 }
 
-const retourner = (t: Troncon): Troncon => ({ ...t, ligne: t.ligne.slice().reverse(), altitudes: t.altitudes?.slice().reverse() });
+const retourner = (t: Troncon): Troncon => ({ ...t, ligne: t.ligne.slice().reverse(), altitudes: t.altitudes?.slice().reverse(), heures: t.heures?.slice().reverse() });
 
 /** Chaque tracé dans le sens qui prolonge le précédent. */
 export function orienter(troncons: Troncon[]): Troncon[] {
@@ -53,12 +55,13 @@ export function orienter(troncons: Troncon[]): Troncon[] {
 export async function reunir(
   choisis: Troncon[],
   chercherChemin: (de: Position, a: Position, maxM: number) => Promise<Position[] | undefined>,
-): Promise<{ ligne: Position[]; altitudes: (number | null)[] | undefined; trous: Trou[] }> {
+): Promise<{ ligne: Position[]; altitudes: (number | null)[] | undefined; heures: (number | null)[] | undefined; trous: Trou[] }> {
   const troncons = orienter(choisis);
   const loin = troncons.findIndex((t, i) => i > 0 && distance(troncons[i - 1]!.ligne.at(-1)!, t.ligne[0]!) > TROU_MAX_M);
   if (loin > 0) throw new RangeError(`« ${troncons[loin - 1]!.nom} » et « ${troncons[loin]!.nom} » sont à plus de ${TROU_MAX_M / 1000} km l’un de l’autre. Décochez l’un des deux, ou changez leur ordre.`);
   let ligne: Position[] = [];
   let altitudes: (number | null)[] = [];
+  let heures: (number | null)[] = [];
   const trous: Trou[] = [];
   for (const t of troncons) {
     const fin = ligne.at(-1);
@@ -68,9 +71,11 @@ export async function reunir(
       trous.push({ metres, chemin: Boolean(chemin), apres: troncons[troncons.indexOf(t) - 1]!.nom });
       ligne = ligne.concat(chemin ?? []);
       altitudes = altitudes.concat((chemin ?? []).map(() => null));
+      heures = heures.concat((chemin ?? []).map(() => null));
     }
     ligne = ligne.concat(t.ligne);
     altitudes = altitudes.concat(t.altitudes ?? t.ligne.map(() => null));
+    heures = heures.concat(t.heures ?? t.ligne.map(() => null));
   }
-  return { ligne, altitudes: altitudesSures(altitudes), trous };
+  return { ligne, altitudes: altitudesSures(altitudes), heures: heuresSures(heures), trous };
 }

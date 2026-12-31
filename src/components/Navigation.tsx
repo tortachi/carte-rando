@@ -6,7 +6,7 @@ import { useAnnonces } from '../hooks/useAnnonces';
 import { adapterReglages, allureReelle, type Allure } from '../lib/allure';
 import { ajouterJours, aujourdHui, formaterInstant } from '../lib/dates';
 import { lireJournal } from '../lib/db';
-import { texteSuivi } from '../lib/etat';
+import { POSITION_VIEILLE_MS, texteSuivi } from '../lib/etat';
 import { ecrireLitres, faitChaud, litres, MAX_LITRES, tronconSec } from '../lib/eau';
 import { estCamping, estGarde, etapesDe, nuitsPrevues } from '../lib/etapes';
 import { longueur } from '../lib/geo';
@@ -37,6 +37,7 @@ import { RappelProche } from './Prevenir';
 import Reperes, { type Poser } from './Reperes';
 import Secours from './Secours';
 import Sources from './Sources';
+import VersLeTrace from './VersLeTrace';
 
 interface Props {
   rando: Randonnee;
@@ -51,6 +52,8 @@ interface Props {
   surOrienter?: (oui: boolean) => void;
   surPoser: Poser;
   surCentrer: (p: Position) => void;
+  /** Point touché sur le profil, en mètres depuis le départ ; null : plus rien. */
+  surProfil?: ((d: number | null) => void) | undefined;
 }
 
 interface But {
@@ -66,7 +69,7 @@ const SOIR_H = 16;
 
 const aller = (ou: string) => document.getElementById(`nav-${ou}`)?.scrollIntoView({ block: 'start' });
 
-export default function Navigation({ rando, suivi, reglages, surReglages, surModifier, suivre, surRecentrer, orientee = false, surOrienter, surPoser, surCentrer }: Props) {
+export default function Navigation({ rando, suivi, reglages, surReglages, surModifier, suivre, surRecentrer, orientee = false, surOrienter, surPoser, surCentrer, surProfil }: Props) {
   // Les heures d'arrivée avancent même sans nouveau relevé.
   const [, setTic] = useState(0);
   const [poche, setPoche] = useState(false);
@@ -223,6 +226,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
   return (
     <div className="volet">
       <p className={`bandeau${suivi.hors ? ' hors' : bandeau.startsWith('Sur le tracé') ? ' bon' : ''}`} role={suivi.hors ? 'alert' : 'status'}>{bandeau}</p>
+      {suivi.actif && suivi.hors && suivi.cap !== null && suivi.releve && Date.now() - suivi.releve.recu < POSITION_VIEILLE_MS && <VersLeTrace cap={suivi.cap} />}
       {suivi.repris && (
         <p className="alerte" role="status">
           L’appli s’était fermée : le GPS a repris tout seul. Un appui est nécessaire pour le son et la vibration.{' '}
@@ -340,7 +344,7 @@ export default function Navigation({ rando, suivi, reglages, surReglages, surMod
       </details>
       <Barriere partie="le panorama"><Panorama rando={rando} position={suivi.releve?.position ?? suivi.touche?.position ?? null} d={suivi.d} /></Barriere>
       <ChangerPlan rando={rando} reglages={reglages} d={suivi.d} surModifier={surModifier} />
-      <Profil profil={rando.profil} position={suivi.d} />
+      <Profil profil={rando.profil} position={suivi.d} surPoint={surProfil} />
       <p className="note">Parcouru : {formaterDistance(suivi.d)} sur {formaterDistance(total)}. Durées sans les pauses, heures d’arrivée avec 15 min de pause par heure. L’écran doit rester allumé.</p>
       {/* En bas : arrêté par mégarde, le suivi ne prévient plus de rien. */}
       {suivi.actif && <button type="button" className="btn" onClick={suivi.arreter}>Arrêter le GPS</button>}

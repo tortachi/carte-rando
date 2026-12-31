@@ -51,7 +51,7 @@ describe('voix pendant la marche', () => {
   });
   afterEach(() => vi.unstubAllGlobals());
   const etat = (d: number, plus: Partial<Suivi> = {}) =>
-    ({ actif: true, hors: false, ecart: 5, d, releve: { position: [0, 0], precision: 5, date: d, recu: d }, ...plus }) as unknown as Suivi;
+    ({ actif: true, hors: false, ecart: 5, cap: null, d, releve: { position: [0, 0], precision: 5, date: d, recu: d }, ...plus }) as unknown as Suivi;
   const marcher = (reglages: Reglages, etats: Suivi[]) => {
     const { rerender, unmount } = renderHook(({ s }) => useAnnonces(rando, total, s, reglages), { initialProps: { s: etats[0]! } });
     etats.slice(1).forEach((s) => rerender({ s }));

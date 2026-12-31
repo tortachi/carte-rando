@@ -11,6 +11,10 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
   Le GR français d'abord, ses homonymes étrangers dans un volet à part.
   Pour un GR, un lien mène à sa fiche sur gr-infos.com, où l'on peut télécharger une trace (usage privé : rien n'en est recopié).
 - Sur Android, appli installée : ouvrir un tracé reçu par « Partager » → Carte rando. L'iPhone ne le permet pas.
+- Ajouter une rando déjà marchée (GPX, TCX, FIT ou KML avec ses heures) : elle entre dans le carnet et les chiffres.
+- Renommer ses randos, les ranger par étiquettes, les voir toutes sur la carte.
+- Glisser le doigt sur le profil : altitude, pente et endroit sur la carte ; pentes raides colorées.
+- Mesurer sur la carte : altitude, distance et direction.
 - Exporter en GPX avec altitudes, refuges, eau et passages délicats, d'un bloc ou un fichier par étape.
 - Choisir ses calques : fond (Plan IGN, photos aériennes, OpenTopoMap, IGN espagnol, carte de 1950), sentiers balisés, relief LiDAR, pentes, lieux. Relief et pentes IGN téléchargeables avec les cartes.
 - Garder une portion (du km … au km …), dans un sens ou dans l'autre.
@@ -46,7 +50,8 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 
 - Carte, position GPS et recentrage automatique.
 - L'essentiel en premier : état du GPS, temps jusqu'à la nuit, orage, vent, eau, montée, puis les secours. Toucher un repère mène au détail.
-- Alerte hors tracé (30 m par défaut, après deux relevés GPS de suite) : bandeau, son, vibration.
+- Alerte hors tracé (30 m par défaut, après deux relevés GPS de suite) : bandeau, son, vibration, direction du tracé (flèche avec la boussole, ligne sur la carte, voix).
+- Chemin déjà parcouru dessiné sur la carte, pour revenir sur ses pas.
 - Alerte après 5 min sans position exploitable, et reprise du GPS si le téléphone a fermé l’appli en marche (moins de 3 h).
 - Temps restant jusqu'au prochain refuge, à l'étape du soir et à l'arrivée.
 - Secours : coordonnées à dicter, appel au 112, SMS prérempli (114 ou un proche), et l'abri le plus rapide à rejoindre,

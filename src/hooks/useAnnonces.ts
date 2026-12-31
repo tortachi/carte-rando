@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { Randonnee, Reglages } from '../types';
 import { aDire, annoncesPrevues } from '../lib/annonces';
+import { versOu } from '../lib/pentes';
 import { dire, taire } from '../lib/voix';
 import type { Suivi } from './useSuivi';
 
@@ -37,9 +38,9 @@ export function useAnnonces(rando: Randonnee, total: number, suivi: Suivi, regla
 
   useEffect(() => {
     if (parle && suivi.hors !== horsAvant.current)
-      dire(suivi.hors ? `Attention, vous quittez le tracé. Il est à ${Math.round(suivi.ecart ?? 0)} mètres.` : 'Vous êtes de retour sur le tracé.', true);
+      dire(suivi.hors ? `Attention, vous quittez le tracé. Il est à ${Math.round(suivi.ecart ?? 0)} mètres${suivi.cap === null ? '' : `, ${versOu(suivi.cap)}`}.` : 'Vous êtes de retour sur le tracé.', true);
     horsAvant.current = suivi.hors;
-  }, [parle, suivi.hors, suivi.ecart]);
+  }, [parle, suivi.hors, suivi.ecart, suivi.cap]);
 
   useEffect(() => {
     if (!parle) return;

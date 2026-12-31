@@ -12,6 +12,7 @@ import type { PhotoAffichee } from '../hooks/useCarnet';
 import { CALQUE_PENTES, CALQUE_RELIEF, type Fond } from '../lib/fonds';
 import { extraire } from '../lib/geo';
 import type { Dessin } from '../lib/dessin';
+import type { Vue } from '../lib/ensemble';
 import type { Releve } from '../lib/gps';
 import { estCamping } from '../lib/etapes';
 import { estRetour, nomLieu } from '../lib/passages';
@@ -45,6 +46,17 @@ interface Props {
   zones: Zone[] | undefined;
   photos: PhotoAffichee[];
   reperes: Repere[];
+  /** Chemin réellement marché, coupé là où le suivi s'est interrompu. */
+  marchee: Position[][];
+  /** Hors du tracé : où le rejoindre. */
+  rejoindre: Position | null;
+  /** Point touché sur le profil. */
+  curseur: Position | null;
+  /** Points de la mesure en cours, dans l'ordre où on les a touchés. */
+  mesure: Position[];
+  /** Toutes les randos à la fois ; null pour l'affichage habituel. */
+  ensemble: Vue[] | null;
+  surOuvrir: (id: string) => void;
   releve: Releve | null;
   suivre: boolean;
   /** Tourne avec le téléphone : ce que l'on a devant soi est en haut. */
@@ -89,10 +101,10 @@ const liberer = (e: L.TileEvent) => {
   if (src.startsWith('blob:')) URL.revokeObjectURL(src);
 };
 
-export default function Carte({ fond, choix, surFondEnPanne, surManque, morceaux, deuxCouleurs = false, pois, lieux, commerces, transports, sorties, pentes, delicats, zones, photos, reperes, releve, suivre, orientee = false, surNord, surDeplacement, surAppui, dessin, surPointDeplace, centre: cible }: Props) {
+export default function Carte({ fond, choix, surFondEnPanne, surManque, morceaux, deuxCouleurs = false, pois, lieux, commerces, transports, sorties, pentes, delicats, zones, photos, reperes, marchee, rejoindre, curseur, mesure, ensemble, surOuvrir, releve, suivre, orientee = false, surNord, surDeplacement, surAppui, dessin, surPointDeplace, centre: cible }: Props) {
   const conteneur = useRef<HTMLDivElement>(null);
   const carte = useRef<L.Map | null>(null);
-  const calques = useRef({ trace: L.layerGroup(), pois: L.layerGroup(), position: L.layerGroup(), photos: L.layerGroup(), reperes: L.layerGroup(), dessin: L.layerGroup() });
+  const calques = useRef({ trace: L.layerGroup(), pois: L.layerGroup(), position: L.layerGroup(), photos: L.layerGroup(), reperes: L.layerGroup(), dessin: L.layerGroup(), marche: L.layerGroup(), rejoindre: L.layerGroup(), curseur: L.layerGroup(), mesure: L.layerGroup(), ensemble: L.layerGroup() });
   const categories = useRef<Record<CategorieLieu | 'commerces' | 'transports' | 'sorties' | 'pentes' | 'delicats' | 'zones', L.LayerGroup>>({
     vue: L.layerGroup(), nature: L.layerGroup(), patrimoine: L.layerGroup(), passage: L.layerGroup(), eau: L.layerGroup(), commerces: L.layerGroup(), transports: L.layerGroup(), sorties: L.layerGroup(), pentes: L.layerGroup(), delicats: L.layerGroup(), zones: L.layerGroup(),
   });
@@ -102,8 +114,8 @@ export default function Carte({ fond, choix, surFondEnPanne, surManque, morceaux
     pentesIgn: tileLayerOffline(CALQUE_PENTES.url, { crossOrigin: true, opacity: 0.55, maxZoom: 19, maxNativeZoom: CALQUE_PENTES.zoomMax, zIndex: 5, attribution: 'Pentes © IGN' }),
     sentiers: L.tileLayer(SENTIERS.url, { maxZoom: 19, maxNativeZoom: SENTIERS.zoomMax, zIndex: 6, attribution: SENTIERS.attribution }),
   });
-  const actions = useRef({ surDeplacement, surAppui, surFondEnPanne, surManque, surPointDeplace, enDessin: Boolean(dessin), dessin });
-  actions.current = { surDeplacement, surAppui, surFondEnPanne, surManque, surPointDeplace, enDessin: Boolean(dessin), dessin };
+  const actions = useRef({ surDeplacement, surAppui, surFondEnPanne, surManque, surPointDeplace, surOuvrir, enDessin: Boolean(dessin), dessin });
+  actions.current = { surDeplacement, surAppui, surFondEnPanne, surManque, surPointDeplace, surOuvrir, enDessin: Boolean(dessin), dessin };
 
   useEffect(() => {
     const m = L.map(conteneur.current!, { zoomControl: false }).setView([45.6, 3.5], 6);
@@ -111,7 +123,7 @@ export default function Carte({ fond, choix, surFondEnPanne, surManque, morceaux
     L.control.zoom({ position: 'topright' }).addTo(m);
     calques.current.trace.addTo(m);
     calques.current.position.addTo(m);
-    calques.current.dessin.addTo(m);
+    for (const g of ['dessin', 'rejoindre', 'curseur', 'mesure', 'ensemble'] as const) calques.current[g].addTo(m);
     // Pendant le tracé, un refuge, une gare ou une source touchés deviennent un point de passage.
     m.on('popupopen', ({ popup }: L.PopupEvent) => {
       const boite = popup.getContent();
@@ -211,7 +223,7 @@ export default function Carte({ fond, choix, surFondEnPanne, surManque, morceaux
 
   // Ajoute ou retire chaque calque selon les cases cochées.
   useEffect(() => {
-    const groupes: Record<CalqueId, L.Layer> = { ...categories.current, ...enLigne.current, refuges: calques.current.pois, photos: calques.current.photos, reperes: calques.current.reperes };
+    const groupes: Record<CalqueId, L.Layer> = { ...categories.current, ...enLigne.current, marche: calques.current.marche, refuges: calques.current.pois, photos: calques.current.photos, reperes: calques.current.reperes };
     for (const id of Object.keys(groupes) as CalqueId[]) {
       if (choix.actifs[id]) groupes[id].addTo(carte.current!);
       else groupes[id].remove();
@@ -228,6 +240,51 @@ export default function Carte({ fond, choix, surFondEnPanne, surManque, morceaux
     const tous = morceaux.flat();
     if (tous.length) carte.current!.fitBounds(L.latLngBounds(tous.map(latlng)), { padding: [30, 30] });
   }, [morceaux, deuxCouleurs]);
+
+  useEffect(() => {
+    const groupe = calques.current.marche.clearLayers();
+    // En pointillés ronds, comme des pas : le tracé prévu reste visible entre eux ; le blanc passe sous lui.
+    for (const m of marchee) {
+      L.polyline(m.map(latlng), { pane: 'pentes', color: '#fff', weight: 9, opacity: 0.8, interactive: false }).addTo(groupe);
+      L.polyline(m.map(latlng), { color: '#14213d', weight: 5, dashArray: '0.1 9', lineCap: 'round', interactive: false }).addTo(groupe);
+    }
+  }, [marchee]);
+
+  useEffect(() => {
+    const groupe = calques.current.rejoindre.clearLayers();
+    if (rejoindre && releve) L.polyline([latlng(releve.position), latlng(rejoindre)], { color: '#a32015', weight: 4, dashArray: '8 8', interactive: false }).addTo(groupe);
+  }, [rejoindre, releve]);
+
+  useEffect(() => {
+    const groupe = calques.current.curseur.clearLayers();
+    if (!curseur) return;
+    L.circleMarker(latlng(curseur), { radius: 9, color: '#fff', weight: 3, fillColor: '#14213d', fillOpacity: 1, interactive: false }).addTo(groupe);
+    carte.current!.panInside(latlng(curseur), { padding: [50, 50], animate: false });
+  }, [curseur]);
+
+  useEffect(() => {
+    const groupe = calques.current.mesure.clearLayers();
+    if (mesure.length > 1) L.polyline(mesure.map(latlng), { color: '#6b21a8', weight: 3, interactive: false }).addTo(groupe);
+    for (const p of mesure) L.circleMarker(latlng(p), { radius: 6, color: '#fff', weight: 2, fillColor: '#6b21a8', fillOpacity: 1, interactive: false }).addTo(groupe);
+  }, [mesure]);
+
+  useEffect(() => {
+    const groupe = calques.current.ensemble.clearLayers();
+    if (!ensemble) return;
+    for (const v of ensemble) {
+      const boite = bulle({ nom: v.nom, detail: v.marchee ? 'Marchée' : 'Préparée' });
+      const bouton = Object.assign(document.createElement('button'), { type: 'button', className: 'btn', textContent: 'Ouvrir' });
+      bouton.onclick = () => actions.current.surOuvrir(v.id);
+      boite.append(bouton);
+      for (const l of v.lignes) {
+        L.polyline(l.map(latlng), { color: v.marchee ? '#1f5c45' : '#55655d', weight: v.marchee ? 5 : 3, ...(v.marchee ? {} : { dashArray: '6 6' }), interactive: false }).addTo(groupe);
+        // Une ligne fine se touche mal avec un doigt : une plus large, invisible, prend l'appui.
+        L.polyline(l.map(latlng), { weight: 26, opacity: 0 }).bindPopup(boite).addTo(groupe);
+      }
+    }
+    const tous = ensemble.flatMap((v) => v.lignes.flat());
+    if (tous.length) carte.current!.fitBounds(L.latLngBounds(tous.map(latlng)), { padding: [30, 30] });
+  }, [ensemble]);
 
   useEffect(() => {
     const groupes = categories.current;
