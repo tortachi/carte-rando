@@ -22,6 +22,7 @@ Préparer une randonnée en ligne, puis la suivre sans réseau. Appli web instal
 - Corbeille : une rando retirée se reprend pendant 30 jours, avec sa trace et ses photos, sans ses cartes.
 - Exporter en GPX avec altitudes, refuges, eau et passages délicats, d'un bloc ou un fichier par étape.
 - Choisir ses calques : fond (Plan IGN, photos aériennes, OpenHikingMap, OpenTopoMap, IGN espagnol, carte de 1950), sentiers balisés, relief LiDAR, pentes, lieux. Relief et pentes IGN téléchargeables avec les cartes.
+- Sentiers balisés (GR, PR) sans réseau, à moins de 2 km du tracé : enregistrés d'office avec la rando, un appui donne leur nom et leur balisage (`src/lib/balises.ts`).
 - Photos aériennes et relief LiDAR à la finesse du téléphone (`src/lib/finesse.ts`), sauf en marche ou en économie de données : ils pèsent environ quatre fois plus.
 - Garder une portion (du km … au km …), dans un sens ou dans l'autre.
 - Voir le tracé sur le Plan IGN (courbes de niveau, relief) et son profil.
@@ -172,6 +173,7 @@ Les chemins sont relatifs : le site fonctionne sous `https://compte.github.io/de
 - **Relief LiDAR** : l'IGN n'a pas encore tout couvert (centre de la Bretagne, par exemple) ; la carte y reste sans ombre. Rien hors de France.
 - **Pentes raides** : calculées à 35 m près, un couloir étroit peut manquer. « Au-dessus » : à moins de 600 m, vue à plus de 25°, sans crête entre les deux.
   Ne tient compte ni de la neige, ni de la forêt : ce n'est pas un avis sur le risque d'avalanche.
+- **Sentiers balisés hors ligne** (`src/lib/sources/balises.ts`) : tracés d'OpenStreetMap, parfois incomplets ou sans nom ; environ 100 Ko pour une journée. Plus loin que 2 km, images de Waymarked Trails, avec réseau.
 - **Difficulté et passages délicats** (`src/lib/sources/sentiers.ts`) : d'après OpenStreetMap, incomplet. La part non renseignée est toujours écrite :
   elle ne veut pas dire « facile ». L'état du jour (neige, câble arraché, crue) n'est pas connu.
 - **Réservations** (`src/lib/reservations.ts`) : l'appli ne réserve rien. Notes gardées sur le téléphone et dans la sauvegarde, jamais dans un partage.

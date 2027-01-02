@@ -8,6 +8,8 @@ interface Props {
   surChoix: (c: ChoixCalques) => void;
   /** Calques qui ont quelque chose à montrer pour cette rando. */
   presents: Set<CalqueId>;
+  /** Les sentiers balisés autour du tracé sont sur le téléphone. */
+  balisesGardees: boolean;
 }
 
 const NOMS: [id: CalqueId, nom: string][] = [
@@ -16,7 +18,7 @@ const NOMS: [id: CalqueId, nom: string][] = [
   ['passage', '⛰ Cols et sommets'], ['sorties', '↗ Échappatoires et plans B'], ['pentes', '⛰️ Pentes raides du parcours'], ['delicats', '🪜 Difficulté et passages délicats'], ['zones', '🛡️ Zones réglementées'], ['photos', '📷 Mes photos'], ['reperes', '📍 Mes repères'],
 ];
 
-export default function Calques({ choix, surChoix, presents }: Props) {
+export default function Calques({ choix, surChoix, presents, balisesGardees }: Props) {
   const [ouvert, setOuvert] = useState(false);
   const bouton = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -53,7 +55,7 @@ export default function Calques({ choix, surChoix, presents }: Props) {
           </fieldset>
           <fieldset className="rayon">
             <legend>Par-dessus</legend>
-            {caseA('sentiers', <>🥾 Tous les sentiers balisés (GR, PR)<small className="note"> avec réseau</small></>)}
+            {caseA('sentiers', <>🥾 Sentiers balisés (GR, PR)<small className="note"> {balisesGardees ? 'sur le téléphone à moins de 2 km du tracé ; plus loin, avec réseau. Touchez-en un pour son nom' : 'avec réseau'}</small></>)}
             {caseA('relief', <>🏔️ Relief LiDAR<small className="note"> barres, ravins, vieux chemins</small></>)}
             {caseA('pentesIgn', <span className="legende-pentes">Pentes IGN <i>30°</i><i>35°</i><i>40°</i><i>45°</i></span>)}
             <p className="note">Relief et pentes sans réseau : à télécharger avec les cartes de la rando.</p>

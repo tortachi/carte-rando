@@ -5,6 +5,7 @@ import L from 'leaflet';
 import { tileLayerOffline } from 'leaflet.offline';
 import 'leaflet/dist/leaflet.css';
 import { FONDS_EN_LIGNE, SENTIERS, SIGNES_TRANSPORT, type CalqueId, type ChoixCalques } from '../lib/calques';
+import { direItineraires, lignesDe, type BalisesGardees } from '../lib/balises';
 import { suivreBoussole, tour } from '../lib/boussole';
 import { dessinerPour } from '../lib/demander';
 import { relaisEspagnol } from '../lib/espagne';
@@ -55,6 +56,10 @@ interface Props {
   zones: Zone[] | undefined;
   photos: PhotoAffichee[];
   reperes: Repere[];
+  /** Itinéraires balisés gardés sur le téléphone. */
+  balises?: BalisesGardees | null;
+  /** Un appui sert à dessiner, mesurer ou poser un repère : les sentiers ne répondent pas. */
+  muette?: boolean;
   /** Chemin réellement marché, coupé là où le suivi s'est interrompu. */
   marchee: Position[][];
   /** Hors du tracé : où le rejoindre. */
@@ -145,7 +150,7 @@ const liberer = (e: L.TileEvent) => {
   if (src.startsWith('blob:')) URL.revokeObjectURL(src);
 };
 
-export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, surManque, morceaux, deuxCouleurs = false, pois, lieux, commerces, transports, sorties, plansB, pentes, delicats, zones, photos, reperes, marchee, rejoindre, retour = null, curseur, mesure, ensemble, surOuvrir, releve, enDirect = true, suivre, orientee = false, surNord, surDeplacement, surAppui, dessin, surPointDeplace, centre: cible }: Props) {
+export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, surManque, morceaux, deuxCouleurs = false, pois, lieux, commerces, transports, sorties, plansB, pentes, delicats, zones, photos, reperes, balises = null, muette = false, marchee, rejoindre, retour = null, curseur, mesure, ensemble, surOuvrir, releve, enDirect = true, suivre, orientee = false, surNord, surDeplacement, surAppui, dessin, surPointDeplace, centre: cible }: Props) {
   const conteneur = useRef<HTMLDivElement>(null);
   const carte = useRef<L.Map | null>(null);
   const calques = useRef({ trace: L.layerGroup(), pois: L.layerGroup(), position: L.layerGroup(), photos: L.layerGroup(), reperes: L.layerGroup(), dessin: L.layerGroup(), marche: L.layerGroup(), rejoindre: L.layerGroup(), retour: L.layerGroup(), curseur: L.layerGroup(), mesure: L.layerGroup(), ensemble: L.layerGroup() });
@@ -156,13 +161,17 @@ export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, sur
     // Lus d'abord sur le téléphone, comme la carte.
     relief: reliefGarde(CALQUE_RELIEF.url, { className: 'calque-relief', crossOrigin: true, opacity: 0.55, maxZoom: 19, ...grain(CALQUE_RELIEF.zoomMax, false), zIndex: 4, attribution: 'Relief © IGN' }),
     pentesIgn: tileLayerOffline(CALQUE_PENTES.url, { crossOrigin: true, opacity: 0.55, maxZoom: 19, maxNativeZoom: CALQUE_PENTES.zoomMax, zIndex: 5, attribution: 'Pentes © IGN' }),
-    sentiers: L.tileLayer(SENTIERS.url, { maxZoom: 19, maxNativeZoom: SENTIERS.zoomMax, zIndex: 6, attribution: SENTIERS.attribution }),
+    // Deux étages : les tracés gardés sur le téléphone et, avec du réseau, les images et leurs signes par-dessus.
+    sentiers: L.layerGroup([L.tileLayer(SENTIERS.url, { pane: 'signes', maxZoom: 19, maxNativeZoom: SENTIERS.zoomMax, attribution: SENTIERS.attribution })]),
   });
-  const actions = useRef({ surDeplacement, surAppui, surFondEnPanne, surManque, surPointDeplace, surOuvrir, enDessin: Boolean(dessin), dessin });
-  actions.current = { surDeplacement, surAppui, surFondEnPanne, surManque, surPointDeplace, surOuvrir, enDessin: Boolean(dessin), dessin };
+  const gardes = useRef({ groupe: L.layerGroup().addTo(enLigne.current.sentiers), toile: null as L.Canvas | null });
+  const actions = useRef({ surDeplacement, surAppui, surFondEnPanne, surManque, surPointDeplace, surOuvrir, enDessin: Boolean(dessin), dessin, muette });
+  actions.current = { surDeplacement, surAppui, surFondEnPanne, surManque, surPointDeplace, surOuvrir, enDessin: Boolean(dessin), dessin, muette };
 
   useEffect(() => {
     const m = L.map(conteneur.current!, { zoomControl: false }).setView([45.6, 3.5], 6);
+    m.createPane('balises').style.zIndex = '240'; // au-dessus du fond
+    m.createPane('signes').style.zIndex = '250';
     m.createPane('pentes').style.zIndex = '390'; // sous le tracé, au-dessus du fond
     L.control.zoom({ position: 'topright', zoomInTitle: 'Agrandir la carte', zoomOutTitle: 'Réduire la carte' }).addTo(m);
     calques.current.trace.addTo(m);
@@ -301,12 +310,31 @@ export default function Carte({ fond, choix, fin, reliefFin, surFondEnPanne, sur
     const groupe = calques.current.trace.clearLayers();
     morceaux.forEach((m, i) => {
       const second = deuxCouleurs && i === 1;
-      if (!second) L.polyline(m.map(latlng), { color: '#fff', weight: 8, opacity: 0.9 }).addTo(groupe);
-      L.polyline(m.map(latlng), second ? { color: '#1668d9', weight: 4, dashArray: '10 10' } : { color: '#b4235a', weight: 4 }).addTo(groupe);
+      if (!second) L.polyline(m.map(latlng), { color: '#fff', weight: 8, opacity: 0.9, interactive: false }).addTo(groupe);
+      L.polyline(m.map(latlng), second ? { color: '#1668d9', weight: 4, dashArray: '10 10', interactive: false } : { color: '#b4235a', weight: 4, interactive: false }).addTo(groupe);
     });
     const tous = morceaux.flat();
     if (tous.length) carte.current!.fitBounds(L.latLngBounds(tous.map(latlng)), { padding: [30, 30] });
   }, [morceaux, deuxCouleurs]);
+
+  useEffect(() => {
+    const { groupe } = gardes.current;
+    groupe.clearLayers();
+    if (!balises) return;
+    // Une seule toile pour des milliers de tronçons ; un doigt peut tomber à côté du trait.
+    gardes.current.toile ??= L.canvas({ pane: 'balises', tolerance: 10 });
+    for (const g of balises.groupes) {
+      L.polyline(lignesDe(g).map((l) => l.map(latlng)), { renderer: gardes.current.toile, color: balises.itineraires[g.suivis[0]!]!.couleur, weight: 4, opacity: 0.8 })
+        // L'appui continue jusqu'à la carte : en rando, il situe aussi.
+        .on('click', (e: L.LeafletMouseEvent) => {
+          if (actions.current.muette) return;
+          // Sous les deux rangées de boutons, si la carte est assez haute.
+          const haut = carte.current!.getSize().y > 300 ? 120 : 60;
+          L.popup({ autoPanPaddingTopLeft: [10, haut] }).setLatLng(e.latlng).setContent(bulle(direItineraires(balises.itineraires, g.suivis))).openOn(carte.current!);
+        })
+        .addTo(groupe);
+    }
+  }, [balises]);
 
   useEffect(() => {
     const groupe = calques.current.marche.clearLayers();

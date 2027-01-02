@@ -21,6 +21,7 @@ export default function Sources({ rando }: { rando: Randonnee }) {
     ...(rando.gares || rando.arrets ? [['Gares et cars', [monde ? '' : 'IGN BD TOPO, horaires SNCF (ODbL)', rando.arrets ? 'OpenStreetMap (ODbL)' : ''].filter(Boolean).join(', '), jour(releves.gares)] as [string, string, string]] : []),
     ...(rando.lieux ? [['Lieux et eau', `${monde ? '' : 'IGN BD TOPO'}${osm ? `${monde ? '' : ', '}OpenStreetMap (ODbL)` : ''}` || 'aucune', `${jour(releves.lieux)} ; date de chaque lieu dans la liste`] as [string, string, string]] : []),
     ...(rando.difficulte ? [['Difficulté des sentiers', 'OpenStreetMap (ODbL), par Overpass', jour(releves.sentiers)] as [string, string, string]] : []),
+    ...(releves.balises ? [['Sentiers balisés de la carte', 'OpenStreetMap (ODbL), par Overpass', jour(releves.balises)] as [string, string, string]] : []),
     ...(rando.parkings ? [['Parkings', 'OpenStreetMap (ODbL), par Overpass', jour(releves.parkings)] as [string, string, string]] : []),
     ...(rando.estives ? [['Alpages', 'Registre parcellaire (IGN, ASP, Licence Ouverte)', jour(releves.estives)] as [string, string, string]] : []),
     ...(rando.sorties ? [['Échappatoires', 'calcul de l’appli sur les sentiers et routes IGN BD TOPO', jour(releves.sorties)] as [string, string, string]] : []),

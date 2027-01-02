@@ -62,3 +62,4 @@ Une évolution à la fois : construite, testée, puis mise en ligne après accor
 - Rejoindre le tracé par les sentiers, sans réseau.
 - Temps de marche et difficulté de chaque journée et de la rando.
 - Fond de carte OpenHikingMap, avec réseau.
+- Sentiers balisés (GR, PR) sans réseau autour du tracé, avec leur nom et leur balisage.

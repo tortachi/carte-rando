@@ -899,6 +899,38 @@ test('un tronçon fermé, touché sur la carte, se contourne ; route, argent et 
   await expect(page.getByText('contournement').first()).toBeVisible();
 });
 
+test('sentiers balisés : gardés sur le téléphone, dessinés et nommés sans réseau', async ({ page, context }) => {
+  const gr = { type: 'relation', id: 1, tags: { ref: 'GR 5', name: 'GR 5', network: 'nwn', 'osmc:symbol': 'red:white:red_lower' }, members: [{ type: 'way', ref: 2 }] };
+  const voie = { type: 'way', id: 2, geometry: [{ lon: 6.8, lat: 45.401 }, { lon: 6.9, lat: 45.401 }] };
+  await context.route((u) => u.hostname.includes('overpass'), (r) => {
+    const demande = decodeURIComponent(r.request().url() + (r.request().postData() ?? ''));
+    return r.fulfill({ headers: { 'access-control-allow-origin': '*' }, json: { elements: demande.includes('type=route') ? [gr, voie] : [] } });
+  });
+  await importer(page, 'a.json', partage({ ligne: droite }));
+  await page.locator('#prep-cartes > summary').click();
+  await expect(page.locator('#prep-cartes')).toContainText('Sentiers balisés (GR, PR) à moins de 2 km du tracé : ✓ sur le téléphone', { timeout: 20_000 });
+  await context.setOffline(true);
+  await page.getByRole('button', { name: 'Calques' }).click();
+  await page.getByRole('checkbox', { name: /Sentiers balisés/ }).check();
+  await page.getByRole('button', { name: 'Fermer' }).click();
+  await page.getByRole('button', { name: 'En rando', exact: true }).click();
+  await expect(page.locator('.leaflet-balises-pane canvas')).toBeVisible();
+  // Le sentier passe 111 m au nord du tracé : on le cherche du doigt, de bas en haut.
+  const trace = (await page.locator('path[stroke="#b4235a"]').first().boundingBox())!;
+  const bulle = page.locator('.leaflet-popup');
+  await expect(async () => {
+    for (let dy = 2; dy < 40 && !(await bulle.count()); dy += 4) await page.mouse.click(trace.x + trace.width / 2, trace.y - dy);
+    await expect(bulle).toContainText('GR 5', { timeout: 500 });
+  }).toPass({ timeout: 10_000 });
+  await expect(bulle).toContainText('Balisage : trait blanc et rouge');
+  await photo(page, 'balises');
+  // Une mesure en cours garde ses appuis.
+  await page.locator('.leaflet-popup-close-button').click();
+  await page.getByRole('button', { name: 'Mesurer sur la carte' }).click();
+  for (let dy = 2; dy < 40; dy += 8) await page.mouse.click(trace.x + trace.width / 2, trace.y - dy);
+  await expect(bulle).toHaveCount(0);
+});
+
 test('petit téléphone : les calques se choisissent aussi en rando', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 640 });
   await importer(page, 'a.json', partage({}));

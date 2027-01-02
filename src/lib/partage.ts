@@ -11,7 +11,7 @@ export const POINTS_MAX = 200_000;
 
 /** La rando sans rien qui dise que ses cartes ou son relief sont là : l'autre téléphone les téléchargera. */
 export const sansCartes = ({ cartes: _cartes, pentes: _pentes, releves, ...rando }: Randonnee): Randonnee => {
-  const { cartes: _c, relief: _r, reseau: _s, ...dates } = releves ?? {};
+  const { cartes: _c, relief: _r, reseau: _s, balises: _b, ...dates } = releves ?? {};
   return { ...rando, ...(releves ? { releves: dates } : {}) };
 };
 

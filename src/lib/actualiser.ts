@@ -1,6 +1,6 @@
 // Avec réseau, avant de partir : refaire le relief manquant, les refuges et la météo.
 import type { Randonnee } from '../types';
-import { enregistrerRelief, garderSentiers, lireRandonnee, modifierRandonnee, reliefPresent } from './db';
+import { enregistrerRelief, garderBalises, garderSentiers, lireRandonnee, modifierRandonnee, reliefPresent } from './db';
 import { calculerEstives, calculerGares, calculerLieux, calculerSommets, calculerSorties, calculerVoirie, calculerZones } from './calcul';
 import { noter } from './erreurs';
 import { estBivouac } from './etapes';
@@ -12,6 +12,7 @@ import { sansRelief } from './temps';
 import { direChangements, fusionner, portionDe, type Halte } from './ravitaillement';
 import { achatsEtArrets, commercesLeLong, passagesCommerces, toutLeLong } from './sources/commerces';
 import { reprendreContacts } from './sources/contacts';
+import { balisesLeLong } from './sources/balises';
 import { parkingsAuxBouts } from './sources/parkings';
 import { difficulteLeLong } from './sources/sentiers';
 import { vientDOsm } from './sources/overpass';
@@ -136,6 +137,13 @@ export async function actualiserParkings(id: string): Promise<Randonnee | null> 
   if (!avant) return null;
   const parkings = await parkingsAuxBouts(avant.ligne);
   return (await modifierRandonnee(id, ({ releves }) => ({ parkings, releves: { ...releves, parkings: Date.now() } }))) ?? null;
+}
+
+/** Les itinéraires balisés autour du tracé, pour la carte sans réseau. */
+export async function actualiserBalises(id: string): Promise<Randonnee | null> {
+  const avant = await lireRandonnee(id);
+  if (!avant || !(await garderBalises(id, await balisesLeLong(avant.ligne)))) return null;
+  return (await modifierRandonnee(id, ({ releves }) => ({ releves: { ...releves, balises: Date.now() } }))) ?? null;
 }
 
 /** Relit les commerces d'un seul village. */

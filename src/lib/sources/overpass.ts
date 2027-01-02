@@ -16,6 +16,8 @@ export interface Element {
   center?: { lat: number; lon: number };
   /** Tracé, quand il est demandé ; un point hors du cadre peut être nul. */
   geometry?: ({ lat: number; lon: number } | null)[];
+  /** Ce que suit un itinéraire. */
+  members?: { type: string; ref: number }[];
   timestamp?: string;
   tags?: Record<string, string>;
 }
@@ -43,12 +45,13 @@ export const telephonesDe = (p: Pick<Poi, 'fiche'>): string[] =>
 export const ficheLe = (e: Element): string | undefined =>
   jourDe(e.tags?.['check_date:opening_hours']) ?? jourDe(e.tags?.check_date) ?? jourDe(e.timestamp);
 
-async function demander(texte: string): Promise<Element[]> {
+/** `texte` : la demande sans son en-tête. Peu de temps et de mémoire réservés (32 Mo) : un serveur chargé accepte plus volontiers. */
+export async function demander(texte: string): Promise<Element[]> {
   let erreur: unknown;
   for (let essai = 0; essai <= ATTENTES_MS.length; essai++) {
     if (essai) await patienter(ATTENTES_MS[essai - 1]!);
     try {
-      const r = await fetch(SERVEURS[essai % SERVEURS.length]!, { method: 'POST', body: new URLSearchParams({ data: texte }), signal: AbortSignal.timeout(35_000) });
+      const r = await fetch(SERVEURS[essai % SERVEURS.length]!, { method: 'POST', body: new URLSearchParams({ data: `[out:json][timeout:25][maxsize:33554432];${texte}` }), signal: AbortSignal.timeout(35_000) });
       if (!r.ok) throw new Error(`OpenStreetMap : ${r.status}`);
       const corps = (await r.json()) as { elements: Element[]; remark?: string };
       // Réponse « 200 » mais coupée en route : une liste incomplète ferait croire qu'il n'y a rien.
@@ -67,6 +70,5 @@ async function demander(texte: string): Promise<Element[]> {
 export function interrogerOverpass(ligne: Position[], marge: number, criteres: (cadre: string) => string[], portion?: { de: number; a: number }, sortie: 'center meta' | 'geom' = 'center meta'): Promise<Element[]> {
   const zones = emprises(portion ? extraire(ligne, portion.de, portion.a) : ligne, marge, 10_000);
   const lignes = zones.flatMap(([o, s, e, n]) => criteres([s, o, n, e].map((v) => v.toFixed(4)).join(',')));
-  // Peu de temps et de mémoire réservés (32 Mo) : un serveur chargé accepte plus volontiers.
-  return demander(`[out:json][timeout:25][maxsize:33554432];(${lignes.join('')});out ${sortie};`);
+  return demander(`(${lignes.join('')});out ${sortie};`);
 }

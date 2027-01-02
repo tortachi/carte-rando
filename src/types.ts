@@ -239,6 +239,8 @@ export interface Releves {
   voirie?: number;
   /** Sentiers autour du parcours, gardés pour le rejoindre sans réseau. */
   reseau?: number | undefined;
+  /** Itinéraires balisés autour du parcours, gardés pour la carte. */
+  balises?: number | undefined;
 }
 
 /** Un tracé d'un fichier GPX. */

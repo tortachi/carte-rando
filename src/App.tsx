@@ -18,6 +18,7 @@ import Secours from './components/Secours';
 import { useCarnet } from './hooks/useCarnet';
 import { useDessin, type Brouillon } from './hooks/useDessin';
 import { useMiseAJour } from './hooks/useMiseAJour';
+import { useBalises } from './hooks/useBalises';
 import { useSuivi } from './hooks/useSuivi';
 import { recente } from './lib/etat';
 import type { Releve } from './lib/gps';
@@ -272,6 +273,7 @@ export default function App() {
     setAvisFond(true);
   }, []);
   const transports = useMemo(() => [...(rando?.gares ?? []), ...(rando?.arrets ?? [])], [rando?.gares, rando?.arrets]);
+  const balises = useBalises(rando?.id, rando?.releves?.balises, calques.actifs.sentiers);
   const presents = useMemo(() => {
     const p = new Set<CalqueId>(rando?.lieux?.map((l) => l.categorie));
     if (rando?.pois.length) p.add('refuges');
@@ -371,6 +373,8 @@ export default function App() {
             zones={rando?.zones}
             photos={carnet.photos}
             reperes={rando?.reperes ?? AUCUN_REPERE}
+            balises={balises}
+            muette={dessin.actif || pose !== null || mesure !== null || orientee}
             marchee={marchee}
             rejoindre={suivi.hors && !retour ? suivi.proche : null}
             retour={retour}
@@ -396,7 +400,7 @@ export default function App() {
           </Barriere>
           <div className="surcarte">
             {rando && !dessin.actif && <button type="button" className="btn" onClick={() => setEn3D(true)}>Vue 3D</button>}
-            <Calques choix={calques} surChoix={choisirCalques} presents={presents} />
+            <Calques choix={calques} surChoix={choisirCalques} presents={presents} balisesGardees={Boolean(rando?.releves?.balises)} />
             {!dessin.actif && !pose && !orientee && <button type="button" className="btn" aria-label="Mesurer sur la carte" title="Mesurer" aria-pressed={mesure !== null} onClick={() => { setRecherche(false); setMesure(mesure ? null : []); }}><Icone nom="mesure" /></button>}
             {!dessin.actif && !pose && !orientee && <button type="button" className="btn" aria-label="Chercher un lieu sur la carte" title="Chercher un lieu" aria-pressed={recherche} onClick={() => { setMesure(null); setRecherche(!recherche); }}><Icone nom="loupe" /></button>}
           </div>

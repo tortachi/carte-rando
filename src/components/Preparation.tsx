@@ -5,7 +5,7 @@ import Alertes, { resumerAlertes } from './Alertes';
 import AvantDepart from './AvantDepart';
 import Partie, { allerA } from './Partie';
 import PartagerLien from './PartagerLien';
-import { actualiser, actualiserCommerces, actualiserDifficulte, actualiserParkings, revoirVillage } from '../lib/actualiser';
+import { actualiser, actualiserCommerces, actualiserDifficulte, actualiserBalises, actualiserParkings, revoirVillage } from '../lib/actualiser';
 import { direAvalanches } from '../lib/avisDuJour';
 import { aujourdHui } from '../lib/dates';
 import { useFigee } from '../hooks/useFigee';
@@ -648,15 +648,30 @@ function MaRando({ rando, randos, reglages, surDessiner, surReglages, surTrace, 
       if (affichee.current) setGarer('echec');
     }
   }
+  const [balisage, setBalisage] = useState<'' | 'lecture' | 'echec'>('');
+  async function lireBalisage() {
+    setBalisage('lecture');
+    try {
+      const maj = await actualiserBalises(rando.id);
+      await surChangement();
+      if (!affichee.current) return;
+      if (maj) surRando(maj);
+      setBalisage('');
+    } catch (e) {
+      noter('sentiers balisés', e);
+      if (affichee.current) setBalisage('echec');
+    }
+  }
   /** L'une après l'autre : ce sont les mêmes serveurs, vite débordés. */
   async function lireOsm() {
     if (achats !== 'lecture' && (!rando.commerces || !rando.services || !rando.arrets || !rando.releves?.contacts || perimes(rando.releves?.commerces))) await lireCommerces();
     if (affichee.current && chemin !== 'lecture' && (!rando.difficulte || perimes(rando.releves?.sentiers))) await lireDifficulte();
     if (affichee.current && garer !== 'lecture' && (!rando.parkings || perimes(rando.releves?.parkings))) await lireParkings();
+    if (affichee.current && balisage !== 'lecture' && perimes(rando.releves?.balises)) await lireBalisage();
   }
   const achatsTentes = useRef(false);
   useEffect(() => {
-    if (achatsTentes.current || !navigator.onLine || (actuelle.current.rando.commerces && actuelle.current.rando.services && actuelle.current.rando.difficulte && actuelle.current.rando.parkings)) return;
+    if (achatsTentes.current || !navigator.onLine || (actuelle.current.rando.commerces && actuelle.current.rando.services && actuelle.current.rando.difficulte && actuelle.current.rando.parkings && actuelle.current.rando.releves?.balises)) return;
     achatsTentes.current = true;
     void actuelle.current.lireOsm();
   }, []);
@@ -932,6 +947,17 @@ function MaRando({ rando, randos, reglages, surDessiner, surReglages, surTrace, 
         )}
         {avance !== null && <><progress max={tuiles.length} value={avance} /><p>{avance} / {tuiles.length}</p></>}
         <p role="status">{cartes}</p>
+        <p className="note" role="status">
+          🥾 Sentiers balisés (GR, PR) à moins de 2 km du tracé :{' '}
+          {balisage === 'lecture' ? 'lecture, jusqu’à quelques minutes pour une longue rando…' : (
+            <>
+              {rando.releves?.balises
+                ? `✓ sur le téléphone, lus le ${new Date(rando.releves.balises).toLocaleDateString('fr-FR')}. À cocher dans « Calques ».${balisage === 'echec' ? ' Mise à jour impossible : OpenStreetMap ne répond pas.' : ''}`
+                : balisage === 'echec' ? 'non lus, OpenStreetMap ne répond pas.' : 'pas encore sur le téléphone.'}{' '}
+              {(balisage === 'echec' || !rando.releves?.balises) && <button type="button" className="btn" onClick={() => void lireBalisage()}>{balisage === 'echec' ? 'Réessayer' : 'Enregistrer'}</button>}
+            </>
+          )}
+        </p>
         <CalquesHors rando={rando} occupe={arret !== null} surOccupe={setCalquesEnCours} />
       </Partie>
       <Partie rando={rando.id} id="prep-chemin" icone="chemin" titre="En chemin" resume={[rando.lieux && `${rando.lieux.length} lieux`, achats === 'lecture' ? 'lecture des commerces…' : rando.commerces ? `${rando.commerces.length} commerces` : achats === 'echec' && 'commerces non lus'].filter(Boolean).join(', ') || 'pas encore lu'}>
